@@ -30,7 +30,7 @@ for script in "$here"/*.py; do
 done
 cp "$here"/{cpu_stage.sh,gpu_stage.sh,screen_gpu.sh,confirm_stage.sh,watch.sh,provider.sh,run_stage.sh,pack_results.sh,screen-variants.json,camera-identities.tsv,photos.jsonl,photos-imagine.jsonl,photos-wikimedia.jsonl,photos-flickr.jsonl,source-roster.json,exposed.json,harica-geant-tls-r1.pem,DESIGN.md} "$P/"
 cp "$here/../PROTOCOL.md" "$P/"
-cp "$repo/LICENSE-MIT" "$repo/LICENSE-APACHE" "$here/../research/rights-2026-11-15/LICENSING.md" "$P/"
+cp "$repo/LICENSE-MIT" "$repo/LICENSE-APACHE" "$here/../LICENSING.md" "$P/"
 if [ -n "${MAIN_VARIANT_DIR:-}" ]; then
   python3 -I "$here/main_variants.py" --check --variants "$MAIN_VARIANT_DIR/variants.json"     --families "$MAIN_VARIANT_DIR/families.json"
   cp "$MAIN_VARIANT_DIR/variants.json" "$MAIN_VARIANT_DIR/families.json" "$P/"

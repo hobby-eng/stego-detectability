@@ -11,9 +11,9 @@ Stego Detectability is a research toolkit for training and evaluating steganalys
 > The JPEG protocol is provisional, and the latest prelaunch audit places the full experiment, deletion of its source volume,
 > calibrated model distribution and publication of confirmed results on hold. No trained detector or confirmed payload limit accompanies this snapshot.
 > [JPEG XL research](research/jxl/README.md) records hypotheses, preliminary observations and a review of prior work.
-> See the [JPEG study status](studies/jpeg/README.md#status) and [prelaunch audit](studies/jpeg/audits/kimi-AUD-016-2026-12-11.md).
+> See the [JPEG study status](studies/jpeg/README.md#status) and [prelaunch audit](studies/jpeg/audits/0.1.0.md#aud-016).
 
-[Documentation index](docs/README.md) · [JPEG study and local checks](studies/jpeg/README.md)
+[Python study code](studies/jpeg/server/) · [Rust research helpers](studies/jpeg/tools/stego-next/src/) · [Manual run guide](studies/jpeg/RUN.md) · [Documentation index](docs/README.md)
 
 ## Contents
 
@@ -33,6 +33,8 @@ Stego Detectability is a research toolkit for training and evaluating steganalys
   calibrated on clean photographs and report support, exclusions and uncertainty.
 - Generate result tables, plots and the CSV data behind them. Export a trained network to
   ONNX for a separately verified deployment.
+
+Python runs the study and trains the detectors. The pinned `stego-core` build writes and reopens the test JPEGs through `stego-lab`. The `stego-next` crate contains research cost models and utilities for computing detector inputs. See [where the code lives](docs/README.md#source-code).
 
 Each estimate applies to the input sources, writer and detectors evaluated in that study.
 See the [protocol](studies/jpeg/PROTOCOL.md) and the [pipeline reference](studies/jpeg/server/DESIGN.md).
@@ -64,5 +66,5 @@ List the relevant dataset and pretrained-model citations separately.
 
 The original software is available under the [MIT License](LICENSE-MIT) or the
 [Apache License 2.0](LICENSE-APACHE), at your option. The SCA-DCTR adaptations retain
-[DDE Lab's research and nonprofit terms](studies/jpeg/research/rights-2026-11-15/LICENSING.md).
+[DDE Lab's research and nonprofit terms](studies/jpeg/LICENSING.md).
 Datasets, pretrained weights and other external material retain their own terms.

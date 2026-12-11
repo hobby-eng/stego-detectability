@@ -1,34 +1,366 @@
-# Running the JPEG study
+# Run the JPEG study by hand
 
-The current package supports local rehearsals. The managed stages remain on hold. See the [study status](README.md#status) for the release conditions and the [pipeline reference](server/DESIGN.md) for the current stage contracts.
+Start with the synthetic CPU rehearsal. It exercises the writer, detector training,
+scoring, sealing and reporting on generated JPEGs. The full study remains on hold.
+See the [launch prerequisites](README.md#status) before preparing a scientific run.
 
-## 1. Prepare the package and verify the corpus
+## 1. Set up the local rehearsal
 
-Pin the protocol, declared screening profiles, vetted photo roster, exposure register, dependency lock and initial checkpoints. Build a new archive with [pack.sh](server/pack.sh) and retain its SHA-256 and `PACK-IDENTITY`. The package includes the chosen stego-core commit. Use the roster and scene inventory to create the census before training. Keep the photo digests, scene groups, exclusions, and partition configuration with the census.
+Run the commands in Bash from the root of this repository. Install the Rust
+toolchains and use a Python environment with the study dependencies. Select the
+interpreter explicitly. For a reproducible environment, use the approved
+`requirements.lock` and corresponding CPU or CUDA wheels described in the
+[packaging prerequisites](README.md#packaging-the-jpeg-pipeline).
 
-Set `EXPECTED_PACK_IDENTITY` for stage supervision to the recorded package identity before launching the package. Run the packaged [local smoke check](README.md#local-checks) before proceeding. The small CPU rehearsal exercises writing, independent readback, training and analysis without accessing scientific test data.
+~~~bash
+set -euo pipefail
+study=$(pwd -P)
+core=$(cd "${STEGO_CORE_REPO:-$study/../stego-core}" && pwd -P)
+study_python=/absolute/path/to/study-venv/bin/python
+mkdir -p "$study/.local"
+rehearsal=$(mktemp -d "$study/.local/jpeg-rehearsal.XXXXXX")
 
-## 2. Screen candidates
+pin=$(cat "$study/studies/jpeg/server/stego-core.rev")
+test "$(git -C "$core" rev-parse HEAD)" = "$pin"
+test -z "$(git -C "$core" status --porcelain)"
+"$study_python" -I "$study/studies/jpeg/server/source_roster.py"
 
-The CPU screening runs `cpu_stage.sh` with `STAGE=screen`. The network screening runs `screen_gpu.sh` and keeps the CNN scores and pilot measurements. Screening uses the reserved development cohort. Rank the J-UNIWARD candidates and generate the J-MiPOD follow-up with the command in the screening summary. The package uses the pinned writer's STC settings.
+cargo +1.100.1 build --locked --release \
+  --manifest-path "$core/Cargo.toml" --target-dir "$rehearsal/core-target" \
+  -p stego-lab
+cargo +1.99.1 build --locked --release \
+  --manifest-path "$study/studies/jpeg/tools/stego-next/Cargo.toml" \
+  --target-dir "$rehearsal/helpers-target" --example sca_dctr
 
-Freeze the profile list and generate the main-stage `variants.json` and `families.json` with [main_variants.py](server/main_variants.py). The main comparison includes standard J-UNIWARD. Set `MAIN_VARIANT_DIR` to the generated files and `SCREEN_JMIPOD` to the retained follow-up manifest when building the main-stage package.
+lab="$rehearsal/core-target/release/stego-lab"
+sca_tool="$rehearsal/helpers-target/release/examples/sca_dctr"
+"$lab" --version
+printf '%s\n' "$pin" > "$rehearsal/stego-core-commit.txt"
+sha256sum "$lab" "$sca_tool" > "$rehearsal/tools.sha256"
+~~~
 
-## 3. Train and analyse development
+The roster check is silent on success. The revision and clean-checkout checks
+must pass before building. Use an adjacent checkout at the pinned commit to
+reproduce the study. The lab version line and saved binary hashes identify the
+executables used in this rehearsal.
 
-The GPU entry points require Linux and a CUDA-enabled PyTorch environment compatible with the local NVIDIA driver. They try an FP32 operation on each device visible to PyTorch and assign jobs in the order of the inherited `CUDA_VISIBLE_DEVICES` mask. Device names are diagnostic. Set `BATCH` and `SCORE_BATCH` to suit the available GPU memory. `ALLOW_CPU=1` permits CPU-only rehearsals.
+## 2. Run the test and check each output
 
-The main CPU stage writes supported JPEGs, reopens them, verifies extraction and prepares the feature and window indexes. The GPU stage trains the judges, pools whole-photo window scores, chooses candidates on A, calibrates on B and records the development decision. Record missing cases and their denominators. Keep detector checkpoints, training lists, scores and provenance with the run.
+The rehearsal generates its own photographs in `$rehearsal/run/photos/`. Use
+the optional [pinned SRNet checkpoint](README.md#packaging-the-jpeg-pipeline) to
+exercise SRNet inference as well.
 
-Before confirmation, preserve the exact development seal outside the compute instance. The confirmation stage follows that seal's winning families, rungs and bands. The standard-method secondary comparison takes place on A. The held-out confirmation answers the frozen admission questions.
+~~~bash
+"$study_python" -I "$study/studies/jpeg/server/rehearsal-kit/local_smoke.py" \
+  --lab "$lab" --sca-tool "$sca_tool" --work "$rehearsal/run" \
+  2>&1 | tee "$rehearsal/smoke.log"
+~~~
 
-## 4. Retrieve and report
+| Order | What the rehearsal runs | Where to look | Expected result |
+| --- | --- | --- | --- |
+| 1 | `main_variants.py` and `scenes.py` | `variants.generated.json`, `families.generated.json`, `scenes.json` | The generated manifests validate and the five synthetic photos receive scene records. |
+| 2 | `make_stego.py` with `stego-lab` | `stego.jsonl` | Seven records with `status=ok` and successful saved-file read-back. |
+| 3 | `windows.py`, `train.py` and `score_grid.py` | `windows/`, `runs/`, `scores/` | The small CPU CNN trains for one epoch in FP32. Its score rows refer to A and B. |
+| 4 | `targeted.py` and `dctr_judge.py` | `targeted/`, `dctr/` and `scores/` | The targeted measurements, DCTR ensemble and SCA-DCTR ensemble finish. |
+| 5 | `admit.py` and `seal.py` | `admit-dev.json`, `dev-seal.json`, `admit-confirm.json` | The seal checks, confirmation records `nothing_to_confirm: true`, and the score files contain no test rows. |
+| 6 | `final_report.py` and `figures.py` | `final-report.md`, `figures/` | The report and ten figures with CSVs are present. The log ends in `SYNTHETIC SMOKE PASSED`. |
 
-Set `EXPECTED_PACK_IDENTITY` to the identity recorded before execution, `EXPECTED_PACK_MANIFEST` to the local file ending in `.files.sha256` and, for confirmation, set `EXPECTED_DEV_SEAL` to the recorded development seal. Run [fetch_results.sh](server/fetch_results.sh) for the appropriate archive. It verifies the transfer and builds the scientific index before acknowledging the result.
+To check the CNN path alone, leave out `--sca-tool "$sca_tool"` and skip the
+`sca_dctr` build. That run omits training and scoring for D and E. The rehearsal
+uses fixture-sized cohorts, so its metrics are unsuitable for scientific use.
 
-For an unpacked archive, `science_index.py --work DIR --archive NAME --expected-package ID --package-manifest FILE` verifies the manifest and planned evidence. Also supply `--expected-seal SHA256` for confirmation and `--control` when the frozen plan includes external controls. Use `final_report.py --work DIR` and `figures.py --work DIR --stage dev` or `--stage confirm` on the verified archive. The tools recheck the inputs before using them. For local rehearsals, `--local-preview` labels the result as unverified.
+## 3. Verify the writer and the settings
 
-Full archives remain private because they include per-photo evidence and operating metadata. Use `final_report.py --work DIR --public-summary FILE` to write the aggregate confirmation decisions. Verify model licences and export parity before any distribution of detector weights.
+The study's [stego-core.rev](server/stego-core.rev) names the exact writer commit.
+[pack.sh](server/pack.sh) takes the sources from that Git revision and records it
+in the unpacked package at `stego-core/COMMIT`. The package manifest binds the
+writer sources and the declared variant lists. In the files produced by the CPU
+stage, `tools.hash` identifies the build inputs. Record the built lab's SHA-256
+alongside the package identity before continuing.
+
+[make_stego.py](server/make_stego.py) passes the selected `MODE/RULE/MODEL`
+profile and tuning options, the requested coded rate, the hidden-share setting
+and the fixture seed to `stego-lab`. The lab parses the profile through
+`stego-core` and calls its writer and extractor. `stego.jsonl` records the
+requested profile and the writer's observed measurements, including the coded
+rate and extraction result. The variant claim also binds the definition to the
+lab executable.
+
+To compare with a particular StegoCode build, record the core commit and
+effective settings from that build. Match the mode, rule, cost model, tuning,
+length policy and payload definition with the corresponding research variant.
+A shared commit identifies the implementation. The profile and test case
+identify the settings. Record any study-specific overrides and reproduce the
+comparison with public fixture images. The lab derives keys and synthetic
+records from fixture seeds. The application has its own key and message
+inputs, so comparisons must use the same relevant settings and input
+conditions.
+
+The Python code trains the detectors. The optional `photo_costs` utility helps
+select windows. The `sca_dctr` utility calculates the feature vectors that
+Python uses to train D and E. These utilities work on detector inputs after the
+writer has produced the JPEG.
+
+## 4. Place the real photographs and freeze the inputs
+
+This section and the following stages describe the scientific sequence after
+the launch prerequisites are met. Use the same persistent volume through
+screening, training and confirmation. The runner's default volume is
+`/workspace`.
+
+~~~bash
+set -euo pipefail
+export VOLUME=/workspace
+export PHOTOS="$VOLUME/photos"
+export WORK="$VOLUME/real-stego"
+export PYTHON_WHEELHOUSE=/absolute/path/to/approved-wheelhouse
+export STEGO_IMAGENET_WEIGHTS=/absolute/path/to/frozen-imagenet-checkpoint
+export STEGO_IMAGENET_SHA256=sha256-from-the-starting-weight-record
+mkdir -p "$PHOTOS"
+~~~
+
+Each `path` in the [four source manifests](data/README.md) is relative to
+`$PHOTOS`. Keep those directories and filenames. For example, the path
+`csafe-2026-11-09/iPhone14/iPhone14/iPhone14_1/natural/wide/IMG_0440.JPG`
+goes under `$PHOTOS/csafe-2026-11-09/` with the remaining path preserved.
+Keep each original JPEG in its downloaded form. For files without a published content digest, the
+[fetcher](server/fetch_photos.py) records the source URL and downloaded bytes
+together. This receipt is required even if a matching filename already exists
+locally. Place an unrelated photo collection in a separate volume and give it
+a prospective roster, device grouping and exposure assessment.
+
+The CPU stage runs the roster verification, downloader, scene grouping and
+census in that order. Watch `$WORK/fetch.log`, `$PHOTOS/fetch-report.json`,
+`$WORK/scenes.log` and `$WORK/census.log`. Before proceeding, check the photo
+digests, `photos-used.jsonl`, `scenes.json` and `census.csv`. Review missing
+sources, exclusions, device counts, quality bands and A/B support. Keep the
+registered eligibility and calibration requirements. If the corpus or receipt
+changes, create a fresh work directory and recreate the census.
+
+Build the screening archive on the source machine from the repository root.
+Prepare the [pinned checkpoints and wheelhouse](README.md#packaging-the-jpeg-pipeline)
+first.
+
+~~~bash
+mkdir -p .local
+bash studies/jpeg/server/pack.sh "$PWD/.local/jpeg-screen.tar.zst"
+(cd .local && sha256sum -c jpeg-screen.tar.zst.sha256)
+sha256sum .local/jpeg-screen.tar.zst.files.sha256
+~~~
+
+Retain the archive checksum and its separate `.files.sha256` sidecar. The
+SHA-256 of that sidecar is the independently recorded
+`EXPECTED_PACK_IDENTITY`. Transfer the archive and its archive checksum to the run volume. Verify the archive bytes before unpacking it into an empty directory. Keep the independent identity on the source machine.
+
+~~~bash
+(cd "$VOLUME" && sha256sum -c jpeg-screen.tar.zst.sha256)
+mkdir "$VOLUME/deploy-screen"
+tar --zstd -xf "$VOLUME/jpeg-screen.tar.zst" -C "$VOLUME/deploy-screen"
+cd "$VOLUME/deploy-screen/real-stego-pack"
+export EXPECTED_PACK_IDENTITY=sha256-from-the-source-machine
+test "$(cat PACK-IDENTITY)" = "$EXPECTED_PACK_IDENTITY"
+test "$(sha256sum PACK-FILES.sha256 | cut -d' ' -f1)" = "$EXPECTED_PACK_IDENTITY"
+sha256sum --quiet --strict -c PACK-FILES.sha256
+~~~
+
+## 5. Run screening, the main analysis and confirmation in order
+
+Run the commands in the directory of the stated verified package. The
+examples run in the foreground and retain a log. On a local Linux run,
+the `-` argument tells [run_stage.sh](server/run_stage.sh) to leave archive
+handoff to the operator. The stage scripts still create their result
+archives. The managed provider guard and the hold still apply.
+
+~~~bash
+# In the screening package.
+STAGE=screen bash run_stage.sh screen_cpu - cpu_stage.sh \
+  2>&1 | tee "$VOLUME/screen_cpu.log"
+~~~
+
+1. **CPU screening.** Check `$WORK/screening/screen/summary.json`, the saved pair
+   scores and refusal counts. The successful log says `screening done`.
+2. **GPU screening.** Once the CPU results and cohort checks are complete, run:
+
+   ~~~bash
+   bash run_stage.sh screen_gpu - screen_gpu.sh \
+     2>&1 | tee "$VOLUME/screen_gpu.log"
+   ~~~
+
+   Check `$WORK/screening/cnn/cnn_ranking.json` and
+   `pilot.json`. The log says `screening with the network ranking done`.
+   Use the recorded CUDA, FP32, throughput and memory values to judge the
+   actual run configuration.
+3. **J-MiPOD follow-up.** Run the exact generator command printed under
+   “Next, the J-MiPOD run of these two” in
+   `$WORK/screening/screen/summary.md`, from the verified package directory
+   on the source machine or with the matching `screen_variants.py`. Retain
+   `screen-jmipod.json`. Build a fresh screening package with
+   `SCREEN_JMIPOD=/absolute/path/to/screen-jmipod.json`, verify it, update
+   the expected package identity, and unpack it into a new deployment
+   directory. Rerun the screening CPU stage on the same volume with the
+   fresh package. Check the finalized summary before choosing the main
+   finalists.
+4. **Main declarations.** Use the eligible finalists from the final screening
+   summary, one `--finalist 'MODEL|PROFILE'` per candidate. The generator also
+   includes standard J-UNIWARD. Run the following on the source machine, with
+   the actual selected values in place of the placeholders. Before
+   including a Mode 2 finalist, check that its classical null result passed
+   at both 0.02 and 0.05 in the screening summary. Review the matched support,
+   device count and four-fold coverage for each load.
+
+   ~~~bash
+   mkdir -p "$study/.local/main-variants"
+   "$study_python" -I "$study/studies/jpeg/server/main_variants.py" \
+     --finalist 'MODEL|PROFILE' \
+     --variants "$study/.local/main-variants/variants.json" \
+     --families "$study/.local/main-variants/families.json"
+   MAIN_VARIANT_DIR="$study/.local/main-variants" \
+     SCREEN_JMIPOD=/absolute/path/to/screen-jmipod.json \
+     bash "$study/studies/jpeg/server/pack.sh" "$study/.local/jpeg-main.tar.zst"
+   ~~~
+
+   Verify and unpack the main archive into a fresh directory using the same
+   checks as for the screening package. Keep the same data volume and update
+   `EXPECTED_PACK_IDENTITY` to the independently recorded main identity.
+5. **Main CPU preparation and development training.** Record the planned
+   `DCTR_TRAIN_PHOTOS` count before this stage. Use 10,000 unless the measured
+   screening ensemble times put its additional cost above $30 relative to
+   2,500 photos. The protocol uses 5,000 in that case. Set the recorded value
+   explicitly in the main package directory.
+
+   ~~~bash
+   case "${DCTR_TRAIN_PHOTOS:-}" in
+     5000|10000) export DCTR_TRAIN_PHOTOS ;;
+     *) printf '%s\n' 'Set DCTR_TRAIN_PHOTOS to the recorded count.' >&2; exit 2 ;;
+   esac
+   STAGE=main bash run_stage.sh main_cpu - cpu_stage.sh \
+     2>&1 | tee "$VOLUME/main_cpu.log"
+   ~~~
+
+   Check `$WORK/stego.jsonl`, `windows/`, `dctr/` and `targeted/` after CPU
+   preparation. Record the production-run lab identity from the main package
+   together with the approved variants:
+
+   ~~~bash
+   cat stego-core/COMMIT
+   sha256sum stego-core/target/release/stego-lab variants.json families.json \
+     > "$VOLUME/main-writer.sha256"
+   ~~~
+
+   From `stego.jsonl`, compare the successful writer's `stats.profile`,
+   `stats.rate_coded` and extraction result to the declared case. When the
+   application's commit or effective profile cannot be recovered, report the
+   measured core revision and study variant as the scope of the result.
+
+   Once those CPU checks pass, start the development GPU stage:
+
+   ~~~bash
+   bash run_stage.sh main_gpu - gpu_stage.sh \
+     2>&1 | tee "$VOLUME/main_gpu.log"
+   ~~~
+
+   The GPU stage keeps checkpoint receipts and analyses under
+   `$WORK/runs/` and `$WORK/scores/`. Check the census and denominators,
+   the null gate, learning curve and `admit-dev.json`. The GPU stage finishes
+   with `dev-seal.json` and the development archive if its required evidence
+   is complete. Keep development scores in A and B.
+6. **Bracket.** When the development report asks for additional rungs, use
+   [bracket.py](server/bracket.py) with the existing variants and families.
+   Write the extended declarations to a new directory, rebuild the full
+   package and repeat the main CPU/GPU steps for the added rungs. A pending
+   rung for any eligible finalist blocks confirmation.
+
+   ~~~bash
+   mkdir -p "$study/.local/bracket-variants"
+   "$study_python" -I "$study/studies/jpeg/server/bracket.py" \
+     --dev "$WORK/admit-dev.json" --variants-in "$WORK/variants.json" \
+     --families-in "$WORK/families.json" \
+     --variants "$study/.local/bracket-variants/variants.json" \
+     --families "$study/.local/bracket-variants/families.json"
+   ~~~
+
+7. **Held-out confirmation.** If the whole-photo gain (`margin.gain` in
+   `admit-dev.json`) exceeds one percentage point, record the decision on
+   expanding training before authorizing the development seal. The same
+   signal appears as `margin.owner_decides_20000` in the record. Check `dev-seal.json` with `seal.py check
+   --work "$WORK"`. Record the exact seal digest independently of the compute
+   machine. After authorizing that seal, put its SHA-256 in
+   `$VOLUME/RECORDED-dev`. Run the last command from the package that
+   produced the authorized seal.
+
+   ~~~bash
+   export EXPECTED_DEV_SEAL=sha256-from-the-independent-record
+   "$study_python" -I seal.py check --work "$WORK"
+   test "$(sha256sum "$WORK/dev-seal.json" | cut -d' ' -f1)" = "$EXPECTED_DEV_SEAL"
+   printf '%s\n' "$EXPECTED_DEV_SEAL" > "$VOLUME/RECORDED-dev"
+   bash run_stage.sh confirm - confirm_stage.sh \
+     2>&1 | tee "$VOLUME/confirm.log"
+   ~~~
+
+   Observe `admit-confirm.json`, `confirm.decided` and `results-confirm.tar`
+   when final evidence is available. An empty confirmation plan reports
+   `nothing_to_confirm` without opening test scores. If the seal or an input
+   check fails, keep the original state and inspect the reported error.
+
+For live progress, inspect `$VOLUME/status/<stage>.json`, the stage log and
+`$WORK/progress/`. For example, from a second terminal on the same host:
+
+~~~bash
+python3 -m json.tool "$VOLUME/status/main_gpu.json"
+tail -f "$VOLUME/main_gpu.log"
+~~~
+
+A failed or incomplete stage calls for investigation of its
+last log entry. Resume with the same package, volume, corpus and settings.
+When the supervisor records a terminal failure or exhausts its attempt budget,
+stop the runner and correct the cause. Keep the existing status and logs and
+archive only its `<stage>.attempts` record before starting the same command
+again. For example, after resolving a terminal failure of the main GPU stage:
+
+~~~bash
+mv "$VOLUME/status/main_gpu.attempts" \
+  "$VOLUME/status/main_gpu.attempts.$(date -u +%Y%m%dT%H%M%SZ).saved"
+~~~
+
+## 6. Verify the result and make the report
+
+For a locally available archive, use [science_index.py](server/science_index.py)
+from the exact deployment package that produced the archive. Use that package
+manifest and its independently recorded identity. For confirmation also supply the independently recorded seal. Start with a fresh
+verification directory on a machine where the original evidence remains
+available.
+
+~~~bash
+verified_pack=/absolute/path/to/the/verified/real-stego-pack
+mkdir -p "$study/.local"
+verified=$(mktemp -d "$study/.local/verified-confirm.XXXXXX")
+(cd "$VOLUME" && sha256sum -c results-confirm.tar.sha256)
+"$study_python" -I "$verified_pack/science_index.py" \
+  --work "$verified" --archive confirm --unpack "$VOLUME/results-confirm.tar"
+"$study_python" -I "$verified_pack/science_index.py" \
+  --work "$verified" --archive confirm \
+  --expected-package "$EXPECTED_PACK_IDENTITY" \
+  --package-manifest /absolute/path/to/final-package.tar.zst.files.sha256 \
+  --expected-seal "$EXPECTED_DEV_SEAL"
+"$study_python" -I "$verified_pack/final_report.py" --work "$verified"
+"$study_python" -I "$verified_pack/figures.py" --work "$verified" --stage confirm
+~~~
+
+Set `EXPECTED_DEV_SEAL` to the independently recorded digest before running the
+verification block. For development, substitute `full` for the archive name,
+omit `--expected-seal` and run `figures.py --stage dev`. For screening,
+substitute `screen`, omit `--expected-seal` and supply `--screen-role cpu` or
+`--screen-role gpu` on the verification call. Finish the screening check
+after `science_index.py`. Supply `--control` if the frozen study included the
+external control. For remote archives, [fetch_results.sh](server/fetch_results.sh)
+checks the archive before it acknowledges the result.
+
+Look for `complete: true` and `verified: true` in `science-index.json`. Retain
+the receipts, full private archive, the report and the figures with CSVs. Keep
+the source volume until the independent verification succeeds. Use
+`final_report.py --work DIR --public-summary FILE` for aggregate confirmation
+decisions. Apply the model licensing and ONNX parity requirements before
+distributing trained models.
 
 ## Package history
 

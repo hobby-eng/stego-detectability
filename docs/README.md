@@ -2,6 +2,12 @@
 
 The [JPEG study guide](../studies/jpeg/README.md) covers project status, local checks and packaging. The software version is 0.1.0. Protocol 3.9 is the JPEG study design carried by this snapshot.
 
+## Source code
+
+- [Python study pipeline](../studies/jpeg/server/). Census, workload generation, training, scoring and reports.
+- [Rust research helpers](../studies/jpeg/tools/stego-next/src/). The `stego-next` crate contains numerical models and prototype coding routines. Its `sca_dctr` example computes feature vectors used by detectors D and E. Its `photo_costs` example supplies optional window-selection maps.
+- [Pinned JPEG writer revision](../studies/jpeg/server/stego-core.rev). The `stego-lab` CLI built from this `stego-core` revision writes the study JPEGs and verifies extraction. The classifier training runs in Python.
+
 ## JPEG study
 
 - [Study protocol](../studies/jpeg/PROTOCOL.md). Read the cohort design, detector training and confirmation criteria.
@@ -10,8 +16,8 @@ The [JPEG study guide](../studies/jpeg/README.md) covers project status, local c
 - [Run plan](../studies/jpeg/RUN.md). Review the stages, evidence and resource estimates.
 - [RunPod runbook](../studies/jpeg/server/RUNPOD.md) and [Vast.ai runbook](../studies/jpeg/server/VAST.md). Consult the recorded deployment and recovery procedures.
 - [Verification record](../studies/jpeg/TESTS.md). Find test commands, outcomes and measured coverage.
-- [Audit index](../studies/jpeg/audits/README.md). Review findings and evidence by source snapshot.
-- [Third-party notices](../studies/jpeg/research/rights-2026-11-15/LICENSING.md). Check redistribution conditions.
+- [Consolidated audits](../studies/jpeg/audits/0.1.0.md). Review findings and evidence by source snapshot.
+- [Third-party notices](../studies/jpeg/LICENSING.md). Check redistribution conditions.
 
 ## JPEG research
 

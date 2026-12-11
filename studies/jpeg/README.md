@@ -9,7 +9,7 @@ photos, and a held-out confirmation plan.
 
 Version 0.1.0 contains the development implementation of [protocol 3.9](PROTOCOL.md).
 The main study, deletion of the source volume, calibrated model distribution and
-release of confirmed findings remain on hold. The [prelaunch audit](audits/kimi-AUD-016-2026-12-11.md) records the data-integrity, protocol and verification issues identified before remediation. See the [audit index](audits/README.md) for the current evidence and the [JPEG protocol](PROTOCOL.md) for the experimental design.
+release of confirmed findings remain on hold. The [prelaunch audit](audits/0.1.0.md#aud-016) records the data-integrity, protocol and verification issues identified before remediation. See the [consolidated audit report](audits/0.1.0.md) for the current evidence and the [JPEG protocol](PROTOCOL.md) for the experimental design.
 
 ## Study resources
 
@@ -18,7 +18,8 @@ release of confirmed findings remain on hold. The [prelaunch audit](audits/kimi-
 - [Run plan](RUN.md). Review the stages, archive history and resource estimates.
 - [RunPod](server/RUNPOD.md) and [Vast.ai](server/VAST.md). Read the historical provider procedures.
 - [Tests and coverage](TESTS.md). Review executable checks and their measured scope.
-- [Audit index](audits/README.md). Inspect findings and evidence by snapshot.
+- [Consolidated audits](audits/0.1.0.md). Inspect findings and evidence by snapshot.
+- [Change journal](CHANGES.md). Follow implementation and verification since the audits.
 
 ## Local checks
 

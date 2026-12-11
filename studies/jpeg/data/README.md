@@ -31,7 +31,9 @@ with the dataset identity for any replay.
 
 A download URL or an input-list flag records an operational input, not a
 license. The historical roster includes sources with unresolved reuse
-conditions. The active roster sets `external_control` to `deferred` pending rights review. The prior approval flag remains in the [historical audit](../audits/0.1.0.md#aud-011).
+conditions. The note in `source-roster.json` retains the path used when its
+digest was recorded. The study's code notice now lives in [LICENSING.md](../LICENSING.md).
+The active roster sets `external_control` to `deferred` pending rights review. The prior approval flag remains in the [historical audit](../audits/0.1.0.md#aud-011).
 Resolve the corpus terms and attribution for the intended use before running
 or distributing data, derivatives or trained artifacts. The code license
 does not grant rights in the photographs, metadata or benchmark corpora.
@@ -41,5 +43,5 @@ for CSAFE attribution and the individual source records for Commons and Flickr.
 The [BOWS2 archive description](https://dud.inf.tu-dresden.de/~westfeld/rsp/)
 describes the distribution context. Keep license and attribution evidence
 alongside per-file identities in a run record. See the
-[third-party notice](../research/rights-2026-11-15/LICENSING.md) for the code
+[third-party notice](../LICENSING.md) for the code
 distinction.
