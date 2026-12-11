@@ -1,0 +1,515 @@
+[
+ {
+  "name": "max-maximum",
+  "density": "maximum",
+  "bytes": "max",
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "v0",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "8k-balanced",
+  "density": "balanced",
+  "bytes": 8192,
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "v0",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "1k-maximum",
+  "density": "maximum",
+  "bytes": 1024,
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "v0",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "1k-balanced",
+  "density": "balanced",
+  "bytes": 1024,
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "v0",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "1k-minimum",
+  "density": "minimum",
+  "bytes": 1024,
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "v0",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "256-minimum",
+  "density": "minimum",
+  "bytes": 256,
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "v0",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "1k-low",
+  "density": "low",
+  "bytes": 1024,
+  "splits": [
+   "test"
+  ],
+  "family": "v0"
+ },
+ {
+  "name": "1k-high",
+  "density": "high",
+  "bytes": 1024,
+  "splits": [
+   "test"
+  ],
+  "family": "v0"
+ },
+ {
+  "name": "1k-very-high",
+  "density": "very-high",
+  "bytes": 1024,
+  "splits": [
+   "test"
+  ],
+  "family": "v0"
+ },
+ {
+  "name": "128-minimum",
+  "density": "minimum",
+  "bytes": 128,
+  "splits": [
+   "test"
+  ],
+  "family": "v0"
+ },
+ {
+  "name": "1k-minimum-decoy",
+  "density": "minimum",
+  "bytes": 1024,
+  "decoy_bytes": 1024,
+  "splits": [
+   "test"
+  ],
+  "family": "v0"
+ },
+ {
+  "name": "ju-hi",
+  "writer": "pm1",
+  "model": "juniward",
+  "rule": "keep2",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "juniward",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "ju-big",
+  "writer": "pm1",
+  "model": "juniward",
+  "rule": "keep2",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "juniward",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "ju-8k",
+  "writer": "pm1",
+  "model": "juniward",
+  "rule": "keep2",
+  "bytes": 8192,
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "juniward",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "ju-1k",
+  "writer": "pm1",
+  "model": "juniward",
+  "rule": "keep2",
+  "bytes": 1024,
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "juniward",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "ju-256",
+  "writer": "pm1",
+  "model": "juniward",
+  "rule": "keep2",
+  "bytes": 256,
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "juniward",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "ju-3k",
+  "writer": "pm1",
+  "model": "juniward",
+  "rule": "keep2",
+  "bytes": 3072,
+  "splits": [
+   "test"
+  ],
+  "family": "juniward"
+ },
+ {
+  "name": "ju-grow1-1k",
+  "writer": "pm1",
+  "model": "juniward",
+  "rule": "grow1",
+  "bytes": 1024,
+  "splits": [
+   "test"
+  ],
+  "family": "juniward",
+  "max_photos": {
+   "test": 2000
+  }
+ },
+ {
+  "name": "ju-grow1-8k",
+  "writer": "pm1",
+  "model": "juniward",
+  "rule": "grow1",
+  "bytes": 8192,
+  "splits": [
+   "test"
+  ],
+  "family": "juniward",
+  "max_photos": {
+   "test": 2000
+  }
+ },
+ {
+  "name": "ju-frozen1-1k",
+  "writer": "pm1",
+  "model": "juniward",
+  "rule": "frozen1",
+  "bytes": 1024,
+  "splits": [
+   "test"
+  ],
+  "family": "juniward",
+  "max_photos": {
+   "test": 2000
+  }
+ },
+ {
+  "name": "ju-frozen1-8k",
+  "writer": "pm1",
+  "model": "juniward",
+  "rule": "frozen1",
+  "bytes": 8192,
+  "splits": [
+   "test"
+  ],
+  "family": "juniward",
+  "max_photos": {
+   "test": 2000
+  }
+ },
+ {
+  "name": "jm-hi",
+  "writer": "pm1",
+  "model": "jmipod",
+  "rule": "keep2",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "jmipod",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "jm-big",
+  "writer": "pm1",
+  "model": "jmipod",
+  "rule": "keep2",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "jmipod",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "jm-8k",
+  "writer": "pm1",
+  "model": "jmipod",
+  "rule": "keep2",
+  "bytes": 8192,
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "jmipod",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "jm-1k",
+  "writer": "pm1",
+  "model": "jmipod",
+  "rule": "keep2",
+  "bytes": 1024,
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "jmipod",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "jm-256",
+  "writer": "pm1",
+  "model": "jmipod",
+  "rule": "keep2",
+  "bytes": 256,
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "jmipod",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "jm-3k",
+  "writer": "pm1",
+  "model": "jmipod",
+  "rule": "keep2",
+  "bytes": 3072,
+  "splits": [
+   "test"
+  ],
+  "family": "jmipod"
+ },
+ {
+  "name": "ue-hi",
+  "writer": "pm1",
+  "model": "uerd",
+  "rule": "keep2",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "uerd",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "ue-big",
+  "writer": "pm1",
+  "model": "uerd",
+  "rule": "keep2",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "uerd",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "ue-8k",
+  "writer": "pm1",
+  "model": "uerd",
+  "rule": "keep2",
+  "bytes": 8192,
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "uerd",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "ue-1k",
+  "writer": "pm1",
+  "model": "uerd",
+  "rule": "keep2",
+  "bytes": 1024,
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "uerd",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "ue-256",
+  "writer": "pm1",
+  "model": "uerd",
+  "rule": "keep2",
+  "bytes": 256,
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "uerd",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "ue-3k",
+  "writer": "pm1",
+  "model": "uerd",
+  "rule": "keep2",
+  "bytes": 3072,
+  "splits": [
+   "test"
+  ],
+  "family": "uerd"
+ },
+ {
+  "name": "jc-hi",
+  "writer": "pm1",
+  "model": "jcrfw",
+  "rule": "keep2",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "jcrfw",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "jc-big",
+  "writer": "pm1",
+  "model": "jcrfw",
+  "rule": "keep2",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "jcrfw",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "jc-8k",
+  "writer": "pm1",
+  "model": "jcrfw",
+  "rule": "keep2",
+  "bytes": 8192,
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "jcrfw",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "jc-1k",
+  "writer": "pm1",
+  "model": "jcrfw",
+  "rule": "keep2",
+  "bytes": 1024,
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "jcrfw",
+  "max_photos": {
+   "train": 10000
+  }
+ },
+ {
+  "name": "jc-256",
+  "writer": "pm1",
+  "model": "jcrfw",
+  "rule": "keep2",
+  "bytes": 256,
+  "splits": [
+   "train",
+   "test"
+  ],
+  "family": "jcrfw",
+  "max_photos": {
+   "train": 10000
+  }
+ }
+]

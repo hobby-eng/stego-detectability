@@ -1,0 +1,22 @@
+[package]
+name = "stego-next"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Research crate: ternary STC and JPEG cost models (J-UNIWARD, J-MiPOD) for MnemoCode's next JPEG profile."
+license-file = "LICENSING.md"
+
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+too_many_lines = "deny"
+mod_module_files = "deny"
+undocumented_unsafe_blocks = "deny"

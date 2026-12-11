@@ -1,0 +1,144 @@
+{
+  "cases": [
+    {
+      "path": "jpeg-expanded-2000/images/c2a5157c491d9847ebccdb8c.jpg",
+      "sha256": "74ccd86bd845e8773507ba1b0dd2476dc1adbc9d88021e411c095f4daa609f83",
+      "width": 2368,
+      "height": 2976,
+      "luminance_ijg_quality": 75
+    },
+    {
+      "path": "jpeg-expanded-2000/images/0b03c5e4684c075180c02b96.jpg",
+      "sha256": "5e9540fd8ff57edf508a1f6941172ae9decb950b90f288d0d544aa8bac4bcd50",
+      "width": 2526,
+      "height": 2878,
+      "luminance_ijg_quality": 75
+    },
+    {
+      "path": "alaska/00001.jpg",
+      "sha256": "dded9fa95d1e0099478afffb7f1d211db83064d1785ea84af297275cd0d136b8",
+      "width": 512,
+      "height": 512,
+      "luminance_ijg_quality": 95
+    },
+    {
+      "path": "alaska/00453.jpg",
+      "sha256": "ef2deb3cbe79529cff4ad91bee70e9cf06ec3f2dd1d02a8b07fa0a6df6c230e9",
+      "width": 512,
+      "height": 512,
+      "luminance_ijg_quality": 95
+    },
+    {
+      "path": "alaska/00906.jpg",
+      "sha256": "03b80cde26735ab0c17c86bcff8ce15696a0de6bec9b2a215c6006462e513223",
+      "width": 512,
+      "height": 512,
+      "luminance_ijg_quality": 95
+    },
+    {
+      "path": "alaska/01359.jpg",
+      "sha256": "68c7a2f9f30d62671611a74d31250f27594acdc1bdbb726fbb8a709ac8d1e9f4",
+      "width": 512,
+      "height": 512,
+      "luminance_ijg_quality": 95
+    },
+    {
+      "path": "alaska/01812.jpg",
+      "sha256": "1f1ea1527d21a690052b7655e3a8ed0289c8c697f03ce321b1cc84da2cfce3f1",
+      "width": 512,
+      "height": 512,
+      "luminance_ijg_quality": 95
+    },
+    {
+      "path": "alaska/01813.jpg",
+      "sha256": "7f4ef7342cad6b4a45f983a4003ae0497d03aac9a61e5568a3323ce777a84f61",
+      "width": 512,
+      "height": 512,
+      "luminance_ijg_quality": 95
+    },
+    {
+      "path": "alaska/02142.jpg",
+      "sha256": "809871a1dca1bf34157035c669a3571973960f31e4b167cf97ae4d110b760875",
+      "width": 512,
+      "height": 512,
+      "luminance_ijg_quality": 95
+    },
+    {
+      "path": "alaska/02471.jpg",
+      "sha256": "a47dbec7c4215f830c443cd9bc56cf8b30b897647caea10be352d46f5696b792",
+      "width": 512,
+      "height": 512,
+      "luminance_ijg_quality": 95
+    },
+    {
+      "path": "alaska/02800.jpg",
+      "sha256": "00ed31bda6c57ca61419a6bc7ba6bd070c0bb0898e20bed3da9f7e5d7b382c84",
+      "width": 512,
+      "height": 512,
+      "luminance_ijg_quality": 95
+    },
+    {
+      "path": "alaska/03130.jpg",
+      "sha256": "4d29c4852f197ccd319867d6fd4e591b73c6943170bfd2dad7abc05c2e035807",
+      "width": 512,
+      "height": 512,
+      "luminance_ijg_quality": 95
+    },
+    {
+      "path": "alaska/03131.jpg",
+      "sha256": "a710da92b95a6dcfa9aad973f7d5455de5176350d6bd13eb7dd8685ea5847d19",
+      "width": 512,
+      "height": 512,
+      "luminance_ijg_quality": 95
+    },
+    {
+      "path": "alaska/03339.jpg",
+      "sha256": "7ddf2ba700a1d8926a550de79de5d9045943a4fc1b22705bb2bc37af02bfe930",
+      "width": 512,
+      "height": 512,
+      "luminance_ijg_quality": 95
+    },
+    {
+      "path": "alaska/03548.jpg",
+      "sha256": "0d968d3520e761fc3e63a91a54c320409bbd00e77b7514106c50a8673b43e0c3",
+      "width": 512,
+      "height": 512,
+      "luminance_ijg_quality": 95
+    },
+    {
+      "path": "alaska/03756.jpg",
+      "sha256": "f3afb64d8e24a457e500b4c2dd89a9945c4ed4c445de324595a221ea52c61417",
+      "width": 512,
+      "height": 512,
+      "luminance_ijg_quality": 95
+    },
+    {
+      "path": "alaska/03965.jpg",
+      "sha256": "9ba3129062aee7ba56eeac11907db8d5b174b659b8c5399835a1645d47212159",
+      "width": 512,
+      "height": 512,
+      "luminance_ijg_quality": 95
+    },
+    {
+      "path": "jpeg-extra-training-1000/images/b0be3f4e828af7c12d49dc92.jpg",
+      "sha256": "e326d01d7086fc9bf2e34e9eedf2de18e3e7a4e0a1cfe9368cf505d6d1d68b0c",
+      "width": 1704,
+      "height": 2272,
+      "luminance_ijg_quality": 96
+    },
+    {
+      "path": "jpeg-extra-training-1000/images/6cf5cee8ae0897f2794e89d0.jpg",
+      "sha256": "c6440565a31cc8e86123685fac85293f05c93cfb4422f66531a73e74b302202a",
+      "width": 2804,
+      "height": 1553,
+      "luminance_ijg_quality": 97
+    },
+    {
+      "path": "jpeg-expanded-2000/images/3ce2c569ec6ea24fb175220f.jpg",
+      "sha256": "a6c50dfab77142b1c1862831791c4c75a5db835d9e9a8cf32fec85edf0d1095b",
+      "width": 1800,
+      "height": 1200,
+      "luminance_ijg_quality": 98
+    }
+  ]
+}

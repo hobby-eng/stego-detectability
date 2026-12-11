@@ -1,0 +1,2050 @@
+{
+ "made": "2026-11-15",
+ "registers": {
+  "register.json": "6a9c17be1a7ee980ff3decf3c383468c07fc6f5f3e0cd6299d51aed5f44920bd",
+  "register-earlier.json": "47c19773c50709fad82ffb83bc4d1b9354f9a414e8aa5d5377e22ada0f6e2fe7"
+ },
+ "rule": "photos with detector contact; census.py --exposed takes those in the test out, with their scene groups",
+ "photos": [
+  {
+   "path": "alaska/00001.jpg",
+   "why": "rehearsal: level 3"
+  },
+  {
+   "path": "camera-originals-500/additional/canon_eos_6d_mark_ii__canon_eos_6d_mark_ii_05.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/additional/canon_eos_6d_mark_ii__canon_eos_6d_mark_ii_06.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/additional/canon_eos_6d_mark_ii__canon_eos_6d_mark_ii_07.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/additional/canon_eos_6d_mark_ii__canon_eos_6d_mark_ii_09.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/additional/canon_eos_6d_mark_ii__canon_eos_6d_mark_ii_10.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/additional/canon_eos_6d_mark_ii__canon_eos_6d_mark_ii_14.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/additional/canon_eos_6d_mark_ii__canon_eos_6d_mark_ii_17.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/additional/canon_eos_r1__canon_eos_r1_01.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/additional/canon_eos_r1__canon_eos_r1_02.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/additional/canon_eos_r1__canon_eos_r1_03.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/additional/canon_eos_r1__canon_eos_r1_05.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "camera-originals-500/additional/canon_eos_r1__canon_eos_r1_06.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "camera-originals-500/additional/canon_eos_rp__canon_eos_rp_01.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/additional/canon_eos_rp__canon_eos_rp_07.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/additional/canon_eos_rp__canon_eos_rp_10.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/additional/canon_eos_rp__canon_eos_rp_17.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/additional/canon_eos_rp__canon_eos_rp_20.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/additional/canon_eos_rp__canon_eos_rp_27.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/additional/canon_eos_rp__canon_eos_rp_30.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/additional/canon_eos_rp__canon_eos_rp_33.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/additional/fujifilm_gfx_50s_ii__fujifilm_gfx_50s_ii_36.jpg",
+   "why": "earlier experiment: fit failed"
+  },
+  {
+   "path": "camera-originals-500/additional/fujifilm_x_e5__fujifilm_x_e5_19.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "camera-originals-500/additional/fujifilm_x_t4__fujifilm_x_t4_05.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "camera-originals-500/additional/fujifilm_x_t50__fujifilm_x_t50_22.jpg",
+   "why": "earlier experiment: fit failed"
+  },
+  {
+   "path": "camera-originals-500/additional/leica_sl2__leica_sl2_14.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "camera-originals-500/additional/nikon_d7500__nikon_d7500_01.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "camera-originals-500/additional/nikon_d780__nikon_d780_07.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "camera-originals-500/additional/nikon_z50_ii__nikon_z50_ii_21.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/additional/nikon_z5_ii__nikon_z5_ii_01.jpg",
+   "why": "earlier experiment: fit failed"
+  },
+  {
+   "path": "camera-originals-500/additional/nikon_z6_ii__nikon_z6_ii_06.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "camera-originals-500/additional/om_system_om_3__om_system_om_3_01.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "camera-originals-500/additional/om_system_om_5__om_system_om_5_05.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "camera-originals-500/additional/panasonic_lumix_g9__panasonic_lumix_g9_42.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "camera-originals-500/additional/panasonic_s5__panasonic_s5_28.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "camera-originals-500/additional/sigma_fp__sigma_fp_21.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/additional/sigma_fp_l__sigma_fp_l_20.jpg",
+   "why": "earlier experiment: fit failed"
+  },
+  {
+   "path": "camera-originals-500/additional/sony_a1_ii__sony_a1_ii_35.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "camera-originals-500/additional/sony_a6400__sony_a6400_32.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "camera-originals-500/additional/sony_a7r_iii__sony_a7r_iii_17.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "camera-originals-500/images/canon_eos_5d_mark_iv__canon_eos_5d_mark_iv_01.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "camera-originals-500/images/canon_eos_5d_mark_iv__canon_eos_5d_mark_iv_15.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/canon_eos_5d_mark_iv__canon_eos_5d_mark_iv_55.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/canon_eos_r3__canon_eos_r3_12.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/canon_eos_r6_mark_ii__canon_eos_r6_mark_ii_03.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/canon_eos_r6_mark_ii__canon_eos_r6_mark_ii_06.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/canon_eos_r6_mark_ii__canon_eos_r6_mark_ii_08.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/canon_eos_r6_mark_ii__canon_eos_r6_mark_ii_11.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/canon_eos_r6_mark_ii__canon_eos_r6_mark_ii_14.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/canon_eos_r6_mark_ii__canon_eos_r6_mark_ii_16.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/canon_eos_r6_mark_ii__canon_eos_r6_mark_ii_19.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/canon_eos_r6_mark_ii__canon_eos_r6_mark_ii_22.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/canon_eos_r6_mark_ii__canon_eos_r6_mark_ii_24.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/canon_eos_r6_mark_ii__canon_eos_r6_mark_ii_29.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/canon_eos_r7__canon_eos_r7_31.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/canon_eos_r8__canon_eos_r8_15.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/canon_eos_r8__canon_eos_r8_17.jpg",
+   "why": "earlier experiment: fit failed"
+  },
+  {
+   "path": "camera-originals-500/images/canon_eos_r8__canon_eos_r8_20.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/fujifilm_gfx_100_ii__fujifilm_gfx_100_ii_24.jpg",
+   "why": "earlier experiment: fit failed"
+  },
+  {
+   "path": "camera-originals-500/images/fujifilm_x_t5__fujifilm_x_t5_14.jpg",
+   "why": "earlier experiment: fit failed"
+  },
+  {
+   "path": "camera-originals-500/images/google_pixel_7_pro__google_pixel_7_pro_31.jpg",
+   "why": "rehearsal: level 3"
+  },
+  {
+   "path": "camera-originals-500/images/leica_q3__leica_q3_16.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "camera-originals-500/images/nikon_d850__nikon_d850_01.jpg",
+   "why": "earlier experiment: fit failed"
+  },
+  {
+   "path": "camera-originals-500/images/nikon_z50__nikon_z50_33.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/nikon_z50__nikon_z50_37.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/nikon_z6_iii__nikon_z6_iii_09.jpg",
+   "why": "earlier experiment: fit failed"
+  },
+  {
+   "path": "camera-originals-500/images/nikon_z8__nikon_z8_07.jpg",
+   "why": "earlier experiment: fit failed"
+  },
+  {
+   "path": "camera-originals-500/images/nikon_z9__nikon_z9_09.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "camera-originals-500/images/nikon_zf__nikon_zf_03.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/nikon_zf__nikon_zf_21.jpg",
+   "why": "earlier experiment: fit failed"
+  },
+  {
+   "path": "camera-originals-500/images/panasonic_lumix_g9_ii__panasonic_lumix_g9_ii_26.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "camera-originals-500/images/samsung_galaxy_s23_ultra__samsung_galaxy_s23_ultra_04.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/samsung_galaxy_s23_ultra__samsung_galaxy_s23_ultra_07.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/samsung_galaxy_s23_ultra__samsung_galaxy_s23_ultra_16.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/samsung_galaxy_s23_ultra__samsung_galaxy_s23_ultra_19.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/samsung_galaxy_s23_ultra__samsung_galaxy_s23_ultra_25.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/samsung_galaxy_s23_ultra__samsung_galaxy_s23_ultra_28.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/samsung_galaxy_s23_ultra__samsung_galaxy_s23_ultra_31.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/samsung_galaxy_s23_ultra__samsung_galaxy_s23_ultra_40.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/samsung_galaxy_s23_ultra__samsung_galaxy_s23_ultra_46.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/sony_a6700__sony_a6700_24.jpg",
+   "why": "earlier experiment: fit failed"
+  },
+  {
+   "path": "camera-originals-500/images/sony_a7_iv__sony_a7_iv_51.jpg",
+   "why": "earlier experiment: fit failed"
+  },
+  {
+   "path": "camera-originals-500/images/sony_a7r_v__sony_a7r_v_30.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "camera-originals-500/images/sony_zv_e1__sony_zv_e1_09.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/sony_zv_e1__sony_zv_e1_16.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "camera-originals-500/images/sony_zv_e1__sony_zv_e1_17.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "csafe-2026-11-09/iPhone14/iPhone14/iPhone14_1/natural/wide/IMG_0440.JPG",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "csafe-2026-11-09/note10/note10/note10_9/natural/front/20230616_111256.jpg",
+   "why": "rehearsal: level 3"
+  },
+  {
+   "path": "csafe-2026-11-09/s21/s21/s21_10/natural/wide/20230623_162749.jpg",
+   "why": "rehearsal: level 3"
+  },
+  {
+   "path": "floreview-nat-2026-11-09/FloreView/Dataset/D08_Lenovo_TabE7/Nat/jpeg-h264/L1/S1/D08_L1S1C1.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "floreview-nat-2026-11-09/FloreView/Dataset/D08_Lenovo_TabE7/Nat/jpeg-h264/L1/S1/D08_L1S1C2.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "floreview-nat-2026-11-09/FloreView/Dataset/D08_Lenovo_TabE7/Nat/jpeg-h264/L1/S1/D08_L1S1C3.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "floreview-nat-2026-11-09/FloreView/Dataset/D08_Lenovo_TabE7/Nat/jpeg-h264/L1/S2/D08_L1S2C1.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "floreview-nat-2026-11-09/FloreView/Dataset/D08_Lenovo_TabE7/Nat/jpeg-h264/L1/S2/D08_L1S2C2.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "floreview-nat-2026-11-09/FloreView/Dataset/D08_Lenovo_TabE7/Nat/jpeg-h264/L1/S2/D08_L1S2C3.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "floreview-nat-2026-11-09/FloreView/Dataset/D08_Lenovo_TabE7/Nat/jpeg-h264/L1/S3/D08_L1S3C1.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "floreview-nat-2026-11-09/FloreView/Dataset/D08_Lenovo_TabE7/Nat/jpeg-h264/L1/S3/D08_L1S3C2.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "floreview-nat-2026-11-09/FloreView/Dataset/D08_Lenovo_TabE7/Nat/jpeg-h264/L1/S3/D08_L1S3C3.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "floreview-nat-2026-11-09/FloreView/Dataset/D08_Lenovo_TabE7/Nat/jpeg-h264/L1/S4/D08_L1S4C1.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "floreview-nat-2026-11-09/FloreView/Dataset/D08_Lenovo_TabE7/Nat/jpeg-h264/L3/S1/D08_L3S1C3.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "floreview-nat-2026-11-09/FloreView/Dataset/D27_DOOGEE_S96Pro/Nat/jpeg-h264/L1/S1/D27_L1S1C1.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "floreview-nat-2026-11-09/FloreView/Dataset/D45_LG_G4c/Nat/jpeg-h264/L4/S2/D45_L4S2C1.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "imagine/Canon_EOS_1D_X_Mark_II/1.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/003c13db143d2b33666aa44f.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/006f09597221e584425f4539.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/02f7abe7da8d81519a03aee4.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/047941246ad8f1cdf5b46b40.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/04ced24b028942094e8b9070.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/056bde55aba21931db68f27f.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/063f3c2a5040375e5619c046.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/075f79e5cd64b6e45c4b2bc0.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/07ca984b8616234f553d3e8f.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/0873b52e91b52ef07f0bbdd7.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/098720f4a968ad05218e86d9.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/09ca50938d9fb0602ec92184.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/09e26a1ba2591d277e39eca7.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/0ac9b1cb38f978c03b077b93.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/0b125dbf2aec1fd60039c7d2.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/0be5dff3189faf54e2633c76.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/0c30c846c17e159c4100dcc8.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/0c4133e7619a28bf55fbc758.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/0c88a93d51bfd65cbde2c2ac.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/0df210992422f0a056a3a75a.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/0f824aedb994b3b9776a19f6.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/0f913e060f9732f56f0239e9.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/1051e700aae4f4e27b6437b5.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/108bf9f9c30e111e7464845a.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/114d230cc614caa7f3722f20.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/1297684bfa9708f1542cfc24.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/13380f0c09b34c62fbd55b5a.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/13c13043478332310da3df9d.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/146e0858971f57422683ce1c.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/17d133fbe5c140c2cf8be36e.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/1823b07823968b33979a38f1.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/1834111b0cf5c417f20c62f4.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/19271e750c5aafef39fcbbb0.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/19f6f31a4c565fc61829841e.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/1a71f953290c29a8b5950046.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/1a92bd0fa034b6406e0b3bf3.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/1aae93754a151c58fd1b622a.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/1b525575fccf07cc516d720f.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/1b82d69b5e289d5410701519.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/1bc0f7c457f7315cb2b8be0b.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/1be39b6caed65f11fe3307c9.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/1c5e852d6397d999766c167b.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/1d304ee7eed7d4c809c038d4.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/1d930a8eee5c1ce1c8aa398f.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/1daa1ffc50d66a07521a5eb8.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/1df814466741e6bcb339ab6a.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/1edb2aa345488eb48173128b.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/1f24c60548da41a12d2476d6.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/21d5ea4a76ba9a81a3be76c5.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/22140c54f9772144154aa2db.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/22266a22643bd34ff51216b3.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/22f6065d409a86601ad4a234.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/24b2b72086b628c045c57f0b.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/2603b52c8a9a14db0bb4ea6c.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/26bd729d696912b0f25cbfd1.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/280441c29b76ae4b3d5716a5.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/293ebb6d431bcadf9689abb2.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/2955fa0bb8fdda019045fe39.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/2bf703f782f34216c7e39dd3.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/2c212aa7cb427f9fcb4a79ff.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/2c81818003fee5988f00a3c8.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/2d77962a3b2ebb95ea3e814f.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/2def97adc8d9192fd5c1ab10.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/2ecb5700843285fd458bf386.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/2ee8b7f67faa03c35bd5e229.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/2ff89efacfc9e5eaebafdc6e.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/30c4ac02356fed990c135dea.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/31cff938420b7c3b7b569207.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/329fff62c100b1cff0f88474.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/336a5a1d8cb1e1c60dd250b1.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/33a928270e71d440f6c4310f.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/33c019dcf9c205a8522ef67a.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/34465cf07b70986625b9104f.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/34b5805acb24b3e8348eed31.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/34d5d1c2328cbcc595035401.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/350ace5b4b61790c63d524e9.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/3544d891edad30f429740d0b.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/363c52a640c4c21076a0ad5a.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/3656b99abf5fbcd5dc576fad.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/369bbcdd627432500d45d291.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/38a0dbd7d3959ad42b3cfda4.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/39b6d07ec7e096e4ab6a0fa1.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/3c681e46c0588316219fa556.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/3c7f3ef8b26c8bad2dbadc77.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/3ce2c569ec6ea24fb175220f.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/3d15049d9f1b9b36564e2e4a.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/3db66d2831c4dfbd74ac9702.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/3e6c3dce84ccf9d3c7d0d579.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/3eef98877abb8b5ec7984b00.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/3fdd9228fd4c74a750f96260.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/3ffdeeabf0ba6007ec03c314.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/4053399bdab953364fdbf2b5.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/415da34bbe62c32b281db6be.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/41e69e0a81a595f8541503bf.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/41f608cb91efa451b34dacb0.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/4334801fd154298103324d9f.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/444eb7e32fd7809bc2e0baaa.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/44af1c2236b6a7cb04aac9e4.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/450bea461b8fd7bf770b41cf.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/45529c74fd14ab0d256ae8de.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/45f2bc4df19ace47c3f4ea91.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/462a332d79ef8d8f9f3c62f5.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/466a32eeb6e38b83df3d1248.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/4a1d2dafa2853d73cf577c91.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/4d006bbc4191836961a78488.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/4d0965156734f99c924f8e0b.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/4e1b4ad24d05b8a450e9a374.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/4e2ac62f5800678aa22ab189.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/4f817826a03fe1bfae592e8b.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/4f85c5b8771216d76d3fdb99.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/4fedcb2346e92a8233c54313.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/512a3ce8ed4c54988d195e85.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/514bc28bf59650d21b484d49.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/52273751a95e860879cbbfb2.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/52582e8057a6505774b67f7b.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/52814da63abb03ac4259d464.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/530438a2ff8309adac800292.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/5395a4a7e174bfc3989d47d9.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/54e3f1f32fa2db8bc47334ab.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/55e394d334dead7ead3eb61f.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/55f5db8daedec6e658163a99.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/563cd7256b31898ff564e5c3.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/567d7f7ce555e220a5b06b5a.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/568d9fb65ef8a1621337d3b8.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/56a04ba312c370e9a64a655a.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/57918273270cb5fa379bfcd6.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/57de7b6b468ff31a79f65034.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/58d28937e67cb47d58e47b21.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/58fbeb5d2d99ed13f7a3048b.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/592656a82be2adda2fc24f13.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/5a522adcd11db22b70399077.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/5a7665e238089b665a107eb6.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/5c3f43ebc3e5efa41e4c510b.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/5c56da7a5c93db6d00cfffa9.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/5c7c9a006911f0a0fc099c3f.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/5f6f75a320226cf0c9122304.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/5fa075e2461b715e5183b1ce.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/5faf2d818c512c1dbc23ce1a.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/5fb936f37c9bae24faf2695a.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/600c9bb78c48249cedd4ee7a.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/608356bc2d8580171b8a7466.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/619395bfa8fe85802e2298dd.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/639cc2795c02801f9af2beec.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/63c8b7c48e33996eb0db4054.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/64533af876472c36d359fb32.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/64f92d99c1fdfbb659cc8d60.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/6558a30f21e19d73b032fc84.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/674e17c01d7793030c0214c2.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/676f5b9eeae9a172881695a3.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/67a9182402f9f4c672ce937f.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/68d68ba2895812309bcd2e35.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/6944c5de00202842da229584.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/6a57796860d09d3c1324d332.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/6b537d75993062e41e35ca7d.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/6bfd857dd6cfbbfffde504c9.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/6caed4dfa353268f9846f64c.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/6d241ff4bcaefbbef0134387.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/6da79d2f1518847099b89996.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/6db261d0f0a10fc46304cb31.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/6fcd816cbb2341989d05ed27.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/720146a5e2873536308b8d27.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/725edf5aaad0ab8badfbd79c.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/741b14789d699efdd2442238.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/744644d64032148a987235d2.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/74e29df67c97f85a6b58059e.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/74e5cc147be972c090f12fcd.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/757265b62cbd36bae639811b.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/75930e074d09188e30d9edfb.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/75b2f2ad37a0d0983e636ae9.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/75eaab944055cf09a62051ff.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/76a8e2406b7750ab939b7d32.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/78896d4fabc5932d079f44ec.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/78b968e565381618488bbbf2.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/79d3aeb84126089278dfc588.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/7b3d40b6026c77fb320a1ef5.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/7b665577fd79aeaa72b859ce.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/7bf144eb3a69a6ff59c7e3cf.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/7bfd2a21e11c567bf7a8be7d.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/7c64e96751c8f890270236b6.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/7cf173b140c6049834133459.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/7d87b3b4ffcbaf7515401a2f.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/7e9686bc3dca30fedfa3238d.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/7f74a664ada3d8bec8504c99.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/7fa54fa0e1c0641df321bb81.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/80c4259c4af6582ca27fecf5.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/81cd95bfdb0eed153ec57963.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/824010dc3473b30f52afa7b4.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/828a8b0e743be553e2ff74fe.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/82ae2a1a15e4fc168a847b29.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/838027bde33e02e6ad19a506.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/83d51b13cf3a11a4c5ecae0c.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/8650cfa66c086ed9a7a4ceee.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/86ead9c7a67932db43187339.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/870e6e8c8329b693069a0a4b.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/87c9d82569f03dc18724c32d.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/88380662f254f18b9fa6244f.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/88cfe9edee10a2d997955e65.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/891fa997497900d310d8d208.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/894fbaed5924ea4f46f266af.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/8a4e72b27a043f06d4eea31e.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/8c1d37c479950d24af6f604d.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/8e75769bb94d981b24ea1439.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/91ab3bf5b8960cf52952647d.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/930da652c4b569563cc3e89a.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/93a044fb32c85223b805999a.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/93c352793a5f4140af31cb06.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/9419fd6ef3071b3aba362a59.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/956add0714afcf28483cf684.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/970bcf31db56126df0035594.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/97d2bcc1bdd27fcf468c5392.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/98421838fc0fdaa8955407fc.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/990c0076ff4023d81e3abf36.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/9d7cf7a36a29f61ac3b2b626.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/9daa7cab3f7951b467094b25.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/9dbe1a03f8260dd719257039.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/9debbfe76299178dfe3c5fdb.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/9e899a1f3e22a4d4a1277174.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/9f0d5270cf6ac7c21d3c6b83.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/9f552beaa61ca1dde0bfb8c0.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/9fb2d184d9f67f59e6f6a9a8.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/a0dae5b74db68e39f1baf729.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/a25fb8dbc933e88463ffc248.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/a298a2339cb62ecd475e8c46.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/a33e011a9c4b39e91a4e80ae.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/a34190d4d3cd3aa5c97aa0c5.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/a39fb75366ee44278d0cabae.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/a3c5d7d2d15274debf321e48.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/a445e7838e6493911b73ac2b.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/a52f680448cce542303f49ef.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/a5480d406097d307ff6310dc.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/a762ea8fcdae216e085df61b.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/a7f0d717425b25cdbab42e51.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/a86c1e14444f6c39db2950d0.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/a87cd281a70d5c116870faa8.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/a95149293fd2e9182a5d8e94.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/ab5d02a30e2d419159e809bf.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/ac49a2237091166801080242.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/ac86bd41c80cb3888e7be665.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/acc50df15789a917bdfe3f63.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/adfc084036ea6847b8d67233.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/ae1851f5937a84c02c6d3696.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/ae5b61b12a3df2eea33ca532.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/ae99bdcaa78b85362ee520d3.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/af009e8831278c6095722a01.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/afe4ae9ba70a485ec9fe46dd.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/b1384a7fb14fd01265bdf544.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/b2245fa16f2062166a8dee5d.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/b23ec2bb5d9be6f6d79602e8.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/b2d4b3f70a4a9cc753ad030d.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/b2ee8da46f8a7bc5b35ed01f.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/b34a449681b31b1d2ebfd220.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/b3cd542cbd70b26673e377e3.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/b47f62cd20a8f032422c3f38.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/b4e09aa676f0f80f8fd1c1bd.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/b8251e6e764ed3bfc80a0c8d.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/ba7bd62c88a846baf13a3639.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/bab624fb9bc0e88e3c974847.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/bb0f2f3fcc35c47cb8ed1c56.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/bb68bd4b587580aed8233cf1.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/bc76b3ff881360bc8d8cfd5d.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/be67dd4e18ec764d5e8ac5c8.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/bf515f6395531e8d48b994cc.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/bf83f96d422101fe08a01c79.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/c03db78ded7e30816b4e2ac2.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/c18c819804cf431089c40672.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/c1e98799e19801dabaad42d5.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/c255b0481a7a82b0218b83d2.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/c446b54af8bfab0fe40e0e17.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/c54f785a862e3167af829bfc.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/c63c679454a2b64c78319db7.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/c6b7b009aae459b3564a3220.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/c7fa3833910e56b550923b84.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/c943b982567811d323c7daf2.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/c94d81bc3b2b0e55931d16a8.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/c9cf0558f2a8e269dcf6be9b.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/cba6e13260c4f1fac013cff3.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/cbe292685d4a9b274451a6dc.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/cc2133643bf64d3523bc1d29.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/cdf707ca817752296c6fc2ad.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/cdfbfbb3dc22e33b07e8d2d1.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/ce5f62dbf5c35e654f1b2d58.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/d0077f5edeb34a63cf1edf36.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/d157bc32798f403a6980f61e.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/d291258c68821a6cf603ed56.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/d2c0fb57ddb53b7eb1890623.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/d48f5d7b53f5834099c9ee31.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/d4f4895a26f4e952f8cf47e1.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/d50af834a06edfdab28506a0.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/d55fdf94e5caa59de2149aae.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/d5a6a29aec3f65e8c3cb0fc3.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/d6b4390036784c114c779f72.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/d7851d5741a6cf7510bacc66.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/d7891e0fae449edbfe4eaa80.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/d8938caa0f5e21c845553ea3.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/d94f11b96263b6b897fade5c.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/d9a419c5d81f040a172472d6.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/dadeb8381d558f9c4b038988.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/dafea7eeb66495701718e048.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/dba05585dd568555b60fc653.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/dd0e6c3367199a7ed96615d0.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/dd25fc3c1170c8a03e172efb.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/ddddde5c4f1f728fb28c9c51.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/de3d985d7468015e19247490.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/e04ed70283d5b76ae8a1bc38.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/e0ac572608008f815dfd7a8f.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/e0b13838bc9af3cebde3baff.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/e17b8010f6dc3abc5e8656da.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/e234f90f3a1a40c4d06a1aeb.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/e26b2608d681a9d61f4b121c.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/e39af41500be8575d9b01f27.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/e3a4360b9bf687096f7d1bee.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/e4bad15631db4ff4f83d0177.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/e568c36e6e51601d0affc02b.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/e5c681121463b428cc85206b.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/e667705ceeacb3e757809844.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/e67fcdee33cc583ddaf6fca1.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/e78b2672092176d5e8ddffd9.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/e8687bf2ae2c0edd432d7f85.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/e9518d0baf9189d4193d842d.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/eae4e77c863f4b820d8c6248.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/eb5916922552d5388643ca68.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/eb64f0eee8a1da54ff68567b.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/eb78e148bd82189d5659f805.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/eb8afc5b2d517c2f86342cc4.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/ec7b9963e1d3a1dfae322e8d.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/ece7763acbe9b60ec4a7b716.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/ed05d866e83738cd6ebda955.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/ed83f48998bc83e6a0dd9c5a.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/ef3f14b4011eeb746e6ce462.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/f033a44d150aa14654ee59c3.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/f0af2c1ee5d74cb919e4524b.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/f10b643c9259517a24fca6aa.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/f1985dd72bcf03e162c1f9d3.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/f1ac55097f214c8943c604f7.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/f2ec3ac076cf90239f68eb08.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/f365f1e02604533d28ef9a12.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/f3bd525e8a64a77f49362f96.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/f40e7aec61420b738c831732.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/f624fac1d93610e4a031072e.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/f63227801ed4a8c178cb3c79.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/f6bcb015b4615a4a7f99857a.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/f6cd224ae5f2a74faf38fc1f.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/f793eb20b3a096e5611b547d.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/f7c4f47f770aebc3adee6198.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/f814a00926fff2f02b35c0ae.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/f86c4bdc5f5fac45e0ef48ba.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/f8c16c84eb0bf4dc2427c5c6.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/faaff06b87e9600317cd6658.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/fc13dfc6bfb12be3b29f5fd7.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/fc655dda30fcf0120d293041.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/fd54c88f965cab70af5ed0cc.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/fe0881161cd373a591b3d201.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "jpeg-expanded-2000/images/fe573ab42627862951af12ea.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "jpeg-extra-training-1000/images/456749cd6536dc3b94eb2b37.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "jpeg-extra-training-1000/images/482a7d8c634a4de8b44515cf.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "jpeg-extra-training-1000/images/bc96e1f430a6c5746c803fea.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "progressive-published-100/images/unsplash-CSpjU6hYo_0.jpg",
+   "why": "earlier experiment: fit failed"
+  },
+  {
+   "path": "progressive-published-100/images/unsplash-CoE79_lhTJM.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "progressive-published-100/images/unsplash-I_n_b44cqhk.jpg",
+   "why": "earlier experiment: fit failed"
+  },
+  {
+   "path": "progressive-published-100/images/unsplash-MaG8tiHjqXc.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "progressive-published-100/images/unsplash-SdDvoAvu384.jpg",
+   "why": "earlier experiment: features"
+  },
+  {
+   "path": "progressive-published-100/images/unsplash-U2AwijfUNS4.jpg",
+   "why": "earlier experiment: fit failed"
+  },
+  {
+   "path": "vision-nat-rest-2026-11-09/VISION/dataset/D13_Apple_iPad2/images/nat/D13_I_nat_0002.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "vision-nat-rest-2026-11-09/VISION/dataset/D13_Apple_iPad2/images/nat/D13_I_nat_0003.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "vision-nat-rest-2026-11-09/VISION/dataset/D13_Apple_iPad2/images/nat/D13_I_nat_0004.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "vision-nat-rest-2026-11-09/VISION/dataset/D13_Apple_iPad2/images/nat/D13_I_nat_0005.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "vision-nat-rest-2026-11-09/VISION/dataset/D13_Apple_iPad2/images/nat/D13_I_nat_0006.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "vision/D01_I_nat_0001.jpg",
+   "why": "rehearsal: level 3"
+  },
+  {
+   "path": "vision/D02_I_nat_0001.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D02_I_nat_0051.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "vision/D03_I_nat_0001.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D03_I_nat_0060.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D05_I_nat_0001.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D05_I_nat_0088.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D06_I_nat_0001.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D06_I_nat_0033.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D07_I_nat_0001.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D07_I_nat_0055.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D09_I_nat_0001.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "vision/D11_I_nat_0001.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D11_I_nat_0052.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D12_I_nat_0054.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D13_I_nat_0001.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "vision/D13_I_nat_0043.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "vision/D13_I_nat_0086.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "vision/D13_I_nat_0128.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "vision/D13_I_nat_0171.jpg",
+   "why": "rehearsal: level 2"
+  },
+  {
+   "path": "vision/D16_I_nat_0001.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D16_I_nat_0059.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D17_I_nat_0001.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D17_I_nat_0047.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D19_I_nat_0001.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D19_I_nat_0065.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D23_I_nat_0001.jpg",
+   "why": "earlier experiment: scored"
+  },
+  {
+   "path": "vision/D23_I_nat_0053.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D24_I_nat_0001.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D24_I_nat_0078.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D25_I_nat_0001.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D27_I_nat_0001.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D27_I_nat_0064.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D29_I_nat_0001.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D29_I_nat_0056.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D30_I_nat_0001.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D30_I_nat_0068.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D31_I_nat_0001.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "vision/D31_I_nat_0054.jpg",
+   "why": "earlier experiment: trained"
+  },
+  {
+   "path": "wikimedia/Fujifilm_X_S10/32ce69fd-Suphanat_Minchaiynunt-2023-12-10.jpg",
+   "why": "rehearsal: level 2"
+  }
+ ]
+}

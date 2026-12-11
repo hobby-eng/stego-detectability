@@ -1,0 +1,111 @@
+[
+ {
+  "name": "v0",
+  "stage1": [
+   "max-maximum"
+  ],
+  "stage2": [
+   "8k-balanced",
+   "1k-maximum",
+   "1k-balanced",
+   "1k-minimum",
+   "256-minimum"
+  ],
+  "test": [
+   "max-maximum",
+   "8k-balanced",
+   "1k-maximum",
+   "1k-balanced",
+   "1k-minimum",
+   "256-minimum",
+   "1k-low",
+   "1k-high",
+   "1k-very-high",
+   "128-minimum",
+   "1k-minimum-decoy"
+  ]
+ },
+ {
+  "name": "juniward",
+  "stage1": [
+   "ju-hi"
+  ],
+  "stage2": [
+   "ju-big",
+   "ju-8k",
+   "ju-1k",
+   "ju-256"
+  ],
+  "test": [
+   "ju-hi",
+   "ju-big",
+   "ju-8k",
+   "ju-1k",
+   "ju-256",
+   "ju-3k",
+   "ju-grow1-1k",
+   "ju-grow1-8k",
+   "ju-frozen1-1k",
+   "ju-frozen1-8k"
+  ]
+ },
+ {
+  "name": "jmipod",
+  "stage1": [
+   "jm-hi"
+  ],
+  "stage2": [
+   "jm-big",
+   "jm-8k",
+   "jm-1k",
+   "jm-256"
+  ],
+  "test": [
+   "jm-hi",
+   "jm-big",
+   "jm-8k",
+   "jm-1k",
+   "jm-256",
+   "jm-3k"
+  ]
+ },
+ {
+  "name": "jcrfw",
+  "stage1": [
+   "jc-hi"
+  ],
+  "stage2": [
+   "jc-big",
+   "jc-8k",
+   "jc-1k",
+   "jc-256"
+  ],
+  "test": [
+   "jc-hi",
+   "jc-big",
+   "jc-8k",
+   "jc-1k",
+   "jc-256"
+  ]
+ },
+ {
+  "name": "uerd",
+  "stage1": [
+   "ue-hi"
+  ],
+  "stage2": [
+   "ue-big",
+   "ue-8k",
+   "ue-1k",
+   "ue-256"
+  ],
+  "test": [
+   "ue-hi",
+   "ue-big",
+   "ue-8k",
+   "ue-1k",
+   "ue-256",
+   "ue-3k"
+  ]
+ }
+]

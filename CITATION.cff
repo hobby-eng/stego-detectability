@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "Cite the exact source revision and protocol used for your experiment."
+title: "Stego Detectability"
+type: software
+version: "0.1.0"
+authors:
+  - name: "hobby-eng"
+abstract: "Research software for training and evaluating steganalysis detectors. The current pipeline evaluates JPEG photographs."
+keywords:
+  - steganalysis
+  - JPEG
+  - experimental methodology
+repository-code: "https://github.com/hobby-eng/stego-detectability"

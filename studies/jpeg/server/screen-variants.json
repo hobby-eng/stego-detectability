@@ -1,0 +1,2044 @@
+[
+ {
+  "name": "s1-keep2-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "keep2,split=half",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "keep2",
+  "load": 0.02
+ },
+ {
+  "name": "s1-keep2-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "keep2,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "keep2",
+  "load": 0.05
+ },
+ {
+  "name": "s1-keep2-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "keep2,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "keep2",
+  "load": 0.1
+ },
+ {
+  "name": "s1-keep2-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "keep2,split=half",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "keep2",
+  "load": 0.2
+ },
+ {
+  "name": "s1-keep2_loop8-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "keep2,loop=8,split=half",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "keep2,loop=8",
+  "load": 0.02
+ },
+ {
+  "name": "s1-keep2_loop8-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "keep2,loop=8,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "keep2,loop=8",
+  "load": 0.05
+ },
+ {
+  "name": "s1-keep2_loop8-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "keep2,loop=8,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "keep2,loop=8",
+  "load": 0.1
+ },
+ {
+  "name": "s1-keep2_loop8-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "keep2,loop=8,split=half",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "keep2,loop=8",
+  "load": 0.2
+ },
+ {
+  "name": "s1-frozen1-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "frozen1,split=half",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "frozen1",
+  "load": 0.02
+ },
+ {
+  "name": "s1-frozen1-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "frozen1,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "frozen1",
+  "load": 0.05
+ },
+ {
+  "name": "s1-frozen1-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "frozen1,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "frozen1",
+  "load": 0.1
+ },
+ {
+  "name": "s1-frozen1-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "frozen1,split=half",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "frozen1",
+  "load": 0.2
+ },
+ {
+  "name": "s1-frozen1_loop8-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "frozen1,loop=8,split=half",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "frozen1,loop=8",
+  "load": 0.02
+ },
+ {
+  "name": "s1-frozen1_loop8-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "frozen1,loop=8,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "frozen1,loop=8",
+  "load": 0.05
+ },
+ {
+  "name": "s1-frozen1_loop8-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "frozen1,loop=8,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "frozen1,loop=8",
+  "load": 0.1
+ },
+ {
+  "name": "s1-frozen1_loop8-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "frozen1,loop=8,split=half",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "frozen1,loop=8",
+  "load": 0.2
+ },
+ {
+  "name": "s1-frozen1_comp2-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "frozen1,comp=2,split=half",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "frozen1,comp=2",
+  "load": 0.02
+ },
+ {
+  "name": "s1-frozen1_comp2-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "frozen1,comp=2,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "frozen1,comp=2",
+  "load": 0.05
+ },
+ {
+  "name": "s1-frozen1_comp2-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "frozen1,comp=2,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "frozen1,comp=2",
+  "load": 0.1
+ },
+ {
+  "name": "s1-frozen1_comp2-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "frozen1,comp=2,split=half",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "frozen1,comp=2",
+  "load": 0.2
+ },
+ {
+  "name": "s1-grow1-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,split=half",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "grow1",
+  "load": 0.02
+ },
+ {
+  "name": "s1-grow1-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "grow1",
+  "load": 0.05
+ },
+ {
+  "name": "s1-grow1-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "grow1",
+  "load": 0.1
+ },
+ {
+  "name": "s1-grow1-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,split=half",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "grow1",
+  "load": 0.2
+ },
+ {
+  "name": "s1-grow1_loop8-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,loop=8,split=half",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "grow1,loop=8",
+  "load": 0.02
+ },
+ {
+  "name": "s1-grow1_loop8-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,loop=8,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "grow1,loop=8",
+  "load": 0.05
+ },
+ {
+  "name": "s1-grow1_loop8-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,loop=8,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "grow1,loop=8",
+  "load": 0.1
+ },
+ {
+  "name": "s1-grow1_loop8-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,loop=8,split=half",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "grow1,loop=8",
+  "load": 0.2
+ },
+ {
+  "name": "s1-grow1_comp2-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,comp=2,split=half",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "grow1,comp=2",
+  "load": 0.02
+ },
+ {
+  "name": "s1-grow1_comp2-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,comp=2,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "grow1,comp=2",
+  "load": 0.05
+ },
+ {
+  "name": "s1-grow1_comp2-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,comp=2,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "grow1,comp=2",
+  "load": 0.1
+ },
+ {
+  "name": "s1-grow1_comp2-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,comp=2,split=half",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "grow1,comp=2",
+  "load": 0.2
+ },
+ {
+  "name": "s1-hfz6-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz6,split=half",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz6",
+  "load": 0.02
+ },
+ {
+  "name": "s1-hfz6-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz6,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz6",
+  "load": 0.05
+ },
+ {
+  "name": "s1-hfz6-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz6,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz6",
+  "load": 0.1
+ },
+ {
+  "name": "s1-hfz6-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz6,split=half",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz6",
+  "load": 0.2
+ },
+ {
+  "name": "s1-hfz6_loop8-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz6,loop=8,split=half",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz6,loop=8",
+  "load": 0.02
+ },
+ {
+  "name": "s1-hfz6_loop8-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz6,loop=8,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz6,loop=8",
+  "load": 0.05
+ },
+ {
+  "name": "s1-hfz6_loop8-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz6,loop=8,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz6,loop=8",
+  "load": 0.1
+ },
+ {
+  "name": "s1-hfz6_loop8-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz6,loop=8,split=half",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz6,loop=8",
+  "load": 0.2
+ },
+ {
+  "name": "s1-hfz6_mul04-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz6,mul0=4,split=half",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz6,mul0=4",
+  "load": 0.02
+ },
+ {
+  "name": "s1-hfz6_mul04-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz6,mul0=4,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz6,mul0=4",
+  "load": 0.05
+ },
+ {
+  "name": "s1-hfz6_mul04-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz6,mul0=4,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz6,mul0=4",
+  "load": 0.1
+ },
+ {
+  "name": "s1-hfz6_mul04-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz6,mul0=4,split=half",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz6,mul0=4",
+  "load": 0.2
+ },
+ {
+  "name": "s1-hfz8-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz8,split=half",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz8",
+  "load": 0.02
+ },
+ {
+  "name": "s1-hfz8-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz8,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz8",
+  "load": 0.05
+ },
+ {
+  "name": "s1-hfz8-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz8,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz8",
+  "load": 0.1
+ },
+ {
+  "name": "s1-hfz8-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz8,split=half",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz8",
+  "load": 0.2
+ },
+ {
+  "name": "s1-hfz8_loop8-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz8,loop=8,split=half",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz8,loop=8",
+  "load": 0.02
+ },
+ {
+  "name": "s1-hfz8_loop8-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz8,loop=8,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz8,loop=8",
+  "load": 0.05
+ },
+ {
+  "name": "s1-hfz8_loop8-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz8,loop=8,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz8,loop=8",
+  "load": 0.1
+ },
+ {
+  "name": "s1-hfz8_loop8-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz8,loop=8,split=half",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz8,loop=8",
+  "load": 0.2
+ },
+ {
+  "name": "s1-hfz8_mul04-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz8,mul0=4,split=half",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz8,mul0=4",
+  "load": 0.02
+ },
+ {
+  "name": "s1-hfz8_mul04-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz8,mul0=4,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz8,mul0=4",
+  "load": 0.05
+ },
+ {
+  "name": "s1-hfz8_mul04-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz8,mul0=4,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz8,mul0=4",
+  "load": 0.1
+ },
+ {
+  "name": "s1-hfz8_mul04-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz8,mul0=4,split=half",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz8,mul0=4",
+  "load": 0.2
+ },
+ {
+  "name": "s1-hfz10-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz10,split=half",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz10",
+  "load": 0.02
+ },
+ {
+  "name": "s1-hfz10-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz10,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz10",
+  "load": 0.05
+ },
+ {
+  "name": "s1-hfz10-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz10,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz10",
+  "load": 0.1
+ },
+ {
+  "name": "s1-hfz10-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz10,split=half",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz10",
+  "load": 0.2
+ },
+ {
+  "name": "s1-hfz10_loop8-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz10,loop=8,split=half",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz10,loop=8",
+  "load": 0.02
+ },
+ {
+  "name": "s1-hfz10_loop8-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz10,loop=8,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz10,loop=8",
+  "load": 0.05
+ },
+ {
+  "name": "s1-hfz10_loop8-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz10,loop=8,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz10,loop=8",
+  "load": 0.1
+ },
+ {
+  "name": "s1-hfz10_loop8-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz10,loop=8,split=half",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz10,loop=8",
+  "load": 0.2
+ },
+ {
+  "name": "s1-hfz10_mul04-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz10,mul0=4,split=half",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz10,mul0=4",
+  "load": 0.02
+ },
+ {
+  "name": "s1-hfz10_mul04-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz10,mul0=4,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz10,mul0=4",
+  "load": 0.05
+ },
+ {
+  "name": "s1-hfz10_mul04-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz10,mul0=4,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz10,mul0=4",
+  "load": 0.1
+ },
+ {
+  "name": "s1-hfz10_mul04-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "hfz10,mul0=4,split=half",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "hfz10,mul0=4",
+  "load": 0.2
+ },
+ {
+  "name": "s1-full-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "full,split=half",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "full",
+  "load": 0.02
+ },
+ {
+  "name": "s1-full-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "full,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "full",
+  "load": 0.05
+ },
+ {
+  "name": "s1-full-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "full,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "full",
+  "load": 0.1
+ },
+ {
+  "name": "s1-full-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "full,split=half",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "full",
+  "load": 0.2
+ },
+ {
+  "name": "s1-full_loop8-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "full,loop=8,split=half",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "full,loop=8",
+  "load": 0.02
+ },
+ {
+  "name": "s1-full_loop8-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "full,loop=8,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "full,loop=8",
+  "load": 0.05
+ },
+ {
+  "name": "s1-full_loop8-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "full,loop=8,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "full,loop=8",
+  "load": 0.1
+ },
+ {
+  "name": "s1-full_loop8-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "full,loop=8,split=half",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "full,loop=8",
+  "load": 0.2
+ },
+ {
+  "name": "s1-full_mul04-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "full,mul0=4,split=half",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "full,mul0=4",
+  "load": 0.02
+ },
+ {
+  "name": "s1-full_mul04-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "full,mul0=4,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "full,mul0=4",
+  "load": 0.05
+ },
+ {
+  "name": "s1-full_mul04-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "full,mul0=4,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "full,mul0=4",
+  "load": 0.1
+ },
+ {
+  "name": "s1-full_mul04-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "full,mul0=4,split=half",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "full,mul0=4",
+  "load": 0.2
+ },
+ {
+  "name": "s1-shrink1-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "shrink1,split=half",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "shrink1",
+  "load": 0.02
+ },
+ {
+  "name": "s1-shrink1-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "shrink1,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "shrink1",
+  "load": 0.05
+ },
+ {
+  "name": "s1-shrink1-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "shrink1,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "shrink1",
+  "load": 0.1
+ },
+ {
+  "name": "s1-shrink1-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "shrink1,split=half",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "shrink1",
+  "load": 0.2
+ },
+ {
+  "name": "s1-shrink1_loop8-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "shrink1,loop=8,split=half",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "shrink1,loop=8",
+  "load": 0.02
+ },
+ {
+  "name": "s1-shrink1_loop8-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "shrink1,loop=8,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "shrink1,loop=8",
+  "load": 0.05
+ },
+ {
+  "name": "s1-shrink1_loop8-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "shrink1,loop=8,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "shrink1,loop=8",
+  "load": 0.1
+ },
+ {
+  "name": "s1-shrink1_loop8-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "shrink1,loop=8,split=half",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "shrink1,loop=8",
+  "load": 0.2
+ },
+ {
+  "name": "s1-frozen1_sigma-8-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "frozen1,sigma=-8,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "frozen1,sigma=-8",
+  "load": 0.05,
+  "sigma_of": "frozen1",
+  "sigma": -8
+ },
+ {
+  "name": "s1-frozen1_sigma-8-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "frozen1,sigma=-8,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "frozen1,sigma=-8",
+  "load": 0.1,
+  "sigma_of": "frozen1",
+  "sigma": -8
+ },
+ {
+  "name": "s1-frozen1_sigma-4-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "frozen1,sigma=-4,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "frozen1,sigma=-4",
+  "load": 0.05,
+  "sigma_of": "frozen1",
+  "sigma": -4
+ },
+ {
+  "name": "s1-frozen1_sigma-4-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "frozen1,sigma=-4,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "frozen1,sigma=-4",
+  "load": 0.1,
+  "sigma_of": "frozen1",
+  "sigma": -4
+ },
+ {
+  "name": "s1-grow1_loop8_sigma-8-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,loop=8,sigma=-8,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "grow1,loop=8,sigma=-8",
+  "load": 0.05,
+  "sigma_of": "grow1,loop=8",
+  "sigma": -8
+ },
+ {
+  "name": "s1-grow1_loop8_sigma-8-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,loop=8,sigma=-8,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "grow1,loop=8,sigma=-8",
+  "load": 0.1,
+  "sigma_of": "grow1,loop=8",
+  "sigma": -8
+ },
+ {
+  "name": "s1-grow1_loop8_sigma-4-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,loop=8,sigma=-4,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "grow1,loop=8,sigma=-4",
+  "load": 0.05,
+  "sigma_of": "grow1,loop=8",
+  "sigma": -4
+ },
+ {
+  "name": "s1-grow1_loop8_sigma-4-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,loop=8,sigma=-4,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "grow1,loop=8,sigma=-4",
+  "load": 0.1,
+  "sigma_of": "grow1,loop=8",
+  "sigma": -4
+ },
+ {
+  "name": "s1-full_sigma-8-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "full,sigma=-8,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "full,sigma=-8",
+  "load": 0.05,
+  "sigma_of": "full",
+  "sigma": -8
+ },
+ {
+  "name": "s1-full_sigma-8-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "full,sigma=-8,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "full,sigma=-8",
+  "load": 0.1,
+  "sigma_of": "full",
+  "sigma": -8
+ },
+ {
+  "name": "s1-full_sigma-4-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "full,sigma=-4,split=half",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "full,sigma=-4",
+  "load": 0.05,
+  "sigma_of": "full",
+  "sigma": -4
+ },
+ {
+  "name": "s1-full_sigma-4-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "full,sigma=-4,split=half",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 1,
+  "profile": "full,sigma=-4",
+  "load": 0.1,
+  "sigma_of": "full",
+  "sigma": -4
+ },
+ {
+  "name": "s2-grow1_binary-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,coder=binary",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 2,
+  "profile": "grow1,coder=binary",
+  "load": 0.02
+ },
+ {
+  "name": "s2-grow1_binary-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,coder=binary",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 2,
+  "profile": "grow1,coder=binary",
+  "load": 0.05
+ },
+ {
+  "name": "s2-grow1_binary-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,coder=binary",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 2,
+  "profile": "grow1,coder=binary",
+  "load": 0.1
+ },
+ {
+  "name": "s2-grow1_binary-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,coder=binary",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 2,
+  "profile": "grow1,coder=binary",
+  "load": 0.2
+ },
+ {
+  "name": "s2-grow1_binary_loop8-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,coder=binary,loop=8",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 2,
+  "profile": "grow1,coder=binary,loop=8",
+  "load": 0.02
+ },
+ {
+  "name": "s2-grow1_binary_loop8-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,coder=binary,loop=8",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 2,
+  "profile": "grow1,coder=binary,loop=8",
+  "load": 0.05
+ },
+ {
+  "name": "s2-grow1_binary_loop8-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,coder=binary,loop=8",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 2,
+  "profile": "grow1,coder=binary,loop=8",
+  "load": 0.1
+ },
+ {
+  "name": "s2-grow1_binary_loop8-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,coder=binary,loop=8",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 2,
+  "profile": "grow1,coder=binary,loop=8",
+  "load": 0.2
+ },
+ {
+  "name": "s2-grow1_binary_mul121.5_loop8-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,coder=binary,mul12=1.5,loop=8",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 2,
+  "profile": "grow1,coder=binary,mul12=1.5,loop=8",
+  "load": 0.02
+ },
+ {
+  "name": "s2-grow1_binary_mul121.5_loop8-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,coder=binary,mul12=1.5,loop=8",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 2,
+  "profile": "grow1,coder=binary,mul12=1.5,loop=8",
+  "load": 0.05
+ },
+ {
+  "name": "s2-grow1_binary_mul121.5_loop8-0.1",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,coder=binary,mul12=1.5,loop=8",
+  "bytes": "rate:0.1",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 2,
+  "profile": "grow1,coder=binary,mul12=1.5,loop=8",
+  "load": 0.1
+ },
+ {
+  "name": "s2-grow1_binary_mul121.5_loop8-0.2",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,coder=binary,mul12=1.5,loop=8",
+  "bytes": "rate:0.2",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 2,
+  "profile": "grow1,coder=binary,mul12=1.5,loop=8",
+  "load": 0.2
+ },
+ {
+  "name": "ns2-grow1_binary_hiddenmax-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,coder=binary,hidden=max",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 2,
+  "profile": "grow1,coder=binary,hidden=max",
+  "load": 0.02,
+  "seed_of": "s2-grow1_binary-0.02",
+  "null_of": "s2-grow1_binary-0.02"
+ },
+ {
+  "name": "ns2-grow1_binary_hiddenmax-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,coder=binary,hidden=max",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 2,
+  "profile": "grow1,coder=binary,hidden=max",
+  "load": 0.05,
+  "seed_of": "s2-grow1_binary-0.05",
+  "null_of": "s2-grow1_binary-0.05"
+ },
+ {
+  "name": "ns2-grow1_binary_loop8_hiddenmax-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,coder=binary,loop=8,hidden=max",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 2,
+  "profile": "grow1,coder=binary,loop=8,hidden=max",
+  "load": 0.02,
+  "seed_of": "s2-grow1_binary_loop8-0.02",
+  "null_of": "s2-grow1_binary_loop8-0.02"
+ },
+ {
+  "name": "ns2-grow1_binary_loop8_hiddenmax-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,coder=binary,loop=8,hidden=max",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 2,
+  "profile": "grow1,coder=binary,loop=8,hidden=max",
+  "load": 0.05,
+  "seed_of": "s2-grow1_binary_loop8-0.05",
+  "null_of": "s2-grow1_binary_loop8-0.05"
+ },
+ {
+  "name": "ns2-grow1_binary_mul121.5_loop8_hiddenmax-0.02",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,coder=binary,mul12=1.5,loop=8,hidden=max",
+  "bytes": "rate:0.02",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 2,
+  "profile": "grow1,coder=binary,mul12=1.5,loop=8,hidden=max",
+  "load": 0.02,
+  "seed_of": "s2-grow1_binary_mul121.5_loop8-0.02",
+  "null_of": "s2-grow1_binary_mul121.5_loop8-0.02"
+ },
+ {
+  "name": "ns2-grow1_binary_mul121.5_loop8_hiddenmax-0.05",
+  "writer": "stego-core",
+  "model": "juniward",
+  "rule": "grow1,coder=binary,mul12=1.5,loop=8,hidden=max",
+  "bytes": "rate:0.05",
+  "splits": [
+   "train"
+  ],
+  "family": "screen",
+  "max_photos": {
+   "screen": 2000
+  },
+  "mode": 2,
+  "profile": "grow1,coder=binary,mul12=1.5,loop=8,hidden=max",
+  "load": 0.05,
+  "seed_of": "s2-grow1_binary_mul121.5_loop8-0.05",
+  "null_of": "s2-grow1_binary_mul121.5_loop8-0.05"
+ }
+]

@@ -1,0 +1,59 @@
+{
+ "attribution_sha256": "6b40fa75a6b8630df3c7bf65e505c89b438952f9bbf466b2c10b1fa4d0727248",
+ "combined_sha256": "4aea0dd6ba32ed9f1f20fd877019e22e196c1262108e74c97a79ef6cd5a7cd6c",
+ "external_control": "deferred",
+ "files": {
+  "photos-flickr.jsonl": "8686e04af15a57e612b0ca16c0a58a78df54f8bf63106355f61c4cc753d77880",
+  "photos-imagine.jsonl": "7c8017600c9900259399780fe7f412b39cf6658f1bdf8ad394487a89e51de9b2",
+  "photos-wikimedia.jsonl": "c58e08ec8a02c653eb97329d961a4c5439a7f09b8e6ff82a2f8de302774a3ab9",
+  "photos.jsonl": "243e2cf6b0cbe065382e7e5612ccbb8de839a5773582bcd2d2c03f5b75eccf62"
+ },
+ "first_download_sets": [
+  "imagine",
+  "flickr"
+ ],
+ "included_sets": {
+  "alaska": 215,
+  "camera-originals-500": 1039,
+  "csafe-2026-11-09": 6998,
+  "flickr": 8152,
+  "floreview-nat-2026-11-09": 4437,
+  "imagine": 1219,
+  "jpeg-expanded-2000": 2001,
+  "jpeg-extra-training-1000": 1001,
+  "progressive-published-100": 10,
+  "vision": 175,
+  "vision-nat-replacements-2026-11-15": 46,
+  "vision-nat-rest-2026-11-09": 2763,
+  "wikimedia": 1215
+ },
+ "note": "The full inventory of protocol 3.5 is restored for this study, with the 2,969 paths the 15 November rights review had left out; that review and its reasons stay in research/rights-2026-11-15. attribution_sha256 covers the 18,150 paths with an identified licence. Use of the external control corpus (BOSSbase 1.01, BOWS2) is deferred pending rights review. Version 3.8 adds photos-flickr.jsonl: Flickr photos under any licence but All Rights Reserved, camera originals by their EXIF, for training and test alike; no digest in the list, so the photo receipt of the first download fixes their bytes. Version 3.9 replaces the 207-row draft with the full list of 8,152 rows (one model per owner, at most 2 photos per owner on different days, at most 40 per model).",
+ "previous_files": {
+  "photos-imagine.jsonl": "7c8017600c9900259399780fe7f412b39cf6658f1bdf8ad394487a89e51de9b2",
+  "photos-wikimedia.jsonl": "c58e08ec8a02c653eb97329d961a4c5439a7f09b8e6ff82a2f8de302774a3ab9",
+  "photos.jsonl": "243e2cf6b0cbe065382e7e5612ccbb8de839a5773582bcd2d2c03f5b75eccf62"
+ },
+ "provider_evidence_sha256": {
+  "commons_api_batches": "37892f07e5b7ab2daa6329dfe1343c3c193ae2d52a371e4318fbc0af50fb2633",
+  "csafe.json": "f30039f4d55db149fa8cdc36dbb0be1841dc9f3d7dcd550b9e681b3927266855",
+  "floreview.md": "bc690a1337d3ee7be7c7984bae7b3f87ec9fbb53327ffc8a39ae6e9b754270b1",
+  "vision.txt": "22896dffbc6448e96102c4bb5d15b061efd10c9aa776766d1b48ac9fec515c45"
+ },
+ "reinstated": {
+  "ALASKA": 215,
+  "IMAGINE": 1219,
+  "Photography Blog": 1039,
+  "Unsplash": 10,
+  "Wikimedia Commons": 486
+ },
+ "reinstated_list_sha256": "fcab76c1b4528e3ae67fe3b060ad866f3c4f2a5bba6c119ea05284fc40fe94a6",
+ "reinstated_reasons": {
+  "canonical URL or file version unverified": 1,
+  "file page flags additional restrictions": 114,
+  "no identifiable attribution": 2,
+  "outside selected CC BY, CC BY-SA and CC0 grants": 367,
+  "outside the approved dataset sources": 2483,
+  "unidentified rights holder in file attribution": 2
+ },
+ "revision": "2026-11-24"
+}
