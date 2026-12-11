@@ -58,3 +58,5 @@ ONNX and ONNX Runtime were absent from the local analysis environment. The therm
 ## Source publication
 
 The development snapshot includes the current pipeline, the frozen source manifests and their rights notes, the protocol, the synthetic rehearsal and the audit records. Git excludes the retired server rehearsal and its three fixtures, the earlier ad hoc test list, downloaded images, model files, transient output, deployment archives, provider receipts and credentials. The retired files remain available in the local checkout.
+
+The repository README identifies version 0.1.0 as preliminary and unsuitable for production testing.

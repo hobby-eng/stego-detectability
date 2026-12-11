@@ -5,9 +5,10 @@
 
 Stego Detectability is a research toolkit for training and evaluating steganalysis detectors. The JPEG study compares detectors on matched photographs at a prespecified false-alarm rate. The pipeline records the cohort, model settings and scores that support each experimental decision.
 
-> [!IMPORTANT]
-> Version 0.1.0 is a development snapshot. The JPEG protocol is provisional, and the
-> latest prelaunch audit places the full experiment, deletion of its source volume,
+> [!WARNING]
+> **Preliminary version 0.1.0. Unsuitable for production testing.**
+>
+> The JPEG protocol is provisional, and the latest prelaunch audit places the full experiment, deletion of its source volume,
 > calibrated model distribution and publication of confirmed results on hold. No trained detector or confirmed payload limit accompanies this snapshot.
 > [JPEG XL research](research/jxl/README.md) records hypotheses, preliminary observations and a review of prior work.
 > See the [JPEG study status](studies/jpeg/README.md#status) and [prelaunch audit](studies/jpeg/audits/kimi-AUD-016-2026-12-11.md).
