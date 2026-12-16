@@ -350,7 +350,8 @@ census_recipe() {
 }
 if [ ! -f "$WORK/census.csv" ]; then
   # Scene twins first (protocol, section 5.2): perceptual hashes of every photo; the census quarantines
-  # every group of near-identical photos that would fall into different parts.
+  # every group of near-identical photos that would fall into different parts, or onto different
+  # devices of the training part.
   if ! python3 -I -c 'import json,sys; sys.path.insert(0, "."); from scenes import HASH_VERSION; from seal import digest_of; cached=json.load(open(sys.argv[1])); sys.exit((cached.get("version"), cached.get("distance"), cached.get("corpus_sha256")) != (HASH_VERSION, 8, digest_of(sys.argv[2])))' "$WORK/scenes.json" "$WORK/photo-digests.json" 2>/dev/null; then
     supervised "$WORK/scenes.log" "$WORK/progress/scenes.json" "${IDLE_MINUTES:-60}" "$((${SCENES_HOURS:-12} * 60))" \
       python3 -I scenes.py --list "$WORK/photos-used.jsonl" --photos "$PHOTOS" --out "$WORK/scenes.json" \
@@ -469,6 +470,28 @@ if [ -n "$SHARD" ]; then
   # fenced helper wrote afterwards.
   # Retain imported shard evidence until the archive has been verified.
 fi
+# The joint log against the frozen plan, one pod's or the union of the shares, before any features
+# (AUD-017-FUN001). It reads the log only, in seconds. Planned jobs without a record (a share that
+# finished without them) are written here once, by one run over the whole plan that resumes from the
+# joint log; a record outside the plan, or a job still missing after that, stops the stage.
+plan_check() {
+  python3 -I make_stego.py --check-plan --census "$WORK/census.csv" --variants "$VARIANTS" --work "$SWORK"
+}
+plan_check
+plan=$?
+if [ "$plan" = 7 ] && [ -n "$SHARD" ]; then
+  say "the joint log lacks planned jobs: this pod writes them"
+  shard=()
+  stego || exit 3
+  python3 -I merge_shards.py --work "$SWORK" || { say "MERGING THE SHARES FAILED: see the lines above"; exit 3; }
+  plan_check
+  plan=$?
+fi
+case $plan in
+  0) ;;
+  8) say "THE WRITTEN JOBS DO NOT MATCH THE PLAN: records outside the plan (see the lines above); keep this log and start a new work folder"; exit 3 ;;
+  *) say "THE WRITTEN JOBS DO NOT MATCH THE PLAN (exit $plan): see the lines above; rerun this script"; exit 3 ;;
+esac
 say "stego: $(python3 -I -c 'import collections, sys; sys.path.insert(0, "."); from logs import read_jsonl
 print(collections.Counter(r.get("status") for r in read_jsonl(sys.argv[1])))' "$SWORK/stego.jsonl")"
 

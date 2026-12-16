@@ -28,7 +28,7 @@ import torch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
 from base import is_assessment, pair_metrics  # noqa: E402
-from logs import read_csv  # noqa: E402
+from logs import read_csv, read_json  # noqa: E402
 from train import Pairs, add_training_args, fit, load_negatives, load_rows, scores_of, window_hashes  # noqa: E402
 
 LOAD = 0.05
@@ -75,7 +75,7 @@ def main():
     add_training_args(ap)
     ap.add_argument("--variants", required=True, help="screen-variants.json; several files comma-separated")
     a = ap.parse_args()
-    variants = [v for f in a.variants.split(",") for v in json.load(open(f))]
+    variants = [v for f in a.variants.split(",") for v in read_json(f)]
     names = [v["name"] for v in variants
              if v["mode"] == 1 and v["model"] == "juniward" and v["load"] == LOAD and "null_of" not in v and "sweep_of" not in v]
     for name in names:
@@ -107,7 +107,7 @@ def main():
         listed.write(json.dumps(dict(train=manifest(train), negatives=manifest(negatives), validation=manifest(val),
                                      recipe=recipe, window_sha256=arrays), sort_keys=True).encode())
     os.replace(os.path.join(a.out, "inputs.json.gz.part"), os.path.join(a.out, "inputs.json.gz"))
-    summary = json.load(open(os.path.join(a.work, "screen", "summary.json")))
+    summary = read_json(os.path.join(a.work, "screen", "summary.json"))
     common = set(summary["common_paths"][f"juniward {LOAD}"])
     census = read_csv(os.path.join(a.work, "..", "census.csv"))
     expected = {r["path"] for r in census if r["path"] in common and is_assessment(r["device"])}

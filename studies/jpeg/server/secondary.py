@@ -26,7 +26,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
 from admit import excess  # noqa: E402
 from base import pe_auc, representatives, threshold_at  # noqa: E402
-from logs import jsonl_records, score_rows  # noqa: E402
+from logs import jsonl_records, read_json, score_rows  # noqa: E402
 
 SELECT = 2  # windows picked by the observed file's own map, like the two map windows of training
 SIDE = 64
@@ -55,7 +55,8 @@ def change_counts(work, variant, path, rows, cols, places, receipts):
     expected = receipts.get((path, variant), {}).get(rel)
     if not expected or not os.path.isfile(f) or digest_of(f) != expected:
         return None
-    index = np.load(f)["index"]
+    with np.load(f) as stored:
+        index = stored["index"]
     block = index // 64
     br, bc = block // cols, block % cols
     counts = np.zeros((rows, cols), np.int64)
@@ -77,13 +78,13 @@ def main():
     from seal import check, digest_of
 
     dev_path = os.path.join(a.work, "admit-dev.json")
-    dev = json.load(open(dev_path))
+    dev = read_json(dev_path)
     source = digest_of(dev_path)
     decision_sha256 = None
     expected_census = os.path.join(a.work, "census.csv")
     if a.census and not os.path.samefile(a.census, expected_census):
         ap.error("diagnostics must use the census from the study work directory")
-    families = {f["name"]: f for f in json.load(open(os.path.join(a.work, "families.json")))}
+    families = {f["name"]: f for f in read_json(os.path.join(a.work, "families.json"))}
     rng = np.random.default_rng(a.seed)
     # The admission's cohort (base.representatives): one photo per scene and part.
     receipts = {(row["path"], row["variant"]): row.get("files_sha256", {})
@@ -102,7 +103,7 @@ def main():
         if problems or (problems := check_jobs(a.work, plan)):
             sys.exit("confirmation evidence differs: " + "; ".join(problems))
         decision = os.path.join(a.work, "admit-confirm.json")
-        conf = json.load(open(decision))
+        conf = read_json(decision)
         decision_sha256 = digest_of(decision)
         if conf.get("seal") != source:
             sys.exit("confirmation decision is for another seal")

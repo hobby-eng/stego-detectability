@@ -149,7 +149,8 @@ def save_result(a, path, variant, directory, cover, stats):
         raise InvalidResult("the recorded JPEG changed dimensions, quantization or sampling")
     if getattr(cover, "K", None) is not None or getattr(jpeg, "K", None) is not None:
         raise InvalidResult("four-component JPEG is outside the study")
-    raw = open(os.path.join(directory, "changes"), "rb").read()
+    with open(os.path.join(directory, "changes"), "rb") as stream:
+        raw = stream.read()
     dtype = np.dtype([("row", "<u4"), ("col", "<u4"), ("mode", "u1"), ("delta", "i1")])
     changes = np.frombuffer(raw[8:], dtype=dtype)
     vr, vc = cover.height // 8, cover.width // 8
@@ -466,7 +467,8 @@ def fenced(a):
         return "the first pod took this share over"
     if a.owner:
         try:
-            current = open(a.owner).read().strip()
+            with open(a.owner) as stream:
+                current = stream.read().strip()
         except OSError:
             current = ""
         if current != a.token:
@@ -481,7 +483,8 @@ def descendants(root):
         if name.isdigit():
             try:
                 # "pid (name) state parent ..."; the name may hold spaces and brackets.
-                parents[int(name)] = int(open(f"/proc/{name}/stat").read().rsplit(")", 1)[1].split()[1])
+                with open(f"/proc/{name}/stat") as stream:
+                    parents[int(name)] = int(stream.read().rsplit(")", 1)[1].split()[1])
             except (OSError, ValueError, IndexError):
                 continue
     found, layer = [], {root}
@@ -633,13 +636,72 @@ def is_lost(error):
         (isinstance(error, OSError) and error.errno == errno.ENOSPC)
 
 
+def load_variants(files):
+    """The variants of one or more comma-separated manifest files, in order."""
+    variants = []
+    for name in files.split(","):
+        with open(name) as stream:
+            variants.extend(json.load(stream))
+    return variants
+
+
+def shard_of(path, count):
+    """The share of a photo among `count` pods: its path's SHA-256 modulo `count`."""
+    return int(hashlib.sha256(path.encode()).hexdigest(), 16) % count
+
+
+def allowed_photos(rows, variants):
+    """A variant's max_photos picks from the whole census, before sharding, so that the pods together
+    write the same photos one pod would (AUD-017-FUN001: the cap has a name of its own, never the
+    shard count's)."""
+    allowed = {}
+    for v in variants:
+        for split, cap in (v.get("max_photos") or {}).items():
+            allowed[(v["name"], "train" if split in ("screen", "B") else split)] = capped(rows, split, cap)
+    return allowed
+
+
+def in_plan(row, variant, allowed):
+    """Whether the unsharded plan writes this photo for this variant."""
+    if row["split"] == "train" and not training_eligible(row):
+        return False
+    chosen = allowed.get((variant["name"], row["split"]))
+    return row["split"] in variant["splits"] and (chosen is None or row["path"] in chosen)
+
+
+def planned(rows, variants, allowed):
+    """Every (photo, variant) job of the unsharded plan."""
+    return {(r["path"], v["name"]) for r in rows for v in variants if in_plan(r, v, allowed)}
+
+
+# Exit statuses of --check-plan: planned jobs without a record (a run over the whole plan writes them),
+# and records outside the plan (the pods wrote other photos than one pod would: a new work folder).
+PLAN_MISSING, PLAN_OUTSIDE = 7, 8
+
+
+def check_plan(work, rows, variants):
+    """The records of the joint log against the frozen plan (AUD-017-FUN001): (the planned jobs without
+    a record, the records of a listed variant outside the plan), each sorted. A record is a result or
+    an error about the program. The log alone is read: the files of a result are checked where they are
+    read (windows.py verifies every writer receipt), and a run of the writer retires a result whose
+    files are incomplete before it resumes."""
+    plan = planned(rows, variants, allowed_photos(rows, variants))
+    recorded = set(done_keys(os.path.join(work, "stego.jsonl"), lambda r: (r["path"], r["variant"])))
+    names = {v["name"] for v in variants}
+    return sorted(plan - recorded), sorted(k for k in recorded - plan if k[1] in names)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--census", required=True)
     ap.add_argument("--variants", required=True, help="variants JSON; several files comma-separated")
-    ap.add_argument("--photos", required=True)
-    ap.add_argument("--lab", required=True, help="pinned stego-lab executable")
+    ap.add_argument("--photos", default="", help="the photos (required unless --check-plan)")
+    ap.add_argument("--lab", default="", help="pinned stego-lab executable (required unless --check-plan)")
     ap.add_argument("--work", required=True)
+    ap.add_argument("--check-plan", action="store_true",
+                    help="write nothing: compare --work's stego.jsonl (after merge_shards.py) with the unsharded "
+                    "plan of the census and variants; exit 8 when a record lies outside the plan, 7 when a "
+                    "planned job has no record")
     ap.add_argument("--jobs", type=int, default=os.cpu_count())
     ap.add_argument("--memory-gb", type=float, default=0,
                     help="memory for the writers' estimates (default: 85 %% of the cgroup's or machine's)")
@@ -658,13 +720,32 @@ def main():
                     "and writes stego-shard-I.jsonl and capacity-shard-I.jsonl (several CPU pods on one volume; "
                     "merge_shards.py joins them)")
     a = ap.parse_args()
+    shard_index = shard_count = None
     if a.shard:
         try:
-            index, count = map(int, a.shard.split("/"))
+            shard_index, shard_count = map(int, a.shard.split("/"))
         except ValueError:
             ap.error("--shard must be I/N")
-        if not 0 <= index < count:
+        if not 0 <= shard_index < shard_count:
             ap.error("--shard requires 0 <= I < N")
+    if a.check_plan:
+        if a.shard or a.limit or a.only:
+            ap.error("--check-plan compares the whole plan: no --shard, --limit or --only")
+        with open(a.census, newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        variants = load_variants(a.variants)
+        missing, outside = check_plan(a.work, rows, variants)
+        for label, keys in (("planned jobs without a record", missing), ("records outside the plan", outside)):
+            if keys:
+                shown = ", ".join(f"{path} {name}" for path, name in keys[:10])
+                print(f"PLAN MISMATCH: {len(keys)} {label}: {shown}{' ...' if len(keys) > 10 else ''}",
+                      file=sys.stderr, flush=True)
+        if outside or missing:
+            sys.exit(PLAN_OUTSIDE if outside else PLAN_MISSING)
+        print(f"plan check: every planned job of {len(variants)} variants has its record", flush=True)
+        sys.exit(0)
+    if not a.photos or not a.lab:
+        ap.error("--photos and --lab are required to write")
     a.base = a.base or a.work
     os.makedirs(os.path.join(a.work, "scratch"), exist_ok=True)
     if a.fence or a.owner:
@@ -675,9 +756,10 @@ def main():
         threading.Thread(target=watch_fence, args=(a,), daemon=True).start()
     if a.token:
         # What this tree is: import_share.py takes it only for this start, share and variant list.
-        json.dump(dict(token=a.token, shard=a.shard, variants=variants_digest(a.variants)),
-                  open(os.path.join(a.work, "owner.json"), "w"))
-    rows = list(csv.DictReader(open(a.census)))
+        with open(os.path.join(a.work, "owner.json"), "w") as stream:
+            json.dump(dict(token=a.token, shard=a.shard, variants=variants_digest(a.variants)), stream)
+    with open(a.census, newline="") as stream:
+        rows = list(csv.DictReader(stream))
     if a.limit:
         kept, per_split = [], {}
         for r in rows:
@@ -685,7 +767,7 @@ def main():
             if per_split[r["split"]] <= a.limit:
                 kept.append(r)
         rows = kept
-    variants = [v for f in a.variants.split(",") for v in json.load(open(f))]
+    variants = load_variants(a.variants)
     if a.only:
         wanted = set(a.only.split(","))
         variants = [v for v in variants if v["name"] in wanted]
@@ -702,16 +784,11 @@ def main():
         sys.exit(f"VARIANTS CHANGED under names that already have results: {', '.join(clashes[:10])} "
                  f"({len(clashes)} in all). Give the changed variants new names, or remove their results and "
                  f"their files in {os.path.join(a.base, 'variant-ids')}")
-    # A variant's max_photos picks from the whole census, before sharding, so that the pods together
-    # write the same photos one pod would.
-    allowed = {}
-    for v in variants:
-        for split, count in (v.get("max_photos") or {}).items():
-            allowed[(v["name"], "train" if split in ("screen", "B") else split)] = capped(rows, split, count)
+    allowed = allowed_photos(rows, variants)
     suffix = ""
     if a.shard:
-        rows = [r for r in rows if int(hashlib.sha256(r["path"].encode()).hexdigest(), 16) % count == index]
-        suffix = f"-shard-{index}"
+        rows = [r for r in rows if shard_of(r["path"], shard_count) == shard_index]
+        suffix = f"-shard-{shard_index}"
     # Photos in hash order, not census order: the census keeps a set's photos together, and 32 of
     # the 100 MP camera originals at once would not fit in a pod's memory.
     rows.sort(key=lambda r: hashlib.sha256(r["path"].encode()).hexdigest())
@@ -750,10 +827,7 @@ def write_photos(a, rows, variants, allowed, suffix, version):
         if covers[path] != record.get("cover_sha256"):
             raise ValueError(f"{path}: cover differs from the retained writer result")
     def wanted(r, v):
-        if r["split"] == "train" and not training_eligible(r):
-            return False
-        chosen = allowed.get((v["name"], r["split"]))
-        return r["split"] in v["splits"] and (chosen is None or r["path"] in chosen) and (r["path"], v["name"]) not in done
+        return in_plan(r, v, allowed) and (r["path"], v["name"]) not in done
     groups = {}
     for row in rows:
         for v in variants:

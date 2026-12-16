@@ -35,7 +35,6 @@ targeted/summary-dev.*; the test photos are scored only with --open-test, at the
       [--jobs N] [--limit N] [--open-test]
 """
 import argparse
-import csv
 import hashlib
 import json
 import math
@@ -49,7 +48,9 @@ import numpy as np
 # python -I leaves this folder out of the import path; the shared modules live here (no torch).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from base import luma_qt, part_of  # noqa: E402
-from logs import jsonl_records, open_append, read_jsonl, recover_appended_record  # noqa: E402
+from logs import (  # noqa: E402
+    jsonl_records, open_append, read_jsonl, read_rows, read_text, recover_appended_record, write_json,
+    write_text)
 from workdone import tick  # noqa: E402
 from report import markdown, size_band, summarize  # noqa: E402
 
@@ -226,7 +227,7 @@ def main():
             if r["cover_sha256"] != corpus.get(r["path"]):
                 raise ValueError(f"{r['path']}: verified writer result identifies a different cover")
             ok.setdefault(r["path"], {})[r["variant"]] = r["jpeg_sha256"]
-    census = list(csv.DictReader(open(a.census)))
+    census = read_rows(a.census)
     # Camera models seen in training: make and model of the photos in the training part.
     trained = {(r["make"], r["model"]) for r in census if part_of(r["split"], r["device"]) == "train"}
     photos = []
@@ -249,7 +250,7 @@ def main():
     recipe = hashlib.sha256(json.dumps([digest_of(__file__), digest_of(a.census),
                                        digest_of(os.path.join(a.work, "scenes.json"))]).encode()).hexdigest()
     receipt = path + ".recipe"
-    known = open(receipt).read().strip() if os.path.isfile(receipt) else None
+    known = read_text(receipt).strip() if os.path.isfile(receipt) else None
     if known != recipe:
         if a.open_test:
             raise ValueError("targeted development scores use another analysis recipe")
@@ -336,10 +337,11 @@ def main():
     on, name = ("test", "summary") if a.open_test else ("A", "summary-dev")
     summary = summarize(rows, TESTS, on=on)
     rendered = markdown(summary, TESTS)
-    json.dump(dict(result=summary, source=digest_of(os.path.join(a.work, "dev-seal.json")) if a.open_test else None,
-                   markdown_sha256=hashlib.sha256(rendered.encode()).hexdigest(), scores_sha256=digest_of(path)),
-              open(os.path.join(out_dir, f"{name}.json"), "w"), indent=1)
-    open(os.path.join(out_dir, f"{name}.md"), "w").write(rendered)
+    source = digest_of(os.path.join(a.work, "dev-seal.json")) if a.open_test else None
+    write_json(os.path.join(out_dir, f"{name}.json"),
+               dict(result=summary, source=source, markdown_sha256=hashlib.sha256(rendered.encode()).hexdigest(),
+                    scores_sha256=digest_of(path)), indent=1)
+    write_text(os.path.join(out_dir, f"{name}.md"), rendered)
     print(rendered)
     if failed:
         print(f"targeted: {failed} photos failed, see targeted/errors.jsonl; rerun to retry them", flush=True)

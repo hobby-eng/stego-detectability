@@ -28,6 +28,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
 from workdone import tick  # noqa: E402
+from logs import read_lines, read_text  # noqa: E402
 
 UA = "MnemoCodeResearchFetcher/1.0 (steganalysis research; public photo datasets)"
 PER_HOST = {"lesc.dinfo.unifi.it": 4, "ndownloader.figshare.com": 8, "upload.wikimedia.org": 2,
@@ -51,7 +52,7 @@ def ca_bundle(dest, extra):
                       if os.path.exists(p))
         here = os.path.dirname(os.path.abspath(__file__))
         with open(out + ".part", "w") as f:
-            f.write(open(system).read() + "\n" + open(os.path.join(here, extra)).read())
+            f.write(read_text(system) + "\n" + read_text(os.path.join(here, extra)))
         os.replace(out + ".part", out)
     return out
 
@@ -253,7 +254,7 @@ def main():
     a = ap.parse_args()
     if a.limit < 0:
         ap.error("--limit must be nonnegative")
-    rows = [json.loads(line) for line in open(a.list) if line.strip()]
+    rows = [json.loads(line) for line in read_lines(a.list) if line.strip()]
     if a.sets:
         wanted = set(a.sets.split(","))
         rows = [r for r in rows if r["set"] in wanted]

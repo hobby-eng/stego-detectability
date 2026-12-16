@@ -17,7 +17,6 @@ what is missing (one line per photo and variant).
       --run runs/B1-fam-0.05 --variants v1,v2 --parts A,B --out scores/B1-fam-0.05.jsonl [--open-test]
 """
 import argparse
-import csv
 import json
 import os
 import sys
@@ -30,7 +29,8 @@ import torch
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
 from base import chroma_qts, luma_qt, part_of, partition_settings  # noqa: E402
 from common import SIDE, decompress, dct_matrix  # noqa: E402
-from logs import score_rows, open_append, read_jsonl, recover_appended_record  # noqa: E402
+from logs import (  # noqa: E402
+    open_append, read_json, read_jsonl, read_rows, read_text, recover_appended_record, score_rows)
 from workdone import tick  # noqa: E402
 from seal import digest_of, result_digest, test_scopes, training_receipt  # noqa: E402
 from train import chroma_pixels, make_model  # noqa: E402
@@ -76,7 +76,7 @@ def bind(out, run, census, scenes, confirming=False):
     digest = score_recipe(run, census, scenes)
     sidecar = out + ".recipe"
     try:
-        known = open(sidecar).read().strip()
+        known = read_text(sidecar).strip()
     except OSError:
         known = ""
     if confirming:
@@ -97,7 +97,7 @@ class Judge:
 
     def __init__(self, run, batch, device=None):
         training_receipt(run)
-        result = json.load(open(os.path.join(run, "results.json")))
+        result = read_json(os.path.join(run, "results.json"))
         a = result["args"]
         if a.get("sca"):
             sys.exit("a change-map (SCA) network has no whole-photo maps to score with")
@@ -199,13 +199,13 @@ def main():
     from base import representatives
     cohort = representatives(a.census, scenes)
     receipt_path = os.path.join(a.work, "photo-digests.json")
-    corpus = json.load(open(receipt_path)) if os.path.isfile(receipt_path) or "test" in parts else None
+    corpus = read_json(receipt_path) if os.path.isfile(receipt_path) or "test" in parts else None
     ok = {}
     for r in read_jsonl(os.path.join(a.work, "stego.jsonl")):
         if r.get("status") == "ok" and r["variant"] in variants:
             ok.setdefault(r["path"], {})[r["variant"]] = r
     photos, count = [], {}
-    for r in csv.DictReader(open(a.census)):
+    for r in read_rows(a.census):
         part = part_of(r["split"], r["device"])
         if part == "test" and not any(None in scopes.get(v, ()) or r["band"] in scopes.get(v, ()) for v in variants):
             continue

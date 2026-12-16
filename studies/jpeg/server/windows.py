@@ -30,6 +30,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from contextlib import ExitStack
 from concurrent.futures import ProcessPoolExecutor
 
 import jpeglib
@@ -37,7 +38,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
 from base import budgeted, chroma_qts, luma_qt, memory_budget, memory_of  # noqa: E402
-from logs import jsonl_records, open_append, read_csv, recover_appended_record  # noqa: E402
+from logs import jsonl_records, open_append, read_csv, read_rows, recover_appended_record  # noqa: E402
 from make_stego import file_hash, verify_writer_files  # noqa: E402
 from workdone import tick  # noqa: E402
 
@@ -337,7 +338,7 @@ def main():
     with open(manifest) as stream:
         a.null_of = {v["name"]: v.get("null_of") or v["seed_of"] for v in json.load(stream)
                      if v.get("null_of") or v.get("seed_of")}
-    rows = [r for r in csv.DictReader(open(a.census)) if r["path"] in ok]
+    rows = [r for r in read_rows(a.census) if r["path"] in ok]
     for name in {v for variants in ok.values() for v in variants}:
         index = os.path.join(a.work, "windows", f"{name}.csv")
         if os.path.isfile(index):
@@ -378,7 +379,8 @@ def main():
     # estimates fit the pod (base.budgeted).
     items = [(one_photo, t, memory_of(t[1]), t[1]["path"]) for t in tasks]
     by_photo = {t[1]["path"]: t[2] for t in tasks}
-    with ProcessPoolExecutor(a.jobs) as pool, open_append(done_path) as log:
+    # The window tables close however the loop ends (AUD-017-ARC001).
+    with ExitStack() as tables, ProcessPoolExecutor(a.jobs) as pool, open_append(done_path) as log:
         for i, (f, photo) in enumerate(budgeted(pool, items, memory_budget(), a.jobs), 1):
             tick(i, len(items), "windows: photos")
             try:
@@ -395,7 +397,7 @@ def main():
                 if v not in writers:
                     csv_path = os.path.join(a.work, "windows", f"{v}.csv")
                     new = not os.path.exists(csv_path)
-                    fh = open_append(csv_path, newline="")
+                    fh = tables.enter_context(open_append(csv_path, newline=""))
                     w = csv.DictWriter(fh, fieldnames=list(rec))
                     if new:
                         w.writeheader()
@@ -411,8 +413,6 @@ def main():
             log.flush()
             if i % 100 == 0 or i == len(tasks):
                 print(f"windows: {i}/{len(tasks)} photos", flush=True)
-    for fh, _ in writers.values():
-        fh.close()
     if failed:
         print(f"windows: {failed} of {len(rows)} photos failed, see windows/errors.jsonl", flush=True)
         if failed > a.max_failed_share * len(rows):

@@ -104,3 +104,43 @@ def read_csv(path):
     """The rows of a CSV log; a row cut short (missing or extra fields) is skipped."""
     with open(path, newline="") as fh:
         return [r for r in csv.DictReader(fh) if None not in r and None not in r.values()]
+
+
+# Small readers and writers that close their files when they return, also when parsing fails
+# (AUD-017-ARC001).
+def read_json(path):
+    with open(path) as stream:
+        return json.load(stream)
+
+
+def read_rows(path):
+    """Every row of a CSV table such as the census, as dictionaries."""
+    with open(path, newline="") as stream:
+        return list(csv.DictReader(stream))
+
+
+def read_text(path):
+    with open(path) as stream:
+        return stream.read()
+
+
+def read_bytes(path):
+    with open(path, "rb") as stream:
+        return stream.read()
+
+
+def write_json(path, data, **options):
+    with open(path, "w") as stream:
+        json.dump(data, stream, **options)
+
+
+def write_text(path, text):
+    with open(path, "w") as stream:
+        stream.write(text)
+
+
+def read_lines(path):
+    """The lines of a text file as iterating over it gives them: text mode reads \r\n and a lone
+    \r as a newline and splits after each, never at the other separators of str.splitlines."""
+    with open(path) as stream:
+        return list(stream)

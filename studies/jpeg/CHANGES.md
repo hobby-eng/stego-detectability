@@ -224,6 +224,41 @@ The development snapshot includes the current pipeline, the frozen source manife
 
 The repository README identifies version 0.1.0 as preliminary and unsuitable for production testing.
 
+<a id="aud-017-remediation"></a>
+
+## AUD-017 remediation
+
+Work on the 0.1.0 JPEG study following the [16 December 2026 audit](audits/0.1.0.md#aud-017). The historical report remains bound to the source it reviewed (`dcb6437`). The protocol changes are recorded as the [amendments of 16 December 2026](PROTOCOL.md#amendments-of-16-december-2026) and wait for the freeze of protocol 3.10.
+
+### Changes by finding
+
+| Finding | Change |
+| --- | --- |
+| FUN001 | Give the shard index and count names of their own, so a variant's cap no longer replaces the shard count. `make_stego.py --check-plan` compares the joint writer log with the unsharded plan (exit 7: planned jobs without a record; exit 8: records outside the plan). The CPU stage runs it after merging the shares, and on a single pod, before any features; the first pod writes missing jobs once itself and checks again. A writer result retired for incomplete files no longer returns from a share's log at the next merge. |
+| FUN002 | The census carries a `scene` column and quarantines a scene group spread over several devices of the training part, so the device cuts made later (assessment devices, network validation devices, null-test folds) keep a scene on one side. The screening list skips scenes of the common training list, and a larger training list skips the screening photos and their scenes. |
+| FUN003 | The positive control at 0.2 needs the support a rung needs: 95 % of the assigned half-A photos matched and 30 devices. A rung held back by a missing control records why, overall and in each band; the development report prints the reasons of the whole cohort's rungs. |
+| FUN004 | Every learning-curve run must have stopped on a plateau; otherwise there is no margin and no rung passes. The relaxed rehearsal mode keeps its exemption. An unreadable B1 validation record also gives no margin instead of stopping the analysis. |
+| FUN005 | Every epoch trains on every pair, the last batch smaller when needed. `results.json` records the photos of the pairs used up to the chosen checkpoint (`photos.train`, `train_ids`), the photos with training windows (`photos.usable`) and the clean negatives used apart; the final report shows them side by side. |
+| API001 | Main manifests need one positive integer training cap shared by every variant. An uncapped training selection leaves out the screening photos and their scenes. |
+| API002 | Main manifests need exactly one standard J-UNIWARD finalist, `m1ju-full`, and refuse the retired `reference` and `judges` keys. Their remaining reads, in the pipeline and in the rehearsal bracket check, are removed. Not done: a check of the declared finalists against the screening decision, which the audit also recommended; the finalists remain as declared. |
+| API003 | Intermediate rungs come only from the registered subdivisions of the original ladder (0.0141, 0.0316, 0.0707, 0.141) and only when a development record's own bracket (`add_rungs`, overall or in a band) requests them. `main_variants.py --extra` needs `--dev`, which `bracket.py` passes with the run's families. Each added rung keeps the SHA-256 of the record that requested it in the family's `added_rungs`; the manifest check refuses an intermediate rung without a well-formed entry. The check cannot tell a made-up digest: the record is in the results archive of its round. |
+| DOC001 | The GPU scripts, the RunPod guide, the protocol and the trainer describe the fixed batch and the rerun with a smaller batch after running out of GPU memory. When the networks a decision reads (every finalist's rung networks, the mode-2 null networks and the registered curve family's curve runs) were trained with different batches, no rung passes: an otherwise passing rung becomes inconclusive. |
+| DOC002 | Protocol section 5.1 separates the 46 upstream FloreView devices from the 42 unit keys in the list; section 9.3 counts 29,271 paths, reads a training expansion from the census and defines no external cohort. |
+| DOC003 | The local decision record states the global B calibration rule. |
+| ARC001 | Small readers and writers in `logs.py` close their files. Every `open()` in the server and rehearsal-kit modules, the archives that `np.load` and `zipfile` open, and the window tables of the feature and window writers now close explicitly. Short inline Python in the shell scripts still relies on process exit. |
+
+A census written by the earlier code has no `scene` column and a narrower quarantine. Its recipe covers `census.py` and `base.py`, so the CPU stage stops at such a census until it and everything built on it are removed.
+
+### Local verification
+
+- The AUD-017 harness, unchanged, passed all 16 tests (exit 0; 13 failed assertions in 8 tests on `dcb6437`). It ran with `-X dev` and reported no unclosed file.
+- `test_regressions.py` passed its 28 earlier tests and `test_study_rules.py` the 16 added for these fixes. Run as scripts, both fail on any unclosed file, their own or a server program's, and refuse `REHEARSAL_*` overrides. Mutated copies of the fixed code (shard count, plan exit statuses, scene filters and the quarantine key, control support, plateau, rung requests and their carry-over for each family, digest form and load type, records of added rungs that shrink or change, the merge of retired results and the joint log's precedence, the batch gate and the demotion of passing rungs inside the development analysis, overall and in a band, with its reasons and report line, the plateau check inside the margin, an unreadable validation record, a bracket round without the earlier records, the positive-integer cap, photos and negatives used in training up to the chosen epoch, the report's assignment column, line reading, unclosed files in the suite and in a child program) each failed a regression.
+- Not covered by a regression: an interrupted share takeover, the stage scripts' shell paths (the first pod's fill-in run, a rerun after running out of GPU memory), and a comparison of two seeds' photo digests on real runs.
+- Every server and rehearsal-kit module compiled, `bash -n` accepted every server shell script, and `source_roster.py` passed.
+- Independent review rounds are recorded in the local working journal.
+
+The checks use generated data on a CPU. They do not exercise real photos, CUDA training or a provider run.
+
 ## Documentation structure
 
 The prelaunch audits and the December 10 follow-up share one report and one JSON companion. The repository README links directly to the Python pipeline and Rust research helpers. The JPEG third-party notice is now beside the protocol and run guide.

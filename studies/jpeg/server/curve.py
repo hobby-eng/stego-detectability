@@ -30,6 +30,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
 from base import bootstrap, threshold_at  # noqa: E402
+from logs import write_json  # noqa: E402
 
 SIZES = (2500, 5000, 10000)
 RUNGS = ("0.05", "0.1")
@@ -51,8 +52,8 @@ def load(work, name, size):
         result = json.load(stream)
     if not 0 < result["photos"]["train"] <= size:
         raise ValueError(f"{name} is not a run of at most {size} training photos")
-    z = np.load(os.path.join(directory, "half_a_scores.npz"))
-    return {k: (float(c), float(s), str(d)) for k, c, s, d in zip(z["key"], z["cover"], z["stego"], z["device"])}
+    with np.load(os.path.join(directory, "half_a_scores.npz")) as z:
+        return {k: (float(c), float(s), str(d)) for k, c, s, d in zip(z["key"], z["cover"], z["stego"], z["device"])}
 
 
 def caught(cover, stego):
@@ -110,7 +111,7 @@ def main():
                extrapolated_gain_to_40000=gain, margin=m, owner_decides_20000=bool(d > DECIDE_PP),
                pairs={rung: len(keys[rung]) for rung in RUNGS},
                devices=len(set(groups)))
-    json.dump(out, open(os.path.join(a.work, "curve.json"), "w"), indent=1)
+    write_json(os.path.join(a.work, "curve.json"), out, indent=1)
     print(json.dumps(out, indent=1))
 
 

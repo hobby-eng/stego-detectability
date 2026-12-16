@@ -32,7 +32,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from base import partition_settings
-from logs import jsonl_records
+from logs import jsonl_records, read_json, read_text, write_json  # noqa: E402
 from main_variants import LADDER
 from pathlib import Path
 
@@ -297,14 +297,14 @@ def check(work, recorded=None, allow_torn_tail=False, *, require_closed=True):
     that file holds the seal's SHA-256). Returns (problems, the seal's SHA-256, its plan)."""
     path = os.path.join(work, NAME)
     try:
-        sealed = json.load(open(path))
+        sealed = read_json(path)
         own = digest_of(path)
     except (OSError, ValueError):
         return [f"no readable {NAME}: the GPU stage has not sealed its development analysis"], None, []
     problems = []
     if recorded is not None:
         try:
-            said = open(recorded).read().split()[0]
+            said = read_text(recorded).split()[0]
         except (OSError, IndexError):
             said = ""
         if said != own:
@@ -325,7 +325,7 @@ def check(work, recorded=None, allow_torn_tail=False, *, require_closed=True):
         if sealed.get(key) != now[key]:
             problems.append(f"the {key} is not the sealed one")
     try:
-        pending = open_rungs(json.load(open(os.path.join(work, "admit-dev.json"))))
+        pending = open_rungs(read_json(os.path.join(work, "admit-dev.json")))
     except (OSError, ValueError, KeyError) as error:
         pending = {"admit-dev.json": [f"unreadable: {error}"]}
     if require_closed:
@@ -355,7 +355,7 @@ def recorded_plan(work, *, opening=False):
                     os.link(pending.name, path)
                 except FileExistsError:
                     pass
-        if os.path.exists(path) and open(path).read().strip() != digest:
+        if os.path.exists(path) and read_text(path).strip() != digest:
             raise ValueError("this test was opened under another development seal")
     return {(kind, name): jobs.split(",") for kind, name, jobs in (line.split("|") for line in lines)}
 
@@ -363,8 +363,8 @@ def recorded_plan(work, *, opening=False):
 def test_scopes(work, kind, name=None):
     """Return each permitted variant's bands. A null band denotes its overall comparison."""
     recorded_plan(work)
-    dev = json.load(open(os.path.join(work, "admit-dev.json")))
-    families = json.load(open(os.path.join(work, "families.json")))
+    dev = read_json(os.path.join(work, "admit-dev.json"))
+    families = read_json(os.path.join(work, "families.json"))
     scopes = {}
     for band, winner, _, variant, chosen in planned_comparisons(dev, families):
         if ((kind == "gpu" and name in (chosen.get("B"), chosen.get("C")))
@@ -388,7 +388,7 @@ def main():
             seal = build(a.work)
         except (OSError, ValueError, KeyError) as error:
             sys.exit(f"seal: NOT SEALED, an input of the confirmation is missing or does not read: {error}")
-        json.dump(seal, open(path + ".part", "w"), indent=1, sort_keys=True)
+        write_json(path + ".part", seal, indent=1, sort_keys=True)
         os.replace(path + ".part", path)
         print(f"seal: {len(seal['files'])} files, {len(seal['scores'])} score files, {len(seal['plan'])} plan lines")
         print(digest_of(path))

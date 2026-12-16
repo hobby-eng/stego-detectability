@@ -15,6 +15,7 @@ import tarfile
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from logs import read_json, read_lines, read_text  # noqa: E402
 
 JUDGES_TRAINED = ("B1", "B2", "C")
 JUDGES_SCORED = ("B1", "B2", "C", "D", "E")
@@ -147,7 +148,7 @@ def require_report_archive(work, scopes):
 
 
 def load(path):
-    return json.load(open(path)) if os.path.exists(path) else None
+    return read_json(path) if os.path.exists(path) else None
 
 
 def screening(work, scope, manifests, b_model, screen_cnn):
@@ -226,7 +227,8 @@ def null_folds(work):
     summary = load(os.path.join(work, "screening/screen/summary.json")) or {}
     path = os.path.join(work, "screening/screen/pair_scores.npz")
     try:
-        names = set(zipfile.ZipFile(path).namelist())
+        with zipfile.ZipFile(path) as archive:
+            names = set(archive.namelist())
     except (OSError, zipfile.BadZipFile):
         names = set()
     missing = []
@@ -258,16 +260,16 @@ def expected(work, scope, control, manifests=(), b_model="efficientnet_b4", scre
         out.append(("start weights", f"init/{b_model}-in3.json"))
     from seal import TRAINING_FILES
     model = (*TRAINING_FILES, "checkpoints.sha256")
-    if any(f.get("reference") or f.get("compare_reference") for f in families):
+    if any(f.get("compare_reference") for f in families):
         out += [("reference", f"reference-dev.{extension}") for extension in ("json", "md")]
     for f in families:
         loads = [v.rsplit("-", 1)[1] for v in f["rungs"]]
-        for j in f.get("judges") or JUDGES_TRAINED:
+        for j in JUDGES_TRAINED:
             for stage in ("stage1", "stage2"):
                 out += [("models", f"runs/{j}-{f['name']}-{stage}/{m}") for m in model]
             for load_ in loads:
                 out += [("models", f"runs/{j}-{f['name']}-{load_}/{m}") for m in model]
-        for j in ([*f["judges"], "D", "E"] if f.get("judges") else JUDGES_SCORED):
+        for j in JUDGES_SCORED:
             for load_ in loads:  # the classical judges (dctr_judge.py) write no .done
                 out += [("scores", f"scores/{j}-{f['name']}-{load_}{e}") for e in (".jsonl", ".done")[: 2 if j[0] in "BC" else 1]]
                 if j in ("D", "E"):
@@ -325,9 +327,9 @@ def unfinished(work, listed):
         if e["present"] and e["path"] == "reference-dev.json":
             report = load(os.path.join(work, e["path"])) or {}
             families = load(os.path.join(work, "families.json")) or []
-            references = [f["name"] for f in families if f.get("reference") or f.get("compare_reference")]
+            references = [f["name"] for f in families if f.get("compare_reference")]
             expected = {(f["name"], ref, load_, judge) for ref in references for f in families
-                        if not f.get("reference") and f["name"] != ref
+                        if f["name"] != ref
                         for load_ in ("0.05", "0.1") for judge in ("B1", "D", "E")}
             rows = report.get("comparisons") or []
             actual = {(row.get("finalist"), row.get("reference"), str(row.get("load")), row.get("judge"))
@@ -351,7 +353,7 @@ def check_evidence(work, scope, listed):
                 except (OSError, ValueError) as error:
                     problems.append(str(error))
                 continue
-            items = dict(line.split()[::-1] for line in open(path) if line.strip())
+            items = dict(line.split()[::-1] for line in read_lines(path) if line.strip())
             for name in ("best.pt", "last.pt"):
                 checkpoint = os.path.join(os.path.dirname(path), name)
                 if not os.path.isfile(checkpoint) or items.get(name) != sha256(checkpoint):
@@ -365,7 +367,7 @@ def check_evidence(work, scope, listed):
     problems.extend(sealed)
     if scope == "confirm" and not sealed and plan:
         opened = os.path.join(work, "test-opened")
-        if not os.path.isfile(opened) or open(opened).read().strip() != digest:
+        if not os.path.isfile(opened) or read_text(opened).strip() != digest:
             problems.append("the test-opened receipt does not match the development seal")
         problems.extend(check_jobs(work, plan))
     return problems
@@ -478,7 +480,7 @@ def main():
         problems.append("the archived stage role is missing or invalid")
     package_file = os.path.join(w, "pod-logs", "PACK-IDENTITY")
     if a.verify:
-        if not a.expected_package or not os.path.isfile(package_file) or open(package_file).read().strip() != a.expected_package:
+        if not a.expected_package or not os.path.isfile(package_file) or read_text(package_file).strip() != a.expected_package:
             problems.append("the producer's package differs from the independently recorded PACK-IDENTITY")
         if not a.package_manifest:
             problems.append("the local deployment package manifest is required")
@@ -519,8 +521,8 @@ def main():
         problems.append("the requested protocol differs from the archived protocol")
     identity = dict(
         protocol=dict(path="PROTOCOL.md", sha256=protocol_digest) if protocol_digest else None,
-        pack=open(os.path.join(w, "pod-logs/PACK-IDENTITY")).read().strip() if os.path.exists(os.path.join(w, "pod-logs/PACK-IDENTITY")) else None,
-        stego_core_commit=open(os.path.join(w, "pod-logs/stego-core-COMMIT")).read().strip()
+        pack=read_text(os.path.join(w, "pod-logs/PACK-IDENTITY")).strip() if os.path.exists(os.path.join(w, "pod-logs/PACK-IDENTITY")) else None,
+        stego_core_commit=read_text(os.path.join(w, "pod-logs/stego-core-COMMIT")).strip()
         if os.path.exists(os.path.join(w, "pod-logs/stego-core-COMMIT")) else None,
         start_weights={os.path.basename(p): load(p) for p in sorted(glob.glob(os.path.join(w, "init", "*.json")))},
         # Set on this machine for this check; on a production run there are none.

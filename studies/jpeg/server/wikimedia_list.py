@@ -20,6 +20,7 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from logs import read_json, write_json  # noqa: E402
 
 UA = "MnemoCodeResearchFetcher/1.0 (steganalysis research; public photo datasets) python-urllib/3"
 API = "https://commons.wikimedia.org/w/api.php"
@@ -47,7 +48,7 @@ def request(params, cache):
     key = hashlib.sha256(json.dumps(params, sort_keys=True).encode()).hexdigest()[:24]
     path = os.path.join(cache, key + ".json")
     if os.path.exists(path):
-        return json.load(open(path))
+        return read_json(path)
     url = API + "?" + urllib.parse.urlencode(params)
     for attempt in range(8):
         time.sleep(7)
@@ -62,7 +63,7 @@ def request(params, cache):
             time.sleep(30 * (attempt + 1))
     else:
         raise RuntimeError(f"API failed for {params.get('gcmtitle')}")
-    json.dump(data, open(path + ".part", "w"))
+    write_json(path + ".part", data)
     os.replace(path + ".part", path)
     return data
 

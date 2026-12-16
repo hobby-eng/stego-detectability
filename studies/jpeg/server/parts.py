@@ -6,19 +6,19 @@ cohort's half B is too small to set the 1 % false-alarm threshold (fewer than 1,
   python3 -I parts.py census.csv
 """
 import collections
-import csv
 import json
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
 from base import TRAIN_PHOTOS, part_of, representatives, screening_photos, training_list  # noqa: E402
+from logs import read_rows  # noqa: E402
 
 MIN_B_PHOTOS, MIN_B_DEVICES = 1000, 30
 
 
 def main():
-    rows = list(csv.DictReader(open(sys.argv[1])))
+    rows = read_rows(sys.argv[1])
     photos, devices = collections.Counter(), collections.defaultdict(set)
     for r in rows:
         part = part_of(r["split"], r["device"])

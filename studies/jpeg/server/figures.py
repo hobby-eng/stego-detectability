@@ -15,7 +15,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves this folder out
 from final_report import Run, denominators, judge_scores  # noqa: E402
-from logs import read_jsonl  # noqa: E402
+from logs import read_bytes, read_json, read_rows  # noqa: E402
 
 FA = 0.01
 MARGIN = 0.02
@@ -244,7 +244,7 @@ def null_figures(run, out):
     for name in sorted(os.listdir(run.work)):
         if not (name.startswith("null-net-") and name.endswith(".json")):
             continue
-        n = json.load(open(os.path.join(run.work, name)))
+        n = read_json(os.path.join(run.work, name))
         if n.get("pool") is None:  # a failed test without scores to draw (its reason is in the report)
             continue
         path = os.path.join(run.work, "scores", f"B1-{n['family']}-null.jsonl")
@@ -306,7 +306,7 @@ def reference_figure(run, stage, out):
     path = os.path.join(run.work, "reference-dev.json")
     if not os.path.exists(path):
         return
-    rows = json.load(open(path))["comparisons"]
+    rows = read_json(path)["comparisons"]
     cells = sorted({(r["load"], r["judge"]) for r in rows}, key=lambda c: (float(c[0]), c[1]))
     finalists = sorted({r["finalist"] for r in rows})
     fig, ax = axes(f"Finalists minus standard J-UNIWARD, E at 1 % false alarms ({stage})", "load, judge",
@@ -365,7 +365,7 @@ def group_tables(run, stage, part, out):
     path = os.path.join(out.folder, f"by-quality-{stage}.csv")
     if not os.path.exists(path):
         return
-    rows = list(csv.DictReader(open(path)))
+    rows = read_rows(path)
     for scope, family in sorted({(r["scope"], r["family"]) for r in rows}):
         mine = [r for r in rows if r["scope"] == scope and r["family"] == family]
         last = max((r["load"] for r in mine), key=float)
@@ -401,7 +401,7 @@ def main():
     run = Run(a.work)
     if a.stage == "confirm" and not run.conf:
         sys.exit("no admit-confirm.json for the current seal here")
-    run.side_curve = json.load(open(os.path.join(a.work, "curve.json"))) if os.path.exists(os.path.join(a.work, "curve.json")) else None
+    run.side_curve = read_json(os.path.join(a.work, "curve.json")) if os.path.exists(os.path.join(a.work, "curve.json")) else None
     out = Out(a.out or os.path.join(a.work, "figures"))
     for f in os.listdir(out.folder):  # the group tables are appended to: start from none
         if f.startswith("by-") and f.endswith(f"-{a.stage}.csv"):
@@ -418,8 +418,8 @@ def main():
     flow_figures(run, out)
     digests = {}
     for entry in out.index:
-        entry["sources"] = {s: digests.setdefault(s, hashlib.sha256(open(os.path.join(a.work, s) if os.path.exists(os.path.join(a.work, s))
-                                                                      else os.path.join(out.folder, s), "rb").read()).hexdigest())
+        entry["sources"] = {s: digests.setdefault(s, hashlib.sha256(read_bytes(os.path.join(a.work, s) if os.path.exists(os.path.join(a.work, s))
+                                                                      else os.path.join(out.folder, s))).hexdigest())
                             for s in entry["sources"] if os.path.exists(os.path.join(a.work, s)) or os.path.exists(os.path.join(out.folder, s))}
     with open(os.path.join(out.folder, f"index-{a.stage}.json"), "w") as f:
         json.dump(dict(stage=a.stage, part=part, false_alarm=FA, margin=MARGIN, local_preview=a.local_preview,

@@ -32,7 +32,7 @@ import torch.nn.functional as F
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from base import common_training, threshold_at  # noqa: E402
 from common import SIDE, block_map, bootstrap, decompress, dct_matrix, is_val, pe_auc, val_half  # noqa: E402
-from logs import read_csv  # noqa: E402
+from logs import read_csv, read_json  # noqa: E402
 from seal import TRAINING_FILES, training_receipt  # noqa: E402
 from workdone import tick  # noqa: E402
 from windows import apply_codes, window_hash  # noqa: E402
@@ -235,7 +235,7 @@ def pin_start(model, name, work):
         except FileExistsError:
             pass
         os.remove(part)
-    pinned = json.load(open(pin))
+    pinned = read_json(pin)
     if pinned["backbone_sha256"] != record["backbone_sha256"]:
         sys.exit(f"{name}: ImageNet start {record['backbone_sha256']} differs from the one pinned in {pin} "
                  f"({pinned['backbone_sha256']}); every run of the experiment starts from the same weights")
@@ -376,6 +376,39 @@ def add_training_args(ap):
     ap.add_argument("--threads", type=int, default=0)
 
 
+def path_ids(paths):
+    """The SHA-256 of a set of photo paths, sorted and one per line."""
+    return hashlib.sha256("\n".join(sorted(paths)).encode()).hexdigest()
+
+
+def determinism(a, device):
+    """What a rerun must match to come close: cuDNN picks its own kernels unless told not to."""
+    cuda = device.type == "cuda"
+    return dict(seed=a.seed, torch=torch.__version__, cuda=torch.version.cuda,
+                cudnn=torch.backends.cudnn.version() if cuda else None,
+                cudnn_benchmark=torch.backends.cudnn.benchmark,
+                cudnn_deterministic=torch.backends.cudnn.deterministic,
+                deterministic_algorithms=torch.are_deterministic_algorithms_enabled(),
+                gpu=torch.cuda.get_device_name() if cuda else None)
+
+
+def training_support(train, val, negatives, used, used_negatives):
+    """The pairs and photos of a run, from the indexes of the pairs and negatives the optimizer used up
+    to the chosen checkpoint. photos.train and train_ids: the photos of those pairs and the SHA-256 of
+    their sorted paths; admit.py compares the two seeds of a learning-curve point by it (AUD-003). The
+    usable photos (those with training windows) and the clean negatives used are counted apart; a curve
+    run adds the census assignment (assigned_photos) beside them (AUD-017-FUN005)."""
+    trained = {train[i]["path"] for i in used}
+    usable = {r["path"] for r in train}
+    negative_photos = {negatives[i]["path"] for i in used_negatives}
+    pairs = dict(train=len(train), validation=len(val), negatives=len(negatives),
+                 trained=len(used), negatives_trained=len(used_negatives))
+    photos = dict(train=len(trained), train_ids=path_ids(trained), usable=len(usable), usable_ids=path_ids(usable),
+                  negatives=len(negative_photos), negatives_ids=path_ids(negative_photos),
+                  validation=len({r["path"] for r in val}))
+    return pairs, photos
+
+
 def fit(a, train, val, negatives=(), dataset=None):
     """Trains on the pairs `train` (and the clean `negatives`), choosing the epoch on the pairs `val`;
     writes best.pt and last.pt to a.out. Returns the model with the best weights, the result record and
@@ -392,18 +425,20 @@ def fit(a, train, val, negatives=(), dataset=None):
     torch.backends.cudnn.allow_tf32 = False
     amp = device.type == "cuda"
 
-    def loader(part, shuffle, batch):
+    def loader(part, shuffle, batch, drop_last=False):
         data = dataset(part) if dataset else Pairs(a.work, part, a.sca, a.color)
         return torch.utils.data.DataLoader(data, batch_size=batch,
-                                           shuffle=shuffle, num_workers=a.workers, drop_last=shuffle,
+                                           shuffle=shuffle, num_workers=a.workers, drop_last=drop_last,
                                            pin_memory=amp, persistent_workers=a.workers > 0)
 
+    # Every epoch passes every training pair, the last batch smaller when the pairs do not fill it, so
+    # that the photos a run reports are the photos it trained on (AUD-017-FUN005).
     train_loader, val_loader = loader(train, True, a.batch_pairs), loader(val, False, a.batch_pairs)
     if len(train_loader) == 0:
-        raise ValueError(f"training has {len(train)} pairs, below one full batch of {a.batch_pairs}")
-    # A quarter as many negatives as pairs per step, cycled.
+        raise ValueError("training has no pairs")
+    # A quarter as many negatives as pairs per step, cycled in full batches.
     neg_batch = max(1, a.batch_pairs // 4)
-    neg_loader = loader(list(negatives), True, neg_batch) if len(negatives) >= neg_batch else None
+    neg_loader = loader(list(negatives), True, neg_batch, drop_last=True) if len(negatives) >= neg_batch else None
     neg_iter = iter(neg_loader) if neg_loader else None
     model = make_model(a.model, a.pretrained, a.sca, a.stem_stride, a.color)
     origin, chain = None, []
@@ -416,7 +451,10 @@ def fit(a, train, val, negatives=(), dataset=None):
         parent = os.path.join(os.path.dirname(a.init), "results.json")
         if os.path.basename(a.init) == "best.pt" and os.path.exists(parent):
             training_receipt(os.path.dirname(a.init))
-        record = json.load(open(parent)) if os.path.exists(parent) else {}
+        record = {}
+        if os.path.exists(parent):
+            with open(parent) as stream:
+                record = json.load(stream)
         origin = record.get("start")
         with open(a.init, "rb") as f:
             chain = (record.get("init_chain") or []) + [dict(run=os.path.basename(os.path.dirname(a.init)),
@@ -432,7 +470,11 @@ def fit(a, train, val, negatives=(), dataset=None):
     print(f"device {device}, {len(train)} train, {len(val)} validation pairs, {len(negatives)} clean negatives",
           flush=True)
     processed_pairs = 0
+    # The pairs and negatives the optimizer has used so far, and up to the chosen checkpoint (by index).
+    seen, seen_negatives, chosen_seen = set(), set(), (set(), set())
     history, best, start, step = [], (None, 0), time.time(), 0
+    # chunks: always 1, since no batch is split, in training or in scoring; the pilot records it as such
+    # (AUD-017-DOC001).
     lr, since_best, chunks, stopped = a.lr, 0, 1, "max epochs"
 
     def next_negatives():
@@ -462,16 +504,16 @@ def fit(a, train, val, negatives=(), dataset=None):
 
     for epoch in range(1, a.epochs + 1):
         losses = []
-        for cover, stego, qt, p, chroma, _ in train_loader:
+        for cover, stego, qt, p, chroma, index in train_loader:
             b = cover.shape[0]
             x = inputs(cover, stego, qt, p, chroma, d, device, a.sca, a.color)
             x = augment(x, [random.randrange(4) for _ in range(b)], [random.random() < 0.5 for _ in range(b)])
             r0 = random.randrange(0, SIDE * 8 - a.crop + 1, 8) if a.crop else 0
             c0 = random.randrange(0, SIDE * 8 - a.crop + 1, 8) if a.crop else 0
             x = crop(x, r0, c0)
-            xn = None
+            xn, negative_index = None, None
             if neg_iter is not None:
-                ncover, _, nqt, np_, nchroma, _ = next_negatives()
+                ncover, _, nqt, np_, nchroma, negative_index = next_negatives()
                 xn = inputs(ncover, ncover, nqt, np_, nchroma, d, device, a.sca, a.color)[: ncover.shape[0]]
                 n = ncover.shape[0]
                 xn = augment(torch.cat([xn, xn]), [random.randrange(4) for _ in range(n)],
@@ -488,6 +530,9 @@ def fit(a, train, val, negatives=(), dataset=None):
             if not np.isfinite(losses[-1]):
                 sys.exit(f"non-finite training loss at epoch {epoch}, step {step}: the run stops (AUD-009-FUN001)")
             processed_pairs += b
+            seen.update(int(i) for i in index)
+            if negative_index is not None:
+                seen_negatives.update(int(i) for i in negative_index)
             if step % 200 == 0:  # proof of work for the outer watchdog (watch.sh, supervised)
                 tick(step, None, f"training steps (epoch {epoch})")
                 print(json.dumps(dict(epoch=epoch, step=step, loss=round(float(np.mean(losses[-200:])), 5),
@@ -508,6 +553,7 @@ def fit(a, train, val, negatives=(), dataset=None):
         print(json.dumps(entry), flush=True)
         if best[0] is None or measure > best[0] + 1e-4:
             best, since_best = (measure, epoch), 0
+            chosen_seen = (set(seen), set(seen_negatives))
             torch.save(model.state_dict(), os.path.join(a.out, "best.pt"))
         else:
             since_best += 1
@@ -520,23 +566,14 @@ def fit(a, train, val, negatives=(), dataset=None):
             stopped = "converged"
             break
     best_entry = history[best[1] - 1]
+    pairs, photos = training_support(train, val, negatives, *chosen_seen)
     result = dict(precision="fp32", tf32=False, args=vars(a), best_epoch=best[1], val_pe=best_entry["val_pe"], val_tpr1=best_entry["val_tpr1"],
                   metric=a.metric, epochs_run=len(history), stopped=stopped, start=origin, init_chain=chain,
-                  # What a rerun must match to come close: cuDNN picks its own kernels unless told not to.
-                  determinism=dict(seed=a.seed, torch=torch.__version__, cuda=torch.version.cuda,
-                                   cudnn=torch.backends.cudnn.version() if device.type == "cuda" else None,
-                                   cudnn_benchmark=torch.backends.cudnn.benchmark,
-                                   cudnn_deterministic=torch.backends.cudnn.deterministic,
-                                   deterministic_algorithms=torch.are_deterministic_algorithms_enabled(),
-                                   gpu=torch.cuda.get_device_name() if device.type == "cuda" else None),
+                  determinism=determinism(a, device),
                   optimizer_steps=step, processed_pairs=processed_pairs, elapsed_seconds=time.time() - start,
                   # Protocol 3.3, section 8.1: a run that ended without a plateau is "inconclusive".
                   plateau_reached=stopped == "converged", stopped_by_budget=stopped == "time guard",
-                  history=history, pairs=dict(train=len(train), validation=len(val), negatives=len(negatives)),
-                  # train_ids: the SHA-256 of the sorted paths trained on. admit.py compares the two seeds of
-                  # a learning-curve point by it (AUD-003).
-                  photos=dict(train=len({r["path"] for r in train}), validation=len({r["path"] for r in val}),
-                              train_ids=hashlib.sha256("\n".join(sorted({r["path"] for r in train})).encode()).hexdigest()))
+                  history=history, pairs=pairs, photos=photos)
     model.load_state_dict(torch.load(os.path.join(a.out, "best.pt"), map_location=device))
     return model, result, d, device, amp, chunks
 
@@ -591,7 +628,8 @@ def main():
         # The first N photos of the training list as the census assigned it, before any stego: a
         # photo the writer refused stays missing instead of being replaced by the next one, so that
         # the curve's lists are nested and the same for every seed, rung and family.
-        census = list(csv.DictReader(open(os.path.join(a.work, "census.csv"))))
+        with open(os.path.join(a.work, "census.csv"), newline="") as stream:
+            census = list(csv.DictReader(stream))
         keep = set(common_training(census, a.train_photos))
         train = [r for r in train if r["path"] in keep]
         negatives = [r for r in negatives if r["path"] in keep]
@@ -609,7 +647,11 @@ def main():
         return sorted(f"{r['variant']}|{r.get('base', '')}|{r['key']}|{r['path']}" for r in rows)
 
     if a.init:
-        init = hashlib.sha256(open(a.init, "rb").read()).hexdigest() if os.path.exists(a.init) else "missing"
+        if os.path.exists(a.init):
+            with open(a.init, "rb") as stream:
+                init = hashlib.file_digest(stream, "sha256").hexdigest()
+        else:
+            init = "missing"
     else:
         init = None
     # The recipe too (epochs, batch, learning rate, model...): every argument but where it runs and how fast.

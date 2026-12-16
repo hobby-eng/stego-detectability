@@ -21,7 +21,6 @@ the format admit.py reads. The test is scored only with --open-test. Every step 
   python3 -I dctr_judge.py score --work W --photos P --census C --family F --lab LAB --sca-tool SCA --parts A,B [--open-test]
 """
 import argparse
-import csv
 import hashlib
 import json
 import os
@@ -42,7 +41,9 @@ from seal import test_scopes
 from base import representatives, budgeted, common_training, ensemble_gb, luma_qt, memory_budget, memory_of, part_of  # noqa: E402
 from base import partition_settings
 from make_stego import file_hash, lab_profile
-from logs import iter_jsonl, jsonl_records, open_append, read_csv, read_jsonl, recover_appended_record  # noqa: E402
+from logs import (  # noqa: E402
+    jsonl_records, open_append, read_csv, read_json, read_jsonl, read_rows, read_text, recover_appended_record,
+    write_text)
 from workdone import tick  # noqa: E402
 from score_grid import corners, pooled  # noqa: E402
 from windows import SIDE  # noqa: E402
@@ -75,7 +76,7 @@ def assigned(a, windows):
     being replaced by a later photo, so that every family is assigned the same photos (the rule of
     AUD-001-FUN011 for the networks; AUD-003 for these judges). Returns (photos assigned, those of
     them with windows, in the list's order)."""
-    listed = common_training(list(csv.DictReader(open(a.census))), a.train_photos)
+    listed = common_training(read_rows(a.census), a.train_photos)
     return len(listed), [p for p in listed if p in windows]
 
 
@@ -110,7 +111,7 @@ def pixels(y, qt):
 
 
 def family_of(work, name):
-    for f in json.load(open(os.path.join(work, "families.json"))):
+    for f in read_json(os.path.join(work, "families.json")):
         if f["name"] == name:
             return f
     sys.exit(f"no family {name} in families.json")
@@ -145,7 +146,7 @@ def tool_features(a, scratch, tag, px, places, step, beta=None):
     if not os.path.exists(pix):
         px.astype("<f8").tofile(pix)
     corners_file = os.path.join(scratch, tag + ".corners")
-    open(corners_file, "w").write("".join(f"{r} {c}\n" for r, c in places))
+    write_text(corners_file, "".join(f"{r} {c}\n" for r, c in places))
     out = os.path.join(scratch, tag + ".f")
     cmd = [a.sca_tool, pix, str(px.shape[0]), str(px.shape[1]), repr(float(step)), corners_file, out]
     if beta:
@@ -271,7 +272,7 @@ def training_windows(a, fam):
 
 def features(a):
     fam = family_of(a.work, a.family)
-    quality = {r["path"]: r["quality"] for r in csv.DictReader(open(a.census))}
+    quality = {r["path"]: r["quality"] for r in read_rows(a.census)}
     windows = training_windows(a, fam)
     listed, photos = assigned(a, windows)
     folder = os.path.join(a.work, "dctr", fam["name"], "train")
@@ -293,7 +294,7 @@ def features(a):
     print(f"dctr features {fam['name']}: {len(photos)} training photos of {listed} assigned, {len(tasks)} to do "
           f"({patched} of them only for rungs added since)", flush=True)
     failed, started = 0, time.time()
-    rows = {r["path"]: r for r in csv.DictReader(open(a.census))}
+    rows = {r["path"]: r for r in read_rows(a.census)}
     items = [(feature_job, t, memory_of(rows[t[2]]), t[2]) for t in tasks]
     with ProcessPoolExecutor(a.jobs) as pool:
         for i, (f, path) in enumerate(budgeted(pool, items, memory_budget(), a.jobs), 1):
@@ -342,7 +343,8 @@ def train_one(task):
     seconds = round(time.time() - began, 1)
     del trainer  # its matrices are not needed to store the ensemble
     dest = os.path.join(a.work, "dctr", fam_name, f"{judge}-{load}.pkl")
-    pickle.dump(clf, open(dest + ".part", "wb"))
+    with open(dest + ".part", "wb") as stream:
+        pickle.dump(clf, stream)
     os.replace(dest + ".part", dest)
     # For the next plan: the widest subspace the search tried and the peak memory of this process so far
     # (a process trains several ensembles one after another, so the peak is that of the largest of them).
@@ -411,7 +413,7 @@ def train(a):
                           features=hashlib.sha256("\n".join(provenance).encode()).hexdigest())
             stem = os.path.join(folder, f"{j}-{load}")
             try:
-                known = json.load(open(stem + ".json"))
+                known = read_json(stem + ".json")
             except (OSError, ValueError):
                 known = None
             current = known is not None and all(known.get(k) == value for k, value in record.items())
@@ -574,7 +576,7 @@ def score(a):
     scenes = os.path.join(a.work, "scenes.json")
     cohort = representatives(a.census, scenes)
     receipt = os.path.join(a.work, "photo-digests.json")
-    corpus = json.load(open(receipt)) if os.path.isfile(receipt) or "test" in parts else {}
+    corpus = read_json(receipt) if os.path.isfile(receipt) or "test" in parts else {}
     ok = {}
     for r in read_jsonl(os.path.join(a.work, "stego.jsonl")):
         if r.get("status") == "ok" and r["variant"] in fam["rungs"]:
@@ -593,7 +595,7 @@ def score(a):
         checkpoint_hash = file_hash(checkpoint) if stem != "S" else None
         key = hashlib.sha256(json.dumps(recipe + ([checkpoint_hash] if checkpoint_hash else [])).encode()).hexdigest()
         mark = path + ".recipe"
-        known = open(mark).read().strip() if os.path.isfile(mark) else ""
+        known = read_text(mark).strip() if os.path.isfile(mark) else ""
         if known != key and "test" in parts:
             sys.exit(f"{name}: development score recipe differs from confirmation")
         if known != key and os.path.isfile(path):
@@ -613,7 +615,7 @@ def score(a):
         from seal import recorded_plan
         recorded_plan(a.work, opening=True)
     tasks, count = [], {}
-    for row in csv.DictReader(open(a.census)):
+    for row in read_rows(a.census):
         part = part_of(row["split"], row["device"])
         if part not in parts or row["path"] not in cohort.get(part, {}):
             continue

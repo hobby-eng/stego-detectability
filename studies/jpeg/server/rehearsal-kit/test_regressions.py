@@ -13,6 +13,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from census import exposed_paths
 from confirmation import selection_rows
 from logs import score_rows
@@ -20,6 +21,7 @@ from scenes import phash
 from seal import build, development_inputs
 from science_index import package_inputs, require_report_archive, sha256, unpack_archive
 from source_roster import cuda_slots
+from suite import collect as tearDownModule, refuse_overrides as setUpModule, run_server  # noqa: F401
 
 
 class RegressionTests(unittest.TestCase):
@@ -414,7 +416,6 @@ class RegressionTests(unittest.TestCase):
                 verified_ranking(summary, report, census)
 
     def test_import_refuses_a_torn_helper_log_before_writing_a_shard(self):
-        import subprocess
         from make_stego import variants_digest
 
         with TemporaryDirectory() as directory:
@@ -428,10 +429,8 @@ class RegressionTests(unittest.TestCase):
             (stage / "owner.json").write_text(json.dumps(receipt))
             (stage / "capacity-shard-0.jsonl").write_text('{"path":"photo.jpg"}\n')
             (stage / "stego-shard-0.jsonl").write_text('{"path":"photo.jpg","variant":')
-            script = Path(__file__).resolve().parent.parent / "import_share.py"
-            proc = subprocess.run([sys.executable, "-I", script, "--stage", stage, "--work", work,
-                                   "--shard", "0/1", "--token", "fixture", "--variants", variants],
-                                  capture_output=True, text=True)
+            proc = run_server("import_share.py", "--stage", stage, "--work", work, "--shard", "0/1",
+                              "--token", "fixture", "--variants", variants)
             self.assertNotEqual(proc.returncode, 0)
             self.assertIn("incomplete final record", proc.stderr)
             self.assertFalse(list(work.iterdir()))
@@ -492,4 +491,5 @@ class RegressionTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    from suite import main
+    main()

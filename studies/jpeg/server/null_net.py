@@ -16,7 +16,6 @@ under the null and fail a correct implementation too often (as the classic detec
 Writes null-net-FAMILY.json; exit 0 when it passes, 1 when it fails, 2 when the data are missing.
 """
 import argparse
-import json
 import os
 import sys
 
@@ -24,7 +23,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
 from base import bootstrap, pe_auc, representatives  # noqa: E402
-from logs import read_jsonl, score_rows  # noqa: E402
+from logs import read_json, read_jsonl, score_rows, write_json  # noqa: E402
 
 POOLS = ("max", "mean", "top5")
 CRITERION = 0.45
@@ -93,7 +92,7 @@ def main():
     ap.add_argument("--scores", default="", help="default: WORK/scores/B1-FAMILY-null.jsonl")
     ap.add_argument("--census", default="", help="default: WORK/census.csv")
     a = ap.parse_args()
-    families = {f["name"]: f for f in json.load(open(os.path.join(a.work, "families.json")))}
+    families = {f["name"]: f for f in read_json(os.path.join(a.work, "families.json"))}
     twin = families[a.family].get("null_twin")
     if not twin:
         sys.exit(f"{a.family} has no null-test twin (not a mode-2 finalist)")
@@ -145,7 +144,7 @@ def main():
                    pool=None, orientation=None, threshold=None, pe_A_chosen=None, pe_B=None, folded_B=None,
                    folded_B_95=None, auc_B=None, criterion=CRITERION, passes=False,
                    reason=f"{len(bad)} non-finite pooled scores: the network is broken")
-        json.dump(out, open(os.path.join(a.work, f"null-net-{a.family}.json"), "w"), indent=1, allow_nan=False)
+        write_json(os.path.join(a.work, f"null-net-{a.family}.json"), out, indent=1, allow_nan=False)
         print(f"null_net: FAILS, {out['reason']}")
         sys.exit(1)
 
@@ -176,7 +175,7 @@ def main():
                paths_B=sorted(pair[1]["path"] for pair in held))
     if REHEARSAL_MIN_PAIRS:
         out["rehearsal_min_pairs"] = REHEARSAL_MIN_PAIRS
-    json.dump(out, open(os.path.join(a.work, f"null-net-{a.family}.json"), "w"), indent=1, allow_nan=False)
+    write_json(os.path.join(a.work, f"null-net-{a.family}.json"), out, indent=1, allow_nan=False)
     print(f"null_net {a.family}: pooling {pool} chosen on A (P_E {pe_a:.3f}); on B {len(held)} pairs from "
           f"{out['devices_B']} devices: folded P_E {folded:.3f} [{low:.3f}, {high:.3f}], AUC {auc:.3f}; "
           f"{'passes' if out['passes'] else 'FAILS'} (lower bound >= {CRITERION})")

@@ -22,7 +22,8 @@ from pathlib import Path
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
-from base import is_assessment, part_of, training_eligible  # noqa: E402
+from base import hash_order, part_of, training_eligible  # noqa: E402
+from logs import read_json, read_lines  # noqa: E402
 
 # Camera photos of 100-200 MP are legitimate; only headers are read here.
 Image.MAX_IMAGE_PIXELS = None
@@ -187,17 +188,19 @@ def main():
     ap.add_argument("--list", required=True)
     ap.add_argument("--photos", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--scenes", required=True, help="scenes.json of scenes.py: quarantine scene groups split across parts")
+    ap.add_argument("--scenes", required=True,
+                    help="scenes.json of scenes.py: quarantine scene groups split across parts or across devices "
+                    "of the training part")
     ap.add_argument("--exposed", default="", help="register of photographs already seen by a detector")
     ap.add_argument("--photo-digests", default="", help="verified SHA-256 of present roster photographs")
     ap.add_argument("--source-list", default="", help="complete frozen roster for exposure aliases")
     a = ap.parse_args()
     if not a.scenes:
         ap.error('--scenes requires a scene inventory path')
-    rows = [json.loads(line) for line in open(a.list) if line.strip()]
+    rows = [json.loads(line) for line in read_lines(a.list) if line.strip()]
     fields = ["path", "set", "make", "model", "device", "quality", "exact", "progressive", "width",
               "height", "megapixels", "bytes", "band", "split", "train_ok", "software", "editor", "group",
-              "reason"]
+              "reason", "scene"]
     found, unreadable = [], 0
     for r in rows:
         p = os.path.join(a.photos, r["path"])
@@ -247,7 +250,7 @@ def main():
                           progressive=progressive, width=width, height=height,
                           megapixels=round(width * height / 1e6, 2), bytes=os.path.getsize(p),
                           band=band(q), train_ok=r.get("train_ok", True), software=software, editor=editor,
-                          group=r.get("group") or ("edited" if editor else "primary"), reason=reason))
+                          group=r.get("group") or ("edited" if editor else "primary"), reason=reason, scene=""))
         if len(found) % 1000 == 0:
             print(len(found), "photos", flush=True)
     # A device with any test-only photo (Photography Blog) is held out whole, so that no camera
@@ -270,7 +273,10 @@ def main():
             if min(x["width"], x["height"]) < 512:
                 x["split"], x["reason"] = "excluded", "small"
         # Scene twins: a group of near-identical photos (scenes.py) whose members fall into different
-        # parts (training, A, B, test) is quarantined whole, so that no scene is on two sides.
+        # parts (training, A, B, test), or onto different devices of the training part, is quarantined
+        # whole, so that no scene is on two sides. The training part is cut by device again later (the
+        # screening's assessment devices, the network screening's validation devices, the classical null
+        # test's folds), so one scene there stays on one device (AUD-017-FUN002).
         quarantined = 0
         if a.scenes:
             with open(a.scenes) as source:
@@ -289,21 +295,28 @@ def main():
                 parts = set()
                 for member in members:
                     part = part_of(member["split"], member["device"])
-                    assessment = is_assessment(member["device"]) if part == "train" else None
-                    parts.add((part, assessment))
+                    parts.add((part, member["device"] if part == "train" else None))
                 if len(parts) > 1:
                     for x in members:
                         x["split"], x["reason"] = "excluded", "scene-quarantine"
                         quarantined += 1
+            # Every photo of a group carries the group's key, its first path in hash order: the lists
+            # cut from the training part keep a scene on one side (base.screening_photos,
+            # base.common_training; AUD-017-FUN002).
+            for g in groups:
+                key = min(g, key=hash_order)
+                for p in g:
+                    if p in by_path:
+                        by_path[p]["scene"] = key
         # A test photo that a detector of an earlier experiment or a rehearsal has seen (exposed.json, from
         # the registers of rehearsal/qa-exposure) leaves the test, and so does every test photo of its
         # scene group (protocol, section 5.2). Photos of other parts stay: training on them harms no test.
         exposed = 0
         if a.exposed:
-            digests = json.load(open(a.photo_digests)) if a.photo_digests else {}
-            sources = ([json.loads(line) for line in open(a.source_list) if line.strip()]
+            digests = read_json(a.photo_digests) if a.photo_digests else {}
+            sources = ([json.loads(line) for line in read_lines(a.source_list) if line.strip()]
                        if a.source_list else rows)
-            seen = exposed_paths(sources, json.load(open(a.exposed))["photos"], digests)
+            seen = exposed_paths(sources, read_json(a.exposed)["photos"], digests)
             in_test = {x["path"] for x in found if x["split"] != "excluded" and part_of(x["split"], x["device"]) == "test"}
             out = seen & in_test
             for g in groups:

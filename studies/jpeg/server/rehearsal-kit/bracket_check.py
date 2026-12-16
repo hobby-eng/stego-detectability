@@ -15,6 +15,11 @@ import sys
 
 import numpy as np
 
+# The server's modules sit one folder up, in the repository and in the pack (pack.sh).
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from logs import read_json, read_text, write_json  # noqa: E402
+
+
 SKIP = ("scratch", "screening", "pod-logs")
 JUDGES = ("B1", "B2", "C")
 
@@ -71,22 +76,19 @@ def check_analysis(work, new, added_all, before, now, same, seen, problems, note
     #    rung judged, a new seal; the curve and the null test, worked out again, say what they said.
     if not same("census.csv"):
         problems.append("census.csv changed")
-    if json.load(open(os.path.join(work, "families.json"))) != list(new.values()):
+    if read_json(os.path.join(work, "families.json")) != list(new.values()):
         problems.append("the work folder's families.json is not the new list")
-    names = {v["name"] for v in json.load(open(os.path.join(work, "variants.json")))}
+    names = {v["name"] for v in read_json(os.path.join(work, "variants.json"))}
     if not added_all <= names:
         problems.append(f"variants.json lacks {sorted(added_all - names)}")
     dev_path = os.path.join(work, "admit-dev.json")
-    dev = json.load(open(dev_path)) if os.path.exists(dev_path) else None
+    dev = read_json(dev_path) if os.path.exists(dev_path) else None
     if dev is None:
         problems.append("no admit-dev.json")
     else:
+        # Every finalist, standard J-UNIWARD included, is admitted on its own rungs: the reference-only
+        # role is retired (AUD-017-API002).
         for name, f in new.items():
-            if f.get("reference"):  # explicit reference-only family from an archived protocol
-                if name in dev["families"]:
-                    problems.append(f"admit-dev.json: the reference {name} was admitted")
-                notes.append(f"{name}: reference, not admitted")
-                continue
             fam = dev["families"].get(name) or {}
             if [str(x) for x in fam.get("loads") or []] != [load_of(v) for v in f["rungs"]]:
                 problems.append(f"admit-dev.json: {name} was judged on {fam.get('loads')}, not on its rungs")
@@ -147,12 +149,12 @@ def check_writer_windows(work, before, now, old, added, added_all, same, kept, p
 
 
 def check(work, before_path, old_path, new_path):
-    was = json.load(open(before_path))
+    was = read_json(before_path)
     before, arrays_before = was["files"], was["arrays"]
     took = snapshot(work)
     now, arrays_now = took["files"], took["arrays"]
-    old = {f["name"]: f for f in json.load(open(old_path))}
-    new = {f["name"]: f for f in json.load(open(new_path))}
+    old = {f["name"]: f for f in read_json(old_path)}
+    new = {f["name"]: f for f in read_json(new_path)}
     added = {name: [v for v in f["rungs"] if v not in old[name]["rungs"]] for name, f in new.items()}
     added_all = {v for vs in added.values() for v in vs}
     problems, notes, seen = [], [], set()
@@ -255,7 +257,7 @@ def check(work, before_path, old_path, new_path):
     for name, f in new.items():
         mark = f"dctr/{name}/score.done"
         seen.add(mark)
-        text = open(os.path.join(work, mark)).read().strip() if mark in now else None
+        text = read_text(os.path.join(work, mark)).strip() if mark in now else None
         if text != ",".join(f["rungs"]):
             problems.append(f"{mark} names {text}, not the family's rungs")
         for v in added[name]:
@@ -297,7 +299,7 @@ def rerun(work, before_path):
     """A second start of a finished stage: no network, score file or ensemble written again, and the
     results the confirmation rests on as they were (the seal, the analysis, the lists, the logs of
     what was written, the curve and the null test). Other files that changed are named, not judged."""
-    before, now = json.load(open(before_path))["files"], snapshot(work)["files"]
+    before, now = read_json(before_path)["files"], snapshot(work)["files"]
     aside = lambda p: p.endswith(".log") or p.startswith("MANIFEST-") or p.startswith(".results-")  # noqa: E731
     heavy = lambda p: (p.startswith("runs/") and p.count("/") > 1 or p.startswith("dctr/") and p.endswith(".pkl")  # noqa: E731
                        or p.startswith("scores/") and p.endswith(".jsonl"))
@@ -331,7 +333,7 @@ def main():
         return rerun(sys.argv[2], sys.argv[3])
     if sys.argv[1] == "snapshot":
         took = snapshot(sys.argv[2])
-        json.dump(took, open(sys.argv[3], "w"))
+        write_json(sys.argv[3], took)
         print(f"snapshot: {len(took['files'])} files, {len(took['arrays'])} feature caches")
         return 0
     return check(*sys.argv[2:6])

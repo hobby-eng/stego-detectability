@@ -59,6 +59,7 @@ import os
 import resource
 import sys
 import time
+from contextlib import ExitStack
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import jpeglib
@@ -67,7 +68,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
 from base import (bootstrap, budgeted, capped, ensemble_gb, is_assessment, luma_qt, memory_budget, pe_auc,  # noqa: E402
                   rss_gb, threshold_at, pair_metrics)
-from logs import jsonl_records  # noqa: E402
+from logs import jsonl_records, read_json, read_rows  # noqa: E402
 from make_stego import file_hash, verify_writer_files  # noqa: E402
 from workdone import tick  # noqa: E402
 from report import size_band  # noqa: E402
@@ -236,14 +237,17 @@ def features_of(task):
         return clean[at]
 
     flat = y.reshape(-1)
-    have = dict(np.load(dest)) if prior else None
+    have = None
+    if prior:
+        with np.load(dest) as stored:
+            have = dict(stored)
     done = list(have["names"]) if have is not None else []
     out = {key: [] for key in PER_VARIANT}
     todo = [n for n in names if n not in done]
     steps, windows = chroma_steps(jpeg), []
     for name in todo:
-        z = np.load(os.path.join(a.work, "changes", name, path + ".npz"))
-        index, delta = z["index"].astype(np.int64), z["delta"].astype(np.int16)
+        with np.load(os.path.join(a.work, "changes", name, path + ".npz")) as z:
+            index, delta = z["index"].astype(np.int64), z["delta"].astype(np.int16)
         pmap = np.load(os.path.join(a.work, "changes", name, path + ".pmap.npy")).astype(np.float32)
         coin = a.null_of.get(name)
         if coin in identities:
@@ -314,7 +318,7 @@ def features(a, variants):
     for (path, name), r in records.items():
         if r.get("status") == "ok":
             ok.setdefault(path, []).append(name)
-    rows = {r["path"]: r for r in csv.DictReader(open(a.census))}
+    rows = {r["path"]: r for r in read_rows(a.census)}
     done_dir = os.path.join(a.work, "screen", "features")
     tasks = []
     for path, written in sorted(ok.items(), key=lambda kv: hashlib.sha256(kv[0].encode()).hexdigest()):
@@ -329,7 +333,8 @@ def features(a, variants):
     print(f"features: {len(tasks)} photos to do, {len(ok) - len(tasks)} done", flush=True)
     failed = 0
     writers = {}
-    with ProcessPoolExecutor(a.jobs) as pool:
+    # The window tables close however the loop ends (AUD-017-ARC001).
+    with ExitStack() as tables, ProcessPoolExecutor(a.jobs) as pool:
         futures = {pool.submit(features_of, t): t[1]["path"] for t in tasks}
         for i, f in enumerate(as_completed(futures), 1):
             tick(i, len(tasks), "screening features: photos")
@@ -342,7 +347,7 @@ def features(a, variants):
                     if name not in writers:
                         path = os.path.join(a.work, "windows", f"{name}.csv")
                         new = not os.path.exists(path)
-                        fh = open_append(path, newline="")
+                        fh = tables.enter_context(open_append(path, newline=""))
                         writer = csv.DictWriter(fh, fieldnames=list(rec))
                         if new:
                             writer.writeheader()
@@ -360,8 +365,6 @@ def features(a, variants):
                 print(f"features: {futures[f]} failed: {error!r}"[:400], file=sys.stderr, flush=True)
             if i % 50 == 0 or i == len(tasks):
                 print(f"features: {i}/{len(tasks)}", flush=True)
-    for fh, _ in writers.values():
-        fh.close()
     if failed:
         print(f"features: {failed} of {len(ok)} photos failed (see above)", flush=True)
         if failed > a.max_failed_share * len(ok):
@@ -427,18 +430,18 @@ def train_and_score(task):
     held while the assessment pairs are scored."""
     name, seed, path = task[:3]
     from sealwatch.ensemble_classifier.fld_ensemble_trainer import FldEnsembleTrainer
-    z = np.load(path)
-    train_c, train_s = z["train_c"], z["train_s"]
-    pairs, width = train_c.shape
-    began = time.time()
-    trainer = FldEnsembleTrainer(train_c, train_s, seed=seed, verbose=0)
-    del train_c, train_s  # the trainer holds its own float64 copies
-    clf, tried = trainer.train()
-    seconds = round(time.time() - began, 1)
-    del trainer  # and they are not needed for the scoring
-    scores = {kind: (clf.predict_confidence(z[f"{kind}_c"].astype(np.float64)),
-                     clf.predict_confidence(z[f"{kind}_s"].astype(np.float64))) for kind in ("map", "random")
-              if len(z[f"{kind}_c"])}
+    with np.load(path) as z:
+        train_c, train_s = z["train_c"], z["train_s"]
+        pairs, width = train_c.shape
+        began = time.time()
+        trainer = FldEnsembleTrainer(train_c, train_s, seed=seed, verbose=0)
+        del train_c, train_s  # the trainer holds its own float64 copies
+        clf, tried = trainer.train()
+        seconds = round(time.time() - began, 1)
+        del trainer  # and they are not needed for the scoring
+        scores = {kind: (clf.predict_confidence(z[f"{kind}_c"].astype(np.float64)),
+                         clf.predict_confidence(z[f"{kind}_s"].astype(np.float64))) for kind in ("map", "random")
+                  if len(z[f"{kind}_c"])}
     os.remove(path)
     took = dict(pairs=int(pairs), planned_gb=round(ensemble_gb(pairs, width, PLAN_SUBSPACE), 2), train_seconds=seconds,
                 widest_subspace=max((int(r["d_sub"]) for r in tried or []), default=None),
@@ -609,16 +612,15 @@ def assessment_features(a, rows, records):
         cached = cached_inputs(f)
         if cached != screen_input(a, rows[path], cached, records):
             raise ValueError(f"{path}: screening features were computed on different inputs")
-        z = np.load(f)
-        if set(z["names"].tolist()) != cached.keys():
-            raise ValueError(f"{path}: screening feature rows differ from their receipt")
-        if z["random_clean"].dtype != PRECISION:
-            sys.exit(f"assess: {f} holds features stored as {z['random_clean'].dtype}, not {PRECISION} "
-                     f"(an earlier pack's); run `screen.py features` again with the change lists in place")
-        # Everything but the three large arrays, which are read per load below.
-        photos[path] = dict({key: z[key] for key in z.files if key not in BIG}, device=r["device"], band=r["band"],
-                            size=size_band(r["megapixels"]), index={n: k for k, n in enumerate(z["names"])})
-        z.close()
+        with np.load(f) as z:
+            if set(z["names"].tolist()) != cached.keys():
+                raise ValueError(f"{path}: screening feature rows differ from their receipt")
+            if z["random_clean"].dtype != PRECISION:
+                sys.exit(f"assess: {f} holds features stored as {z['random_clean'].dtype}, not {PRECISION} "
+                         f"(an earlier pack's); run `screen.py features` again with the change lists in place")
+            # Everything but the three large arrays, which are read per load below.
+            photos[path] = dict({key: z[key] for key in z.files if key not in BIG}, device=r["device"], band=r["band"],
+                                size=size_band(r["megapixels"]), index={n: k for k, n in enumerate(z["names"])})
     if not photos:
         sys.exit("assess: no features; run `screen.py features` first")
     return photos
@@ -629,7 +631,7 @@ def assess(a, variants):
     # The null test's twins are not candidates: they have their own analysis (null_test).
     names = [n for n, v in by_name.items() if "null_of" not in v]
     pairs = [(v["null_of"], n) for n, v in by_name.items() if "null_of" in v and v["null_of"] in by_name]
-    rows = {r["path"]: r for r in csv.DictReader(open(a.census))}
+    rows = {r["path"]: r for r in read_rows(a.census)}
     records = screening_records(a.work, list(by_name))
     photos = assessment_features(a, rows, records)
     spread_of = class_spread(photos)
@@ -862,7 +864,7 @@ def verified_ranking(summary, path, census, work=None):
 
 def rerank(a):
     """The ranking again from the saved summary with the network's ranking: no ensemble is retrained."""
-    summary = json.load(open(os.path.join(a.work, "screen", "summary.json")))
+    summary = read_json(os.path.join(a.work, "screen", "summary.json"))
     if summary.get("pair_scores_sha256") != file_hash(os.path.join(a.work, "screen", "pair_scores.npz")):
         raise ValueError("screening summary and paired scores are from different generations")
     rank(summary, verified_ranking(summary, a.cnn_ranking, a.census, a.work) if a.cnn_ranking else None)
@@ -949,7 +951,7 @@ def main():
     ap.add_argument("--min-photos", type=int, default=20,
                     help="training and assessment photos a variant needs for its ensemble (assess)")
     a = ap.parse_args()
-    variants = [v for f in a.variants.split(",") for v in json.load(open(f))]
+    variants = [v for f in a.variants.split(",") for v in read_json(f)]
     if any(v.get("sweep_of") for v in variants):
         ap.error("archived STC experiments cannot enter the product comparison")
     if a.step == "rerank":

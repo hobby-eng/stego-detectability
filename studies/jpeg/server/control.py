@@ -43,6 +43,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
+from logs import read_json, read_text, write_text  # noqa: E402
 
 SOURCES = {  # address, size in bytes (read 2026-11-13); the SHA-256 is recorded at the first download
     "BOSSbase_1.01.zip": ("https://dde.binghamton.edu/download/ImageDB/BOSSbase_1.01.zip", 1671626159),
@@ -76,7 +77,7 @@ def fetch(a):
     raw = os.path.join(a.data, "raw")
     os.makedirs(raw, exist_ok=True)
     record_path = os.path.join(a.data, "sources.json")
-    record = json.load(open(record_path)) if os.path.exists(record_path) else {}
+    record = read_json(record_path) if os.path.exists(record_path) else {}
     for name, (url, size) in SOURCES.items():
         path = os.path.join(raw, name)
         prior = record.get(name, {}).get("sha256")
@@ -348,7 +349,7 @@ def prepare(a):
         if qf not in qts:
             qts[qf] = table_at(qf)
     write_json(qts_path, {str(k): v for k, v in qts.items()})
-    done = set(open(done_path).read().split())
+    done = set(read_text(done_path).split())
     if len(done) != len(order):
         sys.exit(f"prepare: {len(done)} of {len(order)} images; rerun to finish")
     # The split as the run asks for it: selection and test exactly as SPLIT says, whenever BOSSbase holds
@@ -400,7 +401,7 @@ FEATURES = "exact-float32"
 def feature_job(task):
     data, qf, kind, lo, hi = task
     import sealwatch as sw
-    index = json.load(open(os.path.join(data, "arrays", "index.json")))
+    index = read_json(os.path.join(data, "arrays", "index.json"))
     qt = np.asarray(index["qts"][str(qf)], np.float64)
     arr = np.load(os.path.join(data, "arrays", f"q{qf}-{kind}.npy"), mmap_mode="r")
     d_out, g_out = [], []
@@ -464,7 +465,7 @@ def features(a):
     from base import pe_auc
     parts = np.array(index["parts"])
     result_path = os.path.join(a.data, "ensembles.json")
-    result = json.load(open(result_path)) if os.path.exists(result_path) else {}
+    result = read_json(result_path) if os.path.exists(result_path) else {}
     for qf in QUALITIES:
         for feat in ("dctr", "gfr"):
             name = f"q{qf}-{feat}"
@@ -507,7 +508,7 @@ class ControlPairs:
         self.rows, self.color = rows, color
         self.cover = np.load(os.path.join(data, "arrays", f"q{qf}-cover.npy"), mmap_mode="r")
         self.stego = np.load(os.path.join(data, "arrays", f"q{qf}-stego.npy"), mmap_mode="r")
-        self.qt = np.asarray(json.load(open(os.path.join(data, "arrays", "index.json")))["qts"][str(qf)], np.int16)
+        self.qt = np.asarray(read_json(os.path.join(data, "arrays", "index.json"))["qts"][str(qf)], np.int16)
 
     def __len__(self):
         return len(self.rows)
@@ -546,7 +547,7 @@ def control_identity(a, index):
 def receipt_holds(out):
     """Whether best.pt and last.pt are the bytes their receipt names (AUD-009-BLD003)."""
     try:
-        lines = open(os.path.join(out, "checkpoints.sha256")).read().split("\n")
+        lines = read_text(os.path.join(out, "checkpoints.sha256")).split("\n")
         named = dict(reversed(line.split("  ", 1)) for line in lines if line)
         required = {"best.pt", "last.pt", "results.json", "test_scores.npz"}
         return set(named) == required and all(sha256(os.path.join(out, n)) == named[n] for n in named)
@@ -659,7 +660,7 @@ def evaluate(a):
     counts = dict(collections.Counter(index["parts"]))
     out = dict(published_srnet=PUBLISHED_SRNET, margin=MARGIN, learn=LEARN, qualities={},
                prepared_identity=prepared, cohort_counts=counts, rehearsal=not production)
-    ens = json.load(open(os.path.join(a.data, "ensembles.json"))) if os.path.exists(os.path.join(a.data, "ensembles.json")) else {}
+    ens = read_json(os.path.join(a.data, "ensembles.json")) if os.path.exists(os.path.join(a.data, "ensembles.json")) else {}
     accepted = {}
     positions = [i for i, part in enumerate(index["parts"]) if part == "test"]
     for qf in QUALITIES:
@@ -698,7 +699,7 @@ def evaluate(a):
             if not os.path.exists(os.path.join(run, "results.json")) or not receipt_holds(run):
                 ok = False  # no model, or one whose bytes are not those trained (AUD-009-BLD003)
                 continue
-            res = json.load(open(os.path.join(run, "results.json")))
+            res = read_json(os.path.join(run, "results.json"))
             args = argparse.Namespace(**res.get("args", {}))
             if (getattr(args, "model", None) != model or res.get("qf") != qf
                     or getattr(args, "init", None) or getattr(args, "pretrained", None) is not True
@@ -745,12 +746,12 @@ def evaluate(a):
         out["qualities"][str(qf)] = q
     bench_path = os.path.join(a.runs, "control-bench.json")
     if os.path.exists(bench_path):
-        out["bench"] = json.load(open(bench_path))
+        out["bench"] = read_json(bench_path)
         lines.append(f"Memory and throughput at 8 pairs of 512 x 512 (FP32): {json.dumps(out['bench'])}")
     out["complete"] = production and ok and len(ens) == 2 * len(QUALITIES) and all(
         len(q.get("networks", {})) == 2 for q in out["qualities"].values())
     write_json(os.path.join(a.runs, "control.json"), out)
-    open(os.path.join(a.runs, "control.md"), "w").write("\n".join(lines) + "\n")
+    write_text(os.path.join(a.runs, "control.md"), "\n".join(lines) + "\n")
     print("\n".join(lines))
     sys.exit(0 if out["complete"] else 2)
 

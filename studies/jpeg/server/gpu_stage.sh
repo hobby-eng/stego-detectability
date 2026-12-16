@@ -15,7 +15,9 @@
 # (results.json) is kept, an unfinished one starts over, and so does everything built on it.
 # The test is not opened here: the admission analysis follows (admit.py --stage dev, confirm_stage.sh).
 #   cd /workspace/real-stego-pack && nohup bash gpu_stage.sh > /workspace/gpu_stage.log 2>&1 &
-# Settings: BATCH (pairs per step, 8, from the pilot), WORKERS (loaders per GPU), STAGE_EPOCHS (40),
+# Settings: BATCH (pairs per step, 8, from the pilot; fixed: nothing splits a batch, and a run that runs
+# out of GPU memory stops; rerun with a smaller BATCH, and every run whose recipe differs, which is every
+# run, trains again, so that all finalists keep one batch), WORKERS (loaders per GPU), STAGE_EPOCHS (40),
 # RUNG_EPOCHS (15), RUN_HOURS (a hang guard per run, 30), FAMILIES (comma list, default all),
 # STOP_WHEN_DONE=0 to keep the pod running, HOLD_HOURS (3) to wait for the download before stopping.
 set -uo pipefail
@@ -88,10 +90,10 @@ CORES=$(cores)  # the machine's share of the host (provider.sh), not nproc
 WORKERS=${WORKERS:-$((CORES / GPUS > 8 ? 8 : CORES / GPUS))}
 say "CUDA workers: $GPUS slot(s), $WORKERS loaders per slot"
 fam() { python3 -I -c "import json,sys;f={x['name']:x for x in json.load(open(sys.argv[1]))}[sys.argv[2]];v=f.get(sys.argv[3],'');print(','.join(v) if isinstance(v,list) else v)" "$WORK/families.json" "$1" "$2"; }
-# The judges a family trains: all three, or B1 alone for the standard method's reference (protocol 3.9).
-judges() { local j; j=$(fam "$1" judges) || return 1; echo "${j:-B1,B2,C}" | tr ',' ' '; }
+# The judges a family trains: all three for every finalist, standard J-UNIWARD included (protocol 3.9).
+judges() { echo "B1 B2 C"; }
 FAMILIES=${FAMILIES:-$(python3 -I -c "import json,sys;print(','.join(f['name'] for f in json.load(open(sys.argv[1]))))" "$WORK/families.json")}
-REFERENCE=$(python3 -I -c "import json,sys;print(','.join(f['name'] for f in json.load(open(sys.argv[1])) if f.get('reference') or f.get('compare_reference')))" "$WORK/families.json")
+REFERENCE=$(python3 -I -c "import json,sys;print(','.join(f['name'] for f in json.load(open(sys.argv[1])) if f.get('compare_reference')))" "$WORK/families.json")
 mkdir -p "$WORK/runs"
 code_guard "$WORK/runs/code.fingerprint" || exit 2
 

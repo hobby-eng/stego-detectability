@@ -17,7 +17,6 @@ tests, the learning curve, coverage and power, the targeted tests and the data v
   python3 -I final_report.py --work results/real-stego
 """
 import argparse
-import csv
 import hashlib
 import json
 import os
@@ -30,7 +29,8 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
 from merge_shards import writer_identity  # noqa: E402
 from base import bootstrap, part_of, pe_auc, representatives, threshold_at  # noqa: E402
-from logs import iter_jsonl, jsonl_records, score_rows  # noqa: E402
+from logs import (  # noqa: E402
+    jsonl_records, read_bytes, read_json, read_rows, read_text, score_rows, write_json, write_text)
 from report import size_band  # noqa: E402
 from science_index import require_report_archive  # noqa: E402
 
@@ -46,13 +46,13 @@ STEGO_KEYS = ("path", "variant", "status", "band", "recovered")
 
 
 def load_json(path):
-    return json.load(open(path)) if os.path.exists(path) else None
+    return read_json(path) if os.path.exists(path) else None
 
 
 def sealed_digest(work):
     """The SHA-256 of the development seal (seal.py writes dev-seal.json), or None without one."""
     path = os.path.join(work, "dev-seal.json")
-    return hashlib.sha256(open(path, "rb").read()).hexdigest() if os.path.exists(path) else None
+    return hashlib.sha256(read_bytes(path)).hexdigest() if os.path.exists(path) else None
 
 
 def compact(record):
@@ -75,7 +75,7 @@ class Run:
     def __init__(self, work):
         self.work = work
         self.census = {}
-        for r in csv.DictReader(open(os.path.join(work, "census.csv"))):
+        for r in read_rows(os.path.join(work, "census.csv")):
             r["part"] = part_of(r["split"], r["device"])
             self.census[r["path"]] = r
         # The admission's cohort (base.representatives): one photo per scene and part.
@@ -87,7 +87,7 @@ class Run:
                 raise ValueError(f"conflicting writer records for {key}")
             records[key] = record
         self.stego = [compact(record) for record in records.values()]
-        self.families = {f["name"]: f for f in json.load(open(os.path.join(work, "families.json")))}
+        self.families = {f["name"]: f for f in read_json(os.path.join(work, "families.json"))}
         self.dev = load_json(os.path.join(work, "admit-dev.json"))
         conf = load_json(os.path.join(work, "admit-confirm.json"))
         # A confirmation counts only for the seal it was made for: one of an earlier seal in a reused
@@ -312,9 +312,9 @@ def assignments(run):
         return None
     from base import capped, training_eligible
 
-    rows = list(csv.DictReader(open(os.path.join(run.work, "census.csv"))))
+    rows = read_rows(os.path.join(run.work, "census.csv"))
     out = {}
-    for v in json.load(open(path)):
+    for v in read_json(path):
         allowed = {}
         for split, count in (v.get("max_photos") or {}).items():
             allowed["train" if split in ("screen", "B") else split] = capped(rows, split, count)
@@ -497,36 +497,47 @@ def descriptive(run):
 
 def training(run):
     """What each judge was trained on, per finalist and rung, so that the report does not read as if all
-    judges had the same training set: the networks' runs (results.json: photos and window pairs) and the
-    ensembles of judges D and E (their records: photos trained on, photos the census's list assigned,
-    window pairs, the stored features' precision)."""
+    judges had the same training set: the networks' runs (results.json: the photos of the pairs the
+    optimizer used up to the chosen checkpoint, the photos with training windows, the census assignment,
+    the window pairs used and available, the clean negatives used; AUD-017-FUN005) and the ensembles of
+    judges D and E (their records: photos trained on, photos the census's list assigned, window pairs,
+    the stored features' precision)."""
     out, lines = [], ["## Training support of the judges", "",
                       "Judges B and C train on the common training list; judges D and E on the first photos of the same "
                       "list, as many as the column `assigned` says (10,000 by default from the common list unless the run was started "
-                      "with another number). A photo the writer refused stays missing in every list.", "",
-                      "| finalist | load | judge | photos trained on | assigned | window pairs | features |",
-                      "| --- | --- | --- | --- | --- | --- | --- |"]
+                      "with another number). A photo the writer refused stays missing in every list. For the networks, "
+                      "`photos trained on` counts the photos whose pairs the optimizer used up to the chosen checkpoint, "
+                      "`usable` the photos with training windows and `window pairs` the pairs used of those available.", "",
+                      "| finalist | load | judge | photos trained on | usable | assigned | window pairs | clean negatives | features |",
+                      "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for name, fam in sorted(run.families.items()):
-        label = f"{name} (reference)" if fam.get("reference") else name
         for variant in fam["rungs"]:
             load = variant.rsplit("-", 1)[1]
             rows = []
             for head in ("B1", "B2", "C"):
                 res = run.result(f"{head}-{name}-{load}")
                 if res:
-                    rows.append(dict(judge=head, photos=(res.get("photos") or {}).get("train"),
-                                     assigned=res.get("assigned_photos"),
-                                     pairs=(res.get("pairs") or {}).get("train"), features=None))
+                    photos, pairs = res.get("photos") or {}, res.get("pairs") or {}
+                    # A rung's run trains on the variant's whole training assignment (census and
+                    # variants.json); a learning-curve run records its own list (assigned_photos).
+                    assigned = res.get("assigned_photos")
+                    if assigned is None and run.assigned is not None:
+                        assigned = len(run.assigned.get((variant, "train"), ()))
+                    rows.append(dict(judge=head, photos=photos.get("train"), usable=photos.get("usable"),
+                                     assigned=assigned, pairs=pairs.get("train"),
+                                     pairs_used=pairs.get("trained"), negatives=photos.get("negatives"), features=None))
             for judge in ("D", "E"):
                 rec = load_json(os.path.join(run.work, "dctr", name, f"{judge}-{load}.json"))
                 if rec:
-                    rows.append(dict(judge=judge, photos=rec.get("photos"), assigned=rec.get("assigned"),
-                                     pairs=rec.get("pairs"), features=rec.get("precision")))
+                    rows.append(dict(judge=judge, photos=rec.get("photos"), usable=None, assigned=rec.get("assigned"),
+                                     pairs=rec.get("pairs"), pairs_used=None, negatives=None,
+                                     features=rec.get("precision")))
             for r in rows:
-                out.append(dict(r, finalist=label, load=load))
-                lines.append(f"| {label} | {load} | {r['judge']} | {r['photos'] if r['photos'] is not None else '-'} | "
-                             f"{r['assigned'] if r['assigned'] is not None else '-'} | "
-                             f"{r['pairs'] if r['pairs'] is not None else '-'} | {r['features'] or '-'} |")
+                out.append(dict(r, finalist=name, load=load))
+                cells = [r[k] if r[k] is not None else "-" for k in ("photos", "usable", "assigned", "pairs", "negatives")]
+                if r["pairs_used"] is not None:
+                    cells[3] = f"{r['pairs_used']} of {cells[3]}"
+                lines.append(f"| {name} | {load} | {r['judge']} | {' | '.join(map(str, cells))} | {r['features'] or '-'} |")
     return out, lines + [""]
 
 
@@ -592,12 +603,12 @@ def side_results(run):
     for stage in ("dev",):  # standard J-UNIWARD against the finalists (protocol 3.9)
         f = os.path.join(run.work, f"reference-{stage}.md")
         if os.path.exists(f):
-            lines += ["", open(f).read().replace("# Standard", "## Standard", 1)]
+            lines += ["", read_text(f).replace("# Standard", "## Standard", 1)]
             out["reference"][stage] = load_json(f[:-3] + ".json")
     out["control"] = load_json(os.path.join(run.work, "runs", "control.json"))
     control = os.path.join(run.work, "runs", "control.md")
     if os.path.exists(control):
-        lines += ["", open(control).read().replace("# Control", "## Control", 1)]
+        lines += ["", read_text(control).replace("# Control", "## Control", 1)]
     return out, lines + [""]
 
 
@@ -687,8 +698,8 @@ def main():
     lines += part
     res["volume"], part = volume(run)
     lines += part
-    json.dump(res, open(os.path.join(a.work, "final-report.json"), "w"), indent=1, default=str)
-    open(os.path.join(a.work, "final-report.md"), "w").write("\n".join(lines) + "\n")
+    write_json(os.path.join(a.work, "final-report.json"), res, indent=1, default=str)
+    write_text(os.path.join(a.work, "final-report.md"), "\n".join(lines) + "\n")
     print(f"final_report: {os.path.join(a.work, 'final-report.md')}")
 
 

@@ -20,6 +20,7 @@ from base import luma_qt, representatives  # noqa: E402
 from common import SIDE  # noqa: E402
 from score_grid import Judge, chroma_reader, corners, pooled, score_recipe  # noqa: E402
 from windows import chroma_steps  # noqa: E402
+from logs import read_json, read_text  # noqa: E402
 
 FORMAT = "stegocode-detector/1"
 PREPARATION = dict(
@@ -42,7 +43,7 @@ def sha256(path):
 def frozen(work, family, judge, load, band):
     """Pooling, threshold and scope that admit.py froze for this judge and load, for all photos (band
     None) or one quality band decided on its own; every recorded confirmation of that scope, keyed."""
-    dev = json.load(open(os.path.join(work, "admit-dev.json")))
+    dev = read_json(os.path.join(work, "admit-dev.json"))
     pool = ((dev.get("pooling") or {}).get(f"{family}|{judge}") or {}).get("pool")
     fams = dev.get("families", {}) if band is None else ((dev.get("band_results") or {}).get(band) or {}).get("families", {})
     rung = next((r for r in (fams.get(family) or {}).get("rungs", []) if r["load"] == load), None)
@@ -59,7 +60,7 @@ def frozen(work, family, judge, load, band):
         wanted = "all bands" if band is None else band
         out["confirmation"] = {key: dict(proposed=d.get("proposed"), admitted=d.get("admitted"),
                                          steps=[s.get("status") for s in d.get("steps", [])])
-                               for key, d in sorted((json.load(open(path)).get("decisions") or {}).items())
+                               for key, d in sorted((read_json(path).get("decisions") or {}).items())
                                if d.get("winner") == family and key.split("|", 1)[-1] == wanted}
     return out
 
@@ -69,12 +70,12 @@ def bound_to(work, run, best):
     the scores it was set on name this best.pt, and so does the seal when the run is in it."""
     name = os.path.basename(os.path.normpath(run))
     receipt = os.path.join(work, "scores", name + ".jsonl.model")
-    if not os.path.exists(receipt) or open(receipt).read().strip() != best:
+    if not os.path.exists(receipt) or read_text(receipt).strip() != best:
         return f"the scores of {name} were made by another checkpoint than this best.pt"
     seal = os.path.join(work, "dev-seal.json")
     if not os.path.exists(seal):
         return "no development seal: the threshold is not frozen"
-    sealed_input = json.load(open(seal))
+    sealed_input = read_json(seal)
     if sealed_input.get("rehearsal_relaxed"):
         return "rehearsals cannot authorize calibrated export"
     files = sealed_input.get("files") or {}
@@ -96,14 +97,14 @@ def bound_to(work, run, best):
     recipe_file = os.path.join(work, recipe_path)
     if (files.get(recipe_path) is None or not os.path.isfile(recipe_file)
             or files[recipe_path] != sha256(recipe_file)
-            or open(recipe_file).read().strip() != score_recipe(
+            or read_text(recipe_file).strip() != score_recipe(
                 run, os.path.join(work, "census.csv"), os.path.join(work, "scenes.json"))):
         return "the scoring implementation or environment differs from the frozen recipe"
     sealed = files.get(f"runs/{name}/best.pt")
     if sealed != best:
         return f"the development seal names another best.pt for {name}"
     conf = os.path.join(work, "admit-confirm.json")
-    if os.path.exists(conf) and json.load(open(conf)).get("seal") != sha256(seal):
+    if os.path.exists(conf) and read_json(conf).get("seal") != sha256(seal):
         return "admit-confirm.json was made for another development seal"
     return None
 
@@ -126,7 +127,7 @@ def main():
     a.fixtures = a.fixtures.split(",") if a.fixtures else []
     if len({os.path.basename(name) for name in a.fixtures}) != len(a.fixtures):
         ap.error("public fixture filenames must be unique")
-    result = json.load(open(os.path.join(a.run, "results.json")))
+    result = read_json(os.path.join(a.run, "results.json"))
     args = result["args"]
     best = sha256(os.path.join(a.run, "best.pt"))
     decision = None
@@ -201,7 +202,7 @@ def export(a, result, args, best, decision, final, out):
                        if r["part"] == "B" and r["variant"] == "original" and r["path"] in cohort}
         if len(calibration) < MIN_B_PHOTOS or len({cohort[p]["device"] for p in calibration}) < MIN_B_DEVICES:
             raise ValueError("sealed calibration support is below the study minimum")
-        hashes = json.load(open(os.path.join(a.work, "photo-digests.json")))
+        hashes = read_json(os.path.join(a.work, "photo-digests.json"))
         b_scores = []
         for name in sorted(calibration):
             photo = os.path.join(a.photos, name)

@@ -42,21 +42,37 @@ def training_list(rows):
 SCREEN_PHOTOS = 2000
 
 
-def screening_photos(rows):
-    """The screening's photos: the SCREEN_PHOTOS of the training list that follow its first TRAIN_PHOTOS."""
-    return training_list(rows)[TRAIN_PHOTOS:TRAIN_PHOTOS + SCREEN_PHOTOS]
+def scenes_of(rows):
+    """The scene of every photo of a census: its "scene" column (census.py, the key of its group of
+    near-identical photos, scenes.py), or the photo itself when it is in no group or the rows carry no
+    such column."""
+    return {r["path"]: r.get("scene") or r["path"] for r in rows}
+
+
+def screening_photos(rows, count=SCREEN_PHOTOS):
+    """The screening's photos: the first `count` (SCREEN_PHOTOS) photos of the training list after its
+    first TRAIN_PHOTOS whose scene has no photo in that common list, so that no scene is both trained on
+    and screened (AUD-017-FUN002)."""
+    ordered = training_list(rows)
+    if not TRAIN_PHOTOS:
+        return ordered[:count]
+    scene = scenes_of(rows)
+    common = {scene[p] for p in ordered[:TRAIN_PHOTOS]}
+    return [p for p in ordered[TRAIN_PHOTOS:] if scene[p] not in common][:count]
 
 
 def common_training(rows, count):
-    """The first `count` photos of the training list without the screening's photos. Up to TRAIN_PHOTOS
-    this is the plain start of the list (the common list and the learning curve's smaller ones); a larger
-    list grows past the screening photos instead of into them (AUD-005-FUN004)."""
+    """The first `count` photos of the training list without the screening's photos and the other photos
+    of their scenes. Up to TRAIN_PHOTOS this is the plain start of the list (the common list and the
+    learning curve's smaller ones); a larger list grows past the screening photos and their scenes
+    instead of into them (AUD-005-FUN004, AUD-017-FUN002)."""
     if not TRAIN_PHOTOS:
         # REHEARSAL_TRAIN_PHOTOS=0, tiny rehearsals only: no common list, the screening reuses the whole
         # training part, and so does every list.
         return training_list(rows)[:count]
-    reserved = set(screening_photos(rows))
-    return [p for p in training_list(rows) if p not in reserved][:count]
+    scene = scenes_of(rows)
+    reserved = {scene[p] for p in screening_photos(rows)}
+    return [p for p in training_list(rows) if scene[p] not in reserved][:count]
 
 
 def first_photos(paths, count):
@@ -129,7 +145,9 @@ def representatives(census, scenes):
         groups = json.load(f)["groups"]
     scene = {path: i for i, group in enumerate(groups) for path in group}
     chosen = {}
-    for r in csv.DictReader(open(census)):
+    with open(census, newline="") as stream:
+        census_rows = list(csv.DictReader(stream))
+    for r in census_rows:
         if (r.get("group") or "primary") != "primary" or (r["split"] == "train" and not training_eligible(r)):
             continue
         key = (part_of(r["split"], r["device"]), scene.get(r["path"], r["path"]))
@@ -377,7 +395,8 @@ def ensemble_gb(pairs, features, subspace=None):
 def rss_gb():
     """The resident memory of this process now, GB (0 where /proc is not there)."""
     try:
-        return int(open("/proc/self/statm").read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 2**30
+        with open("/proc/self/statm") as stream:
+            return int(stream.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 2**30
     except (OSError, ValueError, IndexError):
         return 0.0
 
@@ -387,7 +406,8 @@ def memory_budget():
     limit = None
     for path in ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"):
         try:
-            text = open(path).read().strip()
+            with open(path) as stream:
+                text = stream.read().strip()
             if text != "max":
                 limit = int(text)
                 break
@@ -451,31 +471,31 @@ def capped(rows, split, count):
     photos of the training part in hash order (the common training list, the same photos for every
     family) and every photo of halves A and B, which choose the epoch and set the thresholds. For
     another split: its first `count` photos in hash order. For "screen" (protocol 3.3, section 4.4):
-    the `count` training-part photos that follow the common training list in hash order, without halves
-    A and B; they are written under the split "train". For "B": every photo of half B (v0, the
-    targeted tests' baseline, protocol 3.4 section 6), also written under the split "train"."""
+    the `count` training-part photos that follow the common training list in hash order and share no
+    scene with it, without halves A and B; they are written under the split "train". For "B": every
+    photo of half B (v0, the targeted tests' baseline, protocol 3.4 section 6), also written under the
+    split "train"."""
     if split == "B":
         return {r["path"] for r in rows if r["split"] == "train" and training_eligible(r)
                 and part_of("train", r["device"]) == "B"}
     if split == "screen":
         if count > SCREEN_PHOTOS:
             raise ValueError(f"a screening variant asks for {count} photos; the screening has {SCREEN_PHOTOS}")
-        ordered = training_list(rows)
-        screen = ordered[TRAIN_PHOTOS:TRAIN_PHOTOS + count]
+        screen = screening_photos(rows, count)
         # A training part too small for both: fewer screening photos, never the common training list's.
         if len(screen) < count:
-            print(f"screen: the training part has {len(ordered)} photos, so {len(screen)} of the {count} screening "
-                  f"photos are left after the common training list of {TRAIN_PHOTOS} (they never overlap)", flush=True)
+            print(f"screen: the training part has {len(training_list(rows))} photos, so {len(screen)} of the {count} "
+                  f"screening photos are left after the common training list of {TRAIN_PHOTOS} and its scenes "
+                  f"(they never overlap)", flush=True)
         return set(screen)
     in_split = [r for r in rows if r["split"] == split and (split != "train" or training_eligible(r))]
     if split != "train":
         return first_photos([r["path"] for r in in_split], count)
     training = [r["path"] for r in in_split if part_of(split, r["device"]) == "train"]
     held_out = {r["path"] for r in in_split if part_of(split, r["device"]) != "train"}
-    if not count:
-        return set(training) | held_out
-    # The training photos never include the screening's, whatever the cap (AUD-005-FUN004).
-    chosen = set(common_training(rows, count))
+    # The training photos never include the screening's or their scenes, whatever the cap, and no cap
+    # (0) means the whole training part without them (AUD-005-FUN004, AUD-017-API001).
+    chosen = set(common_training(rows, count or len(training)))
     if TRAIN_PHOTOS:
         assert not chosen & set(screening_photos(rows)), "the training list overlaps the screening photos"
     return chosen | held_out

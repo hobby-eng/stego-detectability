@@ -25,7 +25,7 @@ from seal import open_rungs  # noqa: E402
 
 def unchanged(variants, families, new_variants, new_families):
     """What the new files would change in the run's variants and families: nothing may change but the
-    rung lists, which may only grow."""
+    rung lists and the records of added rungs, which may only grow."""
     by_name, problems = {v["name"]: v for v in new_variants}, []
     for v in variants:
         if by_name.get(v["name"]) != v:
@@ -33,8 +33,10 @@ def unchanged(variants, families, new_variants, new_families):
     grown = {f["name"]: f for f in new_families}
     for f in families:
         g = grown.get(f["name"], {})
-        same = all(g.get(k) == v for k, v in f.items() if k not in ("rungs", "test"))
-        if not same or not set(f["rungs"]) <= set(g.get("rungs", [])) or not set(f["test"]) <= set(g.get("test", [])):
+        same = all(g.get(k) == v for k, v in f.items() if k not in ("rungs", "test", "added_rungs"))
+        kept = all(entry in g.get("added_rungs", []) for entry in f.get("added_rungs", []))
+        if (not same or not kept or not set(f["rungs"]) <= set(g.get("rungs", []))
+                or not set(f["test"]) <= set(g.get("test", []))):
             problems.append(f"family {f['name']}")
     return problems
 
@@ -47,20 +49,21 @@ def main():
     ap.add_argument("--variants", required=True, help="the new variants.json")
     ap.add_argument("--families", required=True, help="the new families.json")
     a = ap.parse_args()
-    dev = json.load(open(a.dev))
-    families = json.load(open(a.families_in))
-    variants = json.load(open(a.variants_in))
+    with open(a.dev) as stream:
+        dev = json.load(stream)
+    with open(a.families_in) as stream:
+        families = json.load(stream)
+    with open(a.variants_in) as stream:
+        variants = json.load(stream)
     train = {v.get("max_photos", {}).get("train") for v in variants} - {None}
     if len(train) != 1:
         sys.exit(f"the run's training lists differ: {sorted(train)}")
     parts = (a.variants + ".part", a.families + ".part")
     cmd = [sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "main_variants.py"),
-           "--train-photos", str(train.pop()), "--variants", parts[0], "--families", parts[1]]
+           "--train-photos", str(train.pop()), "--variants", parts[0], "--families", parts[1], "--dev", a.dev,
+           "--families-in", a.families_in]
     added = {}
     for f in families:
-        if f.get("reference"):  # the standard method's reference keeps its rungs (protocol 3.9)
-            cmd += ["--reference", f"{f['model']}|{f['profile']}"]
-            continue
         cmd += ["--finalist", f"{f['model']}|{f['profile']}"]
         if f.get("compare_reference"):
             cmd += ["--reference", f"{f['model']}|{f['profile']}"]
@@ -79,8 +82,8 @@ def main():
         print("no rungs to add: the bracket is closed on development")
         return
     subprocess.run(cmd, check=True)
-    problems = unchanged(variants, families,
-                         json.load(open(parts[0])), json.load(open(parts[1])))
+    with open(parts[0]) as new_variants, open(parts[1]) as new_families:
+        problems = unchanged(variants, families, json.load(new_variants), json.load(new_families))
     if problems:
         for part in parts:
             os.remove(part)

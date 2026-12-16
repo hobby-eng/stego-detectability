@@ -1,6 +1,6 @@
 # JPEG detectability protocol 3.9
 
-This protocol records the November 24, 2026 study design with the December 10 prelaunch amendments. The amended design remains under review. It covers
+This protocol records the November 24, 2026 study design with the December 10 prelaunch amendments and the [December 16 amendments](#amendments-of-16-december-2026) after AUD-017. The amended design remains under review. It covers
 paired evaluation of research JPEG profiles using whole-photo
 scores, separate training and calibration groups, and a prespecified confirmation
 decision.
@@ -314,7 +314,7 @@ VISION replacements of 15 November, and the Flickr list of 8,152 (how many are r
 | Set | Photos | Source | What it is |
 | --- | --- | --- | --- |
 | CSAFE MCSIDB | 6,998 | figshare (files from ZIP via HTTP Range) | iPhone 11, 12, 14, Galaxy Note10, S20, S21; 10 units each |
-| FloreView | 4,437 | lesc.dinfo.unifi.it | 46 devices |
+| FloreView | 4,437 | lesc.dinfo.unifi.it | 46 devices upstream; the list holds 42 unit keys |
 | VISION | 175 + 2,763 + 46 | lesc.dinfo.unifi.it | 35 devices; the 46 were added on 15 November |
 | mixed sets | 2,001 + 1,001 | VISION and Wikimedia Commons | additional photos |
 | IMAGINE | 1,219 | kisi.pcz.pl | cameras |
@@ -358,17 +358,20 @@ progressive coding, size, make and model, Software, quality band (`<90`, `90-94`
 - **Scene twins** **[implemented; main census and manual validation pending]**: after download and before the census is frozen a perceptual
   hash is computed for every photo; near-identical photos are joined into scene groups (checked
   manually on a sample). The device split stays primary and does not change. Then a rule fixed in
-  advance: if the photos of one scene group fall into different parts (training, A, B, test), every
-  photo of that group is quarantined and takes part in no part. This keeps the device split intact and
-  creates no huge clusters. The number of quarantined groups and photos and their composition (sets,
-  devices, parts) are published, because the quarantine changes the target population. The hash does
+  advance: if the photos of one scene group fall into different parts (training, A, B, test), or onto
+  different devices of the training part, every photo of that group is quarantined and takes part in
+  no part. The training part is cut by device again (the screening's assessment devices, the network
+  screening's validation devices, the folds of the classical null test), so a scene there stays on
+  one device (amended on 16 December 2026, AUD-017-FUN002). Each census row carries its group's key in
+  the `scene` column. This keeps the device split intact and creates no huge clusters. The number of
+  quarantined groups and photos and their composition (sets, devices, parts) are published, because the quarantine changes the target population. The hash does
   not find all cases (crops, other viewpoints); this is a limitation.
 - **Photos a detector has seen** **[exclusion mechanism implemented; full census pending]**: a test photo on which an earlier experiment or a
   rehearsal on this machine computed features, trained or scored a model (the registers of
   `rehearsal/qa-exposure`, the list `exposed.json`) leaves the test, with every test photo of its scene
   group. Photos of other parts stay: training on them does the test no harm. The previous inventory flagged 175 test paths and included 131 replacements before the source review. Recompute the net effect on the accepted roster, including byte and scene overlaps under other paths. Publish the final denominator and exclusions by reason and device.
 
-Refinement uses at most one subdivision of each original adjacent load interval. A tested intermediate point closes that interval for further subdivision. The last passing tested load remains the reported lower endpoint. The learning margin uses the family named by the current curve result; projected precision counts devices represented in the decision cohort.
+Refinement uses at most one subdivision of each original adjacent load interval. The registered subdivisions are 0.0141, 0.0316, 0.0707 and 0.141. A rung is added only when a development record's own bracket requests it, and the finalist declaration names the SHA-256 of that record, which the results archive of its round keeps (amended on 16 December 2026, AUD-017-API003). A tested intermediate point closes that interval for further subdivision. The last passing tested load remains the reported lower endpoint. The learning margin uses the family named by the current curve result; projected precision counts devices represented in the decision cohort.
 
 ### 5.3. Split
 
@@ -389,7 +392,9 @@ Refinement uses at most one subdivision of each original adjacent load interval.
   same for all finalists; photos of halves A and B get the same variants beyond the list **[done in
   code]**.
 - **Screening** (section 4.4): 2,000 other photos of the training part by hash, by device; A, B and the
-  test take no part in screening.
+  test take no part in screening. A photo whose scene has a photo in the common training list (its first
+  10,000) is skipped, and a training list larger than 10,000 grows past the screening photos and every
+  photo of their scenes (amended on 16 December 2026, AUD-017-FUN002).
 - **External test**: withdrawn in version 3.8. Flickr photos join the inventory instead (section 5.1)
   and fall into the parts by their device keys like any other source.
 
@@ -471,7 +476,14 @@ start differs stops before training (version 3.9).
   pair), AdamW, lr 4·10⁻⁴, weight decay 10⁻², FP32 with TF32 disabled, cross-entropy. Schedule **[done]**: warm-up of 500
   steps; if 2 epochs bring no new best P_E on half A, the step is halved; stop after 5 epochs without
   improvement or at epoch 40. The batch size is set by the pilot and is the same for all finalists
-  **[before launch]**; emergency batch splitting marks the run.
+  **[before launch]**. Nothing splits a batch. A run that runs out of GPU memory stops; the stage is
+  rerun with a smaller batch, and every run whose recipe differs trains again, so that all finalists
+  keep one batch. If the networks a decision reads were trained with different batches, no rung
+  passes: an otherwise passing rung becomes inconclusive, and a failing rung remains a failure. Every
+  epoch passes every training pair, the last batch smaller when the pairs do not fill it, and a run
+  records the photos of the pairs it used up to its chosen checkpoint, apart from the
+  photos it could use and its clean negatives (amended on 16 December 2026, AUD-017-DOC001 and
+  AUD-017-FUN005).
 - **C: SRNet** started from the public JIN weights (DDE Lab, `jin_srnet.ckpt`,
   https://github.com/DDELab/deepsteganalysis/releases/download/v0.1/jin_srnet.ckpt, 19,188,803 bytes,
   SHA-256 `1562673ff66fe14e47244dbaadcd250ed8c77d57f1a0ca598d73e255c32214e3`; sealwatch's loader takes the green channel for luminance alone and unpickles tensors
@@ -497,6 +509,9 @@ and the neighbouring rungs (by share caught at 1 % false alarms) is chosen, and 
 
 **Informativeness** (in advance). A judge is informative if on the whole photos of half A at load 0.2
 (full window grid, frozen pooling) it catches at least 50 % of stego at 1 % false alarms, AUC ≥ 0.75, and the upper bound of the 95 % interval of P_E < 0.45.
+Its support at 0.2 must meet the stego-support rule of a decision cell ([version 3.5, change 5](#changes-in-version-35)):
+at least 95 % of the photos assigned to the half-A cohort with a clean and a stego score, from at least
+30 devices; a judge with less support is not informative (amended on 16 December 2026, AUD-017-FUN003).
 If no judge is informative, an otherwise passing rung becomes inconclusive. A failing rung remains a failure. The current queue has no automatic pooled high-load fallback. Any such change requires a prospective amendment.
 
 **Two seeds** for judge B of each finalist **[implemented]**. For each target rung the strongest eligible B model on half A is
@@ -520,6 +535,10 @@ which finalist the whole photos of half A name (the same B1 models, the cohort, 
 notes any disagreement. In that case, decide whether to run a curve for the other finalist. The
 shares caught at 1 % false alarms are compared on the whole photos of half A (full grid, frozen
 pooling) at every rung.
+Every one of the twelve curve runs (three sizes, two seeds, loads 0.05 and 0.1) must have ended on a
+plateau, by its patience rule rather than its epoch limit or time guard; otherwise there is no margin
+and no rung passes: an otherwise passing rung becomes inconclusive (amended on 16 December 2026,
+AUD-017-FUN004).
 How it enters the tolerance as a margin: section 9.3.
 
 The analyzer built into the program (the future guard or navigator) is never a judge and is not
@@ -659,7 +678,7 @@ The power projection uses the confirmation allocation of 0.05 / (k + 1), where k
   with r = 2^(−γ) < 1, so the continuation d·(r + r²) never exceeds 2d and m = 2 · max(d, 0); the third
   point checks this shape. If the gains do not diminish (the gain from 5,000 to 10,000 is at least the
   gain from 2,500 to 5,000), m = d·(r + r²) with their observed ratio r ≥ 1. All shares are of whole
-  photos of half A (full grid, frozen pooling). If d > 1 pp, record a decision on expansion before confirmation. The entire inventory contains 21,119 paths before partitions or exclusions (version 3.7); an extension to 20,000 training examples needs inputs beyond it and a dated amendment. The extended list grows past
+  photos of half A (full grid, frozen pooling). If d > 1 pp, record a decision on expansion before confirmation. The four lists hold 29,271 paths before partitions or exclusions (section 5.1). Whether the training part holds 20,000 photos besides the screening photos and their scenes is read from the census (after exclusions, the quarantine and the screening's reservation), not from a list total; if it does not, an extension needs new inputs and a dated amendment. The extended list grows past
   the screening photos and never takes them in; before the extension the 10,000-photo runs are kept
   under their own names and stay the curve's third point, and the margin does not take a run on more
   photos for that point (AUD-005). This is a product heuristic
@@ -673,7 +692,8 @@ The power projection uses the confirmation allocation of 0.05 / (k + 1), where k
   on every rung of the ladder. Between the last rung in the consecutive passing prefix and the first non-passing rung, intermediate rungs
   are added (stego, windows, judges fine-tuned on them) by a rule: one, the geometric mean of the two
   rungs; two, splitting the interval into thirds on a log scale, if the rungs differ by more than a
-  factor of four. The added rungs go into the protocol record before the test is opened. The proposed payload L* is
+  factor of four; only the registered subdivisions of section 5.2 qualify, each with the digest of the
+  record that requested it. The added rungs go into the protocol record before the test is opened. The proposed payload L* is
   the last rung in the consecutive passing prefix on development data; if its bound is within 0.5 pp of the tolerance, L*
   moves one rung down.
 - **One confirmation.** The test is opened once. Rungs are tested in order from the bottom up (0.01,
@@ -687,7 +707,7 @@ The power projection uses the confirmation allocation of 0.05 / (k + 1), where k
 - **Power** **[done in code]**. From the development data, the half-width of the interval of E at 1 %
   false alarms at the proposed rung is projected to the test by the square root of the ratio of device
   counts (per band for a band decided on its own); the target is at most 1 pp. If it is not
-  reached, the decision is inconclusive. Report the external cohort from section 5.3 separately. Pooling it into the primary analysis would require a prospective amendment redefining the population before any held-out scores are seen; the 5 % point is reported descriptively and never decides
+  reached, the decision is inconclusive. This protocol defines no external cohort: version 3.8 withdrew the external test (section 5.3), and the BOSSbase/BOWS2 control of section 10 checks the detectors, not a second population. A future external validation set needs a prospective amendment defining its population before any held-out scores are seen. The 5 % point is reported descriptively and never decides
   (version 3.4).
 - **Comparison of candidates** (secondary). The difference in the share caught at 1 % false alarms
   between finalists at the same rung by every judge, paired bootstrap by device on photos accepted by
@@ -867,6 +887,17 @@ test (version 3.8, section 5.1). The three-channel judge B remains provisional u
 ## Appendix A. Protocol revision history
 
 This appendix appeared as section 0 in earlier copies of protocol 3.9.
+
+### Amendments of 16 December 2026
+
+These amendments follow the [AUD-017 audit](audits/0.1.0.md#aud-017) and await the freeze of version 3.10. No screening or confirmation result was seen before them. They tighten how photos are assigned and how evidence counts; the admission rule, the thresholds and the judges do not change.
+
+- **Scene twins in the training part (sections 5.2 and 5.3).** A scene group whose photos fall onto different devices of the training part is quarantined whole, as a group across parts already was, because the training part is cut by device again (assessment devices, network validation devices, null-test folds). The census records each group's key in the `scene` column. The screening skips photos whose scene has a photo in the common training list, and a larger training list skips the screening photos and their scenes.
+- **Positive control (section 8.1).** A judge is informative at 0.2 only with the stego support a decision cell needs: 95 % of the assigned half-A photos matched, from at least 30 devices.
+- **Learning curve (section 8.1).** Every curve run must have ended on a plateau; otherwise there is no margin and no rung passes (an otherwise passing rung becomes inconclusive; a failing rung remains a failure).
+- **Batches and training records (section 8.1).** Nothing splits a batch; a run that runs out of GPU memory is rerun with a smaller batch for every finalist; if the networks a decision reads were trained with different batches, no rung passes. Every epoch passes every training pair, and a run records the photos it trained on up to its chosen checkpoint apart from the photos it could use.
+- **Intermediate rungs (sections 5.2 and 9.3).** Only the registered subdivisions of the original ladder (0.0141, 0.0316, 0.0707, 0.141) can be added, each only when a development record's own bracket requests it. The finalist declaration names the SHA-256 of that record for every added rung; the record is kept in the results archive of its round.
+- **Populations (sections 5.1 and 9.3).** FloreView has 46 devices upstream and 42 unit keys in the list. The four lists hold 29,271 paths, and an expansion of the training list is judged from the census. The protocol defines no external cohort.
 
 ### Changes in version 3.9
 

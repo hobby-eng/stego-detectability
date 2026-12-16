@@ -1,7 +1,9 @@
 """Joins the per-shard logs of make_stego.py --shard into stego.jsonl and capacity.jsonl.
 
 Run on one pod after every shard has finished. The joint file is rebuilt as the union of itself and
-every shard log, so that a rerun adds what is new. Repeated records must identify the same outcome and saved bytes.
+every shard log, so that a rerun adds what is new; a shard record equal to one the writer retired from
+the joint file (its .incomplete.jsonl) stays out. Repeated records must identify the same outcome and
+saved bytes.
   python3 -I merge_shards.py --work /workspace/real-stego
 """
 import argparse
@@ -28,10 +30,17 @@ def merge(work, name, key, outcome):
     pattern = re.compile(rf"{re.escape(name)}-shard-\d+[.]jsonl")
     shard_logs = glob.glob(os.path.join(work, f"{name}-shard-*.jsonl"))
     sources = [joint] + sorted(path for path in shard_logs if pattern.fullmatch(os.path.basename(path)))
+    # A result the writer retired from the joint log (its files were incomplete: make_stego.py moves it
+    # to .incomplete.jsonl) stays retired: a share's log must not bring it back, so that a rerun writes
+    # the job again (AUD-017-FUN001).
+    retired = {(key(r), json.dumps(outcome(r), sort_keys=True))
+               for r, _ in jsonl_records(joint + ".incomplete.jsonl")}
     records, conflicts = {}, []
     for path in sources:
         for r, _ in jsonl_records(path, strict=True):
             k = key(r)
+            if path != joint and (k, json.dumps(outcome(r), sort_keys=True)) in retired:
+                continue
             if k not in records:
                 records[k] = r
             elif outcome(records[k]) != outcome(r):

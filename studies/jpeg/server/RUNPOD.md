@@ -122,8 +122,9 @@ extraction.
    or shows no activity for 30 minutes, the first pod takes over and reports
    `this pod does that share now`. This extends the elapsed time.
 
-7. **Finish CPU screening.** The first pod merges the journals, computes
-   features and screening scores, and packs the results. After
+7. **Finish CPU screening.** The first pod merges the journals, checks that
+   the merged journal holds exactly the jobs one pod would have planned,
+   computes features and screening scores, and packs the results. After
    `screening done`, fetch the archive from the laptop:
 
    ```bash
@@ -410,6 +411,17 @@ pods may be running scripts from that directory.
   its shard had been taken over. Remove the helper.
 - `MERGING THE SHARES FAILED` and `CONFLICT`: two journals disagree
   about the same image. Preserve the log and both journals for diagnosis.
+- `CUDA out of memory` in a training log: the batch is fixed and nothing
+  splits it. Rerun the GPU script with a smaller `BATCH`. Every run whose
+  recipe differs trains again, so all finalists keep one batch; in the
+  screening the network ranking starts anew.
+- `the joint log lacks planned jobs: this pod writes them`: a share
+  finished without some of its photos. The first pod writes them once
+  itself and checks again.
+- `THE WRITTEN JOBS DO NOT MATCH THE PLAN` and `PLAN MISMATCH`: records
+  outside the plan need a new work folder; preserve the log for
+  diagnosis. Planned jobs still missing after the first pod wrote them
+  call for a rerun of the script.
 - `CODE CHANGED since this work began`: the volume contains results from
   different scripts. Use `ALLOW_CODE_CHANGE=1` only if the changed step
   has not been reached.

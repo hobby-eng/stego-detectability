@@ -46,7 +46,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
 from base import bootstrap, pe_auc, representatives, threshold_at  # noqa: E402
-from logs import score_rows  # noqa: E402
+from logs import read_bytes, read_json, score_rows  # noqa: E402
 from null_net import CRITERION as NULL_CRITERION, MIN_PAIRS as NULL_MIN_PAIRS  # noqa: E402
 from main_variants import curve_family as registered_curve_family  # noqa: E402
 import seal  # noqa: E402
@@ -291,7 +291,7 @@ class Scores:
 
     def result(self, run):
         path = os.path.join(self.work, "runs", run, "results.json")
-        return json.load(open(path)) if os.path.exists(path) else {}
+        return read_json(path) if os.path.exists(path) else {}
 
 
 def candidates(judge, family, loads, i):
@@ -344,6 +344,75 @@ def informative(rows, variant, pool, rng):
     return dict(tpr1=tpr1, auc=auc, pe=pe, pe_upper=hi, informative=bool(tpr1 >= 0.5 and auc >= 0.75 and hi < 0.45))
 
 
+def control_judge(pick, rows, variant, pool, rng):
+    """One judge's positive control at the registered 0.2 load (protocol 8.1): informative only with
+    the support a rung needs, the matched share of the assigned half-A photos and the devices
+    (AUD-017-FUN003): a handful of pairs cannot show that the judge works."""
+    support = dict(pick.get("support") or {}, devices=pick.get("devices", 0))
+    if not rows:
+        return dict(informative=False, reason="no half-A scores at 0.2", support=support)
+    if (not support.get("eligible") or support.get("matched", 0) < STEGO_MIN_SHARE * support["eligible"]
+            or support["devices"] < MIN_STEGO_DEVICES):
+        return dict(informative=False, support=support,
+                    reason=f"support too small ({support.get('matched', 0)} photos with a clean and a stego score of the "
+                           f"{support.get('eligible', 0)} assigned, {support['devices']} devices)")
+    return dict(informative(rows, variant, pool, rng), support=support)
+
+
+def curve_run_problem(model, result):
+    """Why a fine-tune cannot be a learning-curve point, or None. Only finished fine-tunes trace the
+    curve: a run stopped by its epoch or time limit under-reports what more photos buy (AUD-017-FUN004;
+    protocol 9.3). The relaxed rehearsal mode, whose one-epoch runs never reach a plateau, leaves this out."""
+    if RELAXED or (result.get("stopped") == "converged" and result.get("plateau_reached") is True):
+        return None
+    return (f"{model} stopped at {result.get('stopped')!r} without reaching its plateau: a curve point "
+            f"needs a finished fine-tune")
+
+
+def network_batches(sc, families, curve_family):
+    """The batch (pairs per step) of every finished network run a decision reads: judges B1, B2 and C on
+    every rung of every finalist, the mode-2 null network of a finalist with a null twin, and the
+    learning-curve runs of the registered curve family (another family's curve runs, left from before a
+    rerun, decide nothing). All finalists keep one batch (protocol 8.1,
+    amended on 16 December 2026): a rerun with another batch retrains every run whose recipe differs,
+    and a run kept from an earlier batch would compare judges trained differently (AUD-017-DOC001).
+    Returns {batch: [runs]} over the runs that have a record."""
+    runs = []
+    for f in families:
+        name, loads = f["name"], [load_of(v) for v in f["rungs"]]
+        runs += [f"{head}-{name}-{load}" for head in ("B1", "B2", "C") for load in loads]
+        if f.get("null_twin"):
+            runs.append(f"B1-{name}-null")
+        if name == curve_family:
+            runs += [f"{seed}-{name}-{size}-{load}" for seed in ("B1", "B2") for size in CURVE_SIZES
+                     for load in POOL_LOADS]
+    batches = {}
+    for run in runs:
+        args = sc.result(run).get("args") or {}
+        if "batch_pairs" in args:
+            batches.setdefault(args["batch_pairs"], []).append(run)
+    return batches
+
+
+def held_back(margin_value, margin_error, control, batches, gate):
+    """Why an otherwise passing rung cannot pass, as reasons; none when it can. A failing rung remains a
+    failure. Without a learning-curve margin (AUD-002-FUN003), without a positive control (protocol 8.1,
+    AUD-017-FUN003), with networks trained on different batches (AUD-017-DOC001) or, in mode 2, without
+    a passing null test (protocol 8.4), the rung is inconclusive."""
+    reasons = []
+    if margin_value is None:
+        reasons.append(f"no learning-curve margin: {margin_error}")
+    if not control:
+        reasons.append("no positive control: no judge is informative at the registered 0.2 load with full support "
+                       "(protocol 8.1)")
+    if len(batches) > 1:
+        reasons.append("networks trained with different batches: "
+                       + "; ".join(f"{b} pairs ({len(r)} runs, e.g. {r[0]})" for b, r in sorted(batches.items())))
+    if not gate["passes"]:
+        reasons.append("null test: " + gate["reason"])
+    return reasons
+
+
 # ---- the learning-curve margin on whole photos --------------------------------------------------
 
 def margin(sc, families, pools):
@@ -363,7 +432,11 @@ def margin(sc, families, pools):
             selected = json.load(handle)["family"]
     except (OSError, ValueError, KeyError, TypeError):
         return dict(error="missing or invalid selected learning-curve family")
-    if selected is None or selected != registered_curve_family(sc.work, families):
+    try:
+        registered = registered_curve_family(sc.work, families)
+    except ValueError as error:
+        return dict(error=f"the registered B1 selection cannot be read: {error}")
+    if selected is None or selected != registered:
         return dict(error="learning-curve family differs from the registered B1 selection")
     for f in families:
         name = f["name"]
@@ -394,6 +467,9 @@ def margin(sc, families, pools):
                     if not rows:
                         return dict(family=name, error=f"missing scores of {model}")
                     result = sc.result(model)
+                    problem = curve_run_problem(model, result)
+                    if problem:
+                        return dict(family=name, error=problem)
                     trained = (result.get("photos") or {}).get("train", 0)
                     usable[model] = trained
                     if trained < CURVE_MIN_SHARE * size:
@@ -658,12 +734,10 @@ def bracket(loads, statuses):
     if first_bad == 0:
         return None, []
     lo, hi = float(loads[first_bad - 1]), float(loads[first_bad])
-    from main_variants import LADDER
+    from main_variants import LADDER, subdivide
     if lo not in LADDER or hi not in LADDER:
         return first_bad - 1, []
-    k = 2 if hi / lo > 4 else 1
-    add = [float(f"{lo * (hi / lo) ** (j / (k + 1)):.3g}") for j in range(1, k + 1)]
-    return first_bad - 1, add
+    return first_bad - 1, subdivide(lo, hi)
 
 
 def null_sources(work, family):
@@ -710,7 +784,7 @@ def null_gate(work, family):
         return dict(required=False, passes=True)
     name = f"null-net-{family['name']}.json"
     try:
-        raw = open(os.path.join(work, name), "rb").read()
+        raw = read_bytes(os.path.join(work, name))
         res = json.loads(raw)
     except (OSError, ValueError) as error:
         gate = dict(required=True, passes=False, reason=f"no usable {name} ({type(error).__name__})")
@@ -778,9 +852,15 @@ def development(a, sc, families, rng):
     # Without a valid learning-curve margin nothing is admitted (AUD-002-FUN003): every rung is
     # inconclusive, and the confirmation refuses to run.
     m = mg.get("margin") if "error" not in mg else None
+    try:
+        curve = registered_curve_family(a.work, families)
+    except ValueError:  # a malformed B1 record: margin() reported it, so no rung passes
+        curve = None
+    batches = network_batches(sc, families, curve)
     cover = coverage_check(sc, families, pools, rng)
     factor = cover["factor"]
     out = dict(stage="dev", rehearsal_relaxed=RELAXED, margin=mg, coverage=cover, pooling=judges_pool, families={}, winners={},
+               network_batches={str(b): len(r) for b, r in sorted(batches.items())},
                curve_family_choice=curve_family_choice(sc, families, pools, mg.get("family")))
     for f in families:
         name, loads, rungs = f["name"], [load_of(v) for v in f["rungs"]], f["rungs"]
@@ -793,7 +873,7 @@ def development(a, sc, families, rng):
                 continue
             pick = judge_at(sc, judge, name, loads, rungs, top, pool, "A", alpha, rng)
             rows = sc.rows(pick["model"], "A") if "model" in pick else None
-            fam["informative"][judge] = informative(rows, rungs[top], pool, rng) if rows else dict(informative=False)
+            fam["informative"][judge] = control_judge(pick, rows, rungs[top], pool, rng)
         control = RELAXED or any(v.get("informative") for v in fam["informative"].values())
         gate = null_gate(a.work, f)
         statuses = []
@@ -804,16 +884,9 @@ def development(a, sc, families, rng):
                 js[judge] = judge_at(sc, judge, name, loads, rungs, i, pool, "A", alpha, rng) if pool else \
                     dict(status="inconclusive", reason="no pooling (no scores)")
             status = decide(js, m or 0.0, factor)
-            reasons = []
-            if status == "pass" and m is None:
+            reasons = held_back(m, mg.get("error"), control, batches, gate) if status == "pass" else []
+            if reasons:
                 status = "inconclusive"
-                reasons.append(f"no learning-curve margin: {mg.get('error')}")
-            if status == "pass" and not control:
-                status = "inconclusive"
-            if status == "pass" and not gate["passes"]:
-                # Mode 2 goes no further until the fault is found (protocol 8.4).
-                status = "inconclusive"
-                reasons.append("null test: " + gate["reason"])
             statuses.append(status)
             fam["rungs"].append(dict(load=loads[i], variant=rungs[i], status=status, judges=js, reasons=reasons))
         last, add = bracket(loads, statuses)
@@ -867,10 +940,12 @@ def development(a, sc, families, rng):
                     js[judge] = judge_at(sc, judge, name, loads, rungs, i, pool, "A", alpha, rng, chosen=model, band=band) \
                         if pool and model else dict(status="inconclusive", reason="no model frozen")
                 status = decide(js, m or 0.0, factor)
-                if status == "pass" and (m is None or not whole["positive_control"] or not whole["null_test"]["passes"]):
+                reasons = (held_back(m, mg.get("error"), whole["positive_control"], batches, whole["null_test"])
+                           if status == "pass" else [])
+                if reasons:
                     status = "inconclusive"
                 statuses.append(status)
-                steps.append(dict(load=loads[i], variant=rungs[i], status=status, judges=js))
+                steps.append(dict(load=loads[i], variant=rungs[i], status=status, judges=js, reasons=reasons))
             last, add = bracket(loads, statuses)
             proposed = last
             if last is not None and max(j.get("bound", 1.0) for j in steps[last]["judges"].values()) > TOLERANCE - GUARD:
@@ -1026,7 +1101,11 @@ def markdown(res):
                                  else x.get("reason", x.get("status", "-")))
                 lines.append(f"| {r['load']} | {r['status']} | " + " | ".join(cells) + " |")
             lines.append("")
-        lines += [f"Winners on development (confirmed alone): {res['winners']}",
+            held = [f"{r['load']}: {'; '.join(r['reasons'])}" for r in fam["rungs"] if r.get("reasons")]
+            if held:
+                lines += ["Held back although every judge passed: " + " / ".join(held) + ".", ""]
+        lines += [f"Network batches (pairs per step: runs): {res.get('network_batches')}",
+                  f"Winners on development (confirmed alone): {res['winners']}",
                   f"Bands decided on their own: {res['bands'] or 'none'}", ""]
     else:
         for key, d in res["decisions"].items():
@@ -1058,7 +1137,7 @@ def main():
             ap.error("cannot change development after opening the test")
         inputs = seal.development_inputs(a.work)
         with open(os.path.join(a.work, "families.json")) as stream:
-            families = [f for f in json.load(stream) if not f.get("reference")]
+            families = json.load(stream)
         res = development(a, Scores(a.work, a.census), families, rng)
         if inputs != seal.development_inputs(a.work):
             sys.exit("development inputs changed during analysis; rerun on stable inputs")

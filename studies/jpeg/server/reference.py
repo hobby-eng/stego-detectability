@@ -5,7 +5,6 @@ difference. Secondary: it decides nothing.
   python3 -I reference.py --work W --stage dev   (reference-STAGE.json, .md)
 """
 import argparse
-import json
 import os
 import sys
 
@@ -14,7 +13,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves this folder out
 from admit import Scores, choose_pool  # noqa: E402
 from base import bootstrap, representatives, threshold_at  # noqa: E402
-from logs import jsonl_records  # noqa: E402
+from logs import jsonl_records, read_json, write_json, write_text  # noqa: E402
 from merge_shards import writer_identity  # noqa: E402
 
 LOADS = ("0.05", "0.1")
@@ -40,8 +39,8 @@ def main():
     ap.add_argument("--work", required=True)
     ap.add_argument("--stage", choices=("dev",), required=True)
     a = ap.parse_args()
-    families = json.load(open(os.path.join(a.work, "families.json")))
-    refs = [f for f in families if f.get("compare_reference") or f.get("reference")]
+    families = read_json(os.path.join(a.work, "families.json"))
+    refs = [f for f in families if f.get("compare_reference")]
     if not refs:
         sys.exit("no reference family in families.json")
     ref = refs[0]["name"]
@@ -60,7 +59,7 @@ def main():
     pools = {(judge, f["name"]): choose_pool(sc, judge, f["name"], LOADS,
                                             [f"{f['name']}-{load}" for load in LOADS])[0]
              for f in families for judge in JUDGES}
-    for fam in (f["name"] for f in families if f["name"] != ref and not f.get("reference")):
+    for fam in (f["name"] for f in families if f["name"] != ref):
         for load in LOADS:
             for judge in JUDGES:
                 side = {}
@@ -118,8 +117,8 @@ def main():
     if missing:
         lines += ["", "Missing scores: " + ", ".join(sorted(set(missing)))]
     name = f"reference-{a.stage}"
-    json.dump(out, open(os.path.join(a.work, name + ".json"), "w"), indent=1, default=float)
-    open(os.path.join(a.work, name + ".md"), "w").write("\n".join(lines) + "\n")
+    write_json(os.path.join(a.work, name + ".json"), out, indent=1, default=float)
+    write_text(os.path.join(a.work, name + ".md"), "\n".join(lines) + "\n")
     print("\n".join(lines), flush=True)
     sys.exit(0 if rows and not missing else 3)
 

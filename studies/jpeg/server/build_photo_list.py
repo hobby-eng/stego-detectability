@@ -46,10 +46,14 @@ def url_sources():
     by_path = {}
     for top in ["camera-originals-500", "jpeg-expanded-2000", "jpeg-extra-training-1000",
                 "progressive-published-100"]:
-        for item in json.load(open(os.path.join(ROOT, top, "manifest.json"))):
+        with open(os.path.join(ROOT, top, "manifest.json")) as stream:
+            items = json.load(stream)
+        for item in items:
             by_path[os.path.join(top, item["file"])] = (item["url"], item.get("sha256"))
     for top in ["vision", "alaska"]:
-        for url in open(os.path.join(ROOT, top, "urls.txt")).read().split():
+        with open(os.path.join(ROOT, top, "urls.txt")) as stream:
+            urls = stream.read().split()
+        for url in urls:
             by_path[os.path.join(top, url.rsplit("/", 1)[1])] = (url, None)
     host = "https://lesc.dinfo.unifi.it/"
     for top, inner in [("vision-nat-rest-2026-11-09", "VISION/"), ("floreview-nat-2026-11-09", "FloreView/")]:
@@ -62,9 +66,10 @@ def url_sources():
 
 
 def csafe():
-    archives = {f["name"]: f for f in json.load(open(os.path.join(LISTS, "csafe.json")))["files"]
-                if f["name"].endswith(".zip")}
-    return archives, json.load(open(os.path.join(LISTS, "csafe-index.json")))
+    with open(os.path.join(LISTS, "csafe.json")) as stream:
+        archives = {f["name"]: f for f in json.load(stream)["files"] if f["name"].endswith(".zip")}
+    with open(os.path.join(LISTS, "csafe-index.json")) as stream:
+        return archives, json.load(stream)
 
 
 def main():

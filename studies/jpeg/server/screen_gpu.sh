@@ -5,7 +5,8 @@
 # ranking again with the rank-sum rule (screen.py rerank: the CPU pod's ensembles are not retrained).
 # Every step resumes after a stop; rerun the script.
 #   cd /workspace/real-stego-pack && nohup bash screen_gpu.sh > /workspace/screen_gpu.log 2>&1 &
-# Settings: BATCH (pairs per step, default 8; halved pieces on running out of memory), WORKERS (data
+# Settings: BATCH (pairs per step, default 8, fixed for the whole run: nothing splits it, and a run that
+# runs out of GPU memory stops; rerun with a smaller BATCH, which starts the ranking anew), WORKERS (data
 # loader processes, default the pod's vCPUs within its cgroup, at most 8), CNN_EPOCHS (default 12),
 # CNN_MINUTES (hang guard, 900).
 set -uo pipefail

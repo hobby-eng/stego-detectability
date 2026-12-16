@@ -3,7 +3,8 @@
 For every photo of the list: a 64-bit DCT perceptual hash of the luminance (32 x 32 greyscale, the
 8 x 8 lowest frequencies without DC, each bit above or below their median). Near-identical hashes
 (Hamming distance <= --distance) are joined into scene groups (union-find); census.py then
-quarantines every group whose photos fall into different parts. Reads pixels at reduced size through
+quarantines every group whose photos fall into different parts, or onto different devices of the
+training part, and records each group's key in its `scene` column. Reads pixels at reduced size through
 libjpeg's DCT scaling (PIL draft), so a 100 MP photo costs little. Writes scenes.json:
 {"distance": D, "hashes": {path: hex}, "groups": [[path, ...], ...]} with groups of two or more.
 
@@ -96,7 +97,8 @@ def main():
     a = ap.parse_args()
     from seal import digest_of
     corpus = digest_of(a.photo_digests) if a.photo_digests else None
-    paths = [json.loads(l)["path"] for l in open(a.list) if l.strip()]
+    with open(a.list) as stream:
+        paths = [json.loads(line)["path"] for line in stream if line.strip()]
     paths = [p for p in paths if os.path.exists(os.path.join(a.photos, p))]
     with ProcessPoolExecutor(a.jobs) as pool:
         found = []

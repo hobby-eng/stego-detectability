@@ -37,7 +37,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
-from logs import read_jsonl  # noqa: E402
+from logs import read_bytes, read_json, read_jsonl, write_json, write_text  # noqa: E402
 
 BASE = (10, "128")
 PE_SLACK, LOSS_SLACK, SUPPORT = 0.01, 0.005, 0.95
@@ -158,10 +158,10 @@ def main():
         a.declared, source = beside, "screen-sweep.json beside the script (the work folder holds no copy)"
     if not os.path.isfile(a.declared):
         sys.exit(f"no declared sweep list ({source}): without it a missing variant cannot be told from one never planned")
-    raw = open(a.declared, "rb").read()
+    raw = read_bytes(a.declared)
     declared = json.loads(raw)
     list_read = dict(source=source, sha256=hashlib.sha256(raw).hexdigest())
-    rows = json.load(open(os.path.join(a.work, "screen", "summary.json")))["rows"]
+    rows = read_json(os.path.join(a.work, "screen", "summary.json"))["rows"]
     names = {v["name"] for v in declared if v.get("sweep_of")} | {r["name"] for r in rows}
     stats = {}
     for rec in read_jsonl(os.path.join(a.work, "stego.jsonl")):
@@ -171,7 +171,7 @@ def main():
             stats.setdefault(rec["variant"], {})[rec["path"]] = st
     result = judge(declared, rows, stats, a.max_time_factor)
     result["declared"] = list_read
-    json.dump(result, open(os.path.join(a.work, a.out + ".json"), "w"), indent=1)
+    write_json(os.path.join(a.work, a.out + ".json"), result, indent=1)
     lines = ["# STC parameter sweep (protocol 4.5)", "", f"Swept: {', '.join(result['pairs'])}.",
              f"Declared list: {list_read['source']}, SHA-256 {list_read['sha256']}.", "",
              "| variant | height | segment | gain in distortion loss | DCTR P_E (0.05, 0.1): setting / screening setting | per load: photos, "
@@ -193,7 +193,7 @@ def main():
         lines.append("The current product uses this STC setting.")
     else:
         lines.append("This archived setting is outside the current product profile.")
-    open(os.path.join(a.work, a.out + ".md"), "w").write("\n".join(lines) + "\n")
+    write_text(os.path.join(a.work, a.out + ".md"), "\n".join(lines) + "\n")
     print("\n".join(lines))
 
 
