@@ -30283,13 +30283,15 @@
       "severity": "high",
       "title": "Shards discard assigned photos",
       "evidence": "Two capped assignments",
-      "status": "open",
+      "status": "fixed",
       "foundIn": {
         "auditId": "AUD-017",
         "commit": "dcb643718d641143d311d401170fe6906c9f7043",
         "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "5e497067516ae87a6495a6b48f35febea9e144ea"
+      ],
       "verificationCommit": null,
       "statusFrom": "AUD-017"
     },
@@ -30298,13 +30300,15 @@
       "severity": "medium",
       "title": "Known scenes cross later training and screening boundaries",
       "evidence": "JPEG twins and fold matrices",
-      "status": "open",
+      "status": "fixed",
       "foundIn": {
         "auditId": "AUD-017",
         "commit": "dcb643718d641143d311d401170fe6906c9f7043",
         "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "5e497067516ae87a6495a6b48f35febea9e144ea"
+      ],
       "verificationCommit": null,
       "statusFrom": "AUD-017"
     },
@@ -30313,13 +30317,15 @@
       "severity": "medium",
       "title": "One pair can qualify the positive control",
       "evidence": "Four-judge development plan",
-      "status": "open",
+      "status": "fixed",
       "foundIn": {
         "auditId": "AUD-017",
         "commit": "dcb643718d641143d311d401170fe6906c9f7043",
         "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "5e497067516ae87a6495a6b48f35febea9e144ea"
+      ],
       "verificationCommit": null,
       "statusFrom": "AUD-017"
     },
@@ -30328,13 +30334,15 @@
       "severity": "medium",
       "title": "Unconverged fine-tunes can supply the learning margin",
       "evidence": "Twelve curve records",
-      "status": "open",
+      "status": "fixed",
       "foundIn": {
         "auditId": "AUD-017",
         "commit": "dcb643718d641143d311d401170fe6906c9f7043",
         "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "5e497067516ae87a6495a6b48f35febea9e144ea"
+      ],
       "verificationCommit": null,
       "statusFrom": "AUD-017"
     },
@@ -30343,13 +30351,15 @@
       "severity": "medium",
       "title": "Training receipts count photos the optimizer never saw",
       "evidence": "CPU fit and receipt",
-      "status": "open",
+      "status": "fixed",
       "foundIn": {
         "auditId": "AUD-017",
         "commit": "dcb643718d641143d311d401170fe6906c9f7043",
         "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "5e497067516ae87a6495a6b48f35febea9e144ea"
+      ],
       "verificationCommit": null,
       "statusFrom": "AUD-017"
     },
@@ -30358,13 +30368,15 @@
       "severity": "medium",
       "title": "A checked main manifest can reuse the screening set",
       "evidence": "Zero and unequal caps",
-      "status": "open",
+      "status": "fixed",
       "foundIn": {
         "auditId": "AUD-017",
         "commit": "dcb643718d641143d311d401170fe6906c9f7043",
         "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "5e497067516ae87a6495a6b48f35febea9e144ea"
+      ],
       "verificationCommit": null,
       "statusFrom": "AUD-017"
     },
@@ -30373,13 +30385,15 @@
       "severity": "medium",
       "title": "A checked competition can omit the standard finalist",
       "evidence": "Missing and reference-only cases",
-      "status": "open",
+      "status": "fixed",
       "foundIn": {
         "auditId": "AUD-017",
         "commit": "dcb643718d641143d311d401170fe6906c9f7043",
         "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "5e497067516ae87a6495a6b48f35febea9e144ea"
+      ],
       "verificationCommit": null,
       "statusFrom": "AUD-017"
     },
@@ -30388,13 +30402,15 @@
       "severity": "medium",
       "title": "Unregistered subdivisions pass the bracket checks",
       "evidence": "Extra-rung CLI and bracket",
-      "status": "open",
+      "status": "fixed",
       "foundIn": {
         "auditId": "AUD-017",
         "commit": "dcb643718d641143d311d401170fe6906c9f7043",
         "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "5e497067516ae87a6495a6b48f35febea9e144ea"
+      ],
       "verificationCommit": null,
       "statusFrom": "AUD-017"
     },
@@ -30403,13 +30419,15 @@
       "severity": "low",
       "title": "The screening instructions promise automatic batch splitting",
       "evidence": "Training call path",
-      "status": "open",
+      "status": "fixed",
       "foundIn": {
         "auditId": "AUD-017",
         "commit": "dcb643718d641143d311d401170fe6906c9f7043",
         "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "5e497067516ae87a6495a6b48f35febea9e144ea"
+      ],
       "verificationCommit": null,
       "statusFrom": "AUD-017"
     },
@@ -30418,13 +30436,15 @@
       "severity": "low",
       "title": "The population counts and external test instructions disagree with the roster",
       "evidence": "Four manifests, device keys and protocol sections 5 and 9.3",
-      "status": "open",
+      "status": "fixed",
       "foundIn": {
         "auditId": "AUD-017",
         "commit": "dcb643718d641143d311d401170fe6906c9f7043",
         "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "5e497067516ae87a6495a6b48f35febea9e144ea"
+      ],
       "verificationCommit": null,
       "statusFrom": "AUD-017"
     },
@@ -30433,13 +30453,15 @@
       "severity": "low",
       "title": "The decision record describes a different calibration rule",
       "evidence": "Global B threshold with no in-band calibration photos",
-      "status": "open",
+      "status": "fixed",
       "foundIn": {
         "auditId": "AUD-017",
         "commit": "dcb643718d641143d311d401170fe6906c9f7043",
         "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "5e497067516ae87a6495a6b48f35febea9e144ea"
+      ],
       "verificationCommit": null,
       "statusFrom": "AUD-017"
     },
@@ -30448,13 +30470,15 @@
       "severity": "low",
       "title": "Study readers rely on implicit file cleanup",
       "evidence": "Python resource warnings",
-      "status": "open",
+      "status": "fixed",
       "foundIn": {
         "auditId": "AUD-017",
         "commit": "dcb643718d641143d311d401170fe6906c9f7043",
         "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "5e497067516ae87a6495a6b48f35febea9e144ea"
+      ],
       "verificationCommit": null,
       "statusFrom": "AUD-017"
     }
