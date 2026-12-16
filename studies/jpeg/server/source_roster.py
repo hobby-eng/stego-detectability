@@ -16,14 +16,14 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 
-def verified_manifest():
-    record = (ROOT / "source-roster.json").read_bytes()
+def verified_manifest(root=ROOT):
+    record = (root / "source-roster.json").read_bytes()
     policy = json.loads(record)
     if set(policy["files"]) != set(MANIFESTS):
         raise ValueError("unexpected roster file inventory")
     combined = bytearray()
     for name in MANIFESTS:
-        data = (ROOT / name).read_bytes()
+        data = (root / name).read_bytes()
         if hashlib.sha256(data).hexdigest() != policy["files"][name]:
             raise ValueError(f"{name} differs from the reviewed source roster")
         combined.extend(data)

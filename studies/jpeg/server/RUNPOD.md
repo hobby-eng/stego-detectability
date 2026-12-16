@@ -97,6 +97,16 @@ extraction.
    scp -P PORT -i ~/.ssh/runpod -o IdentitiesOnly=yes studies/jpeg/real-stego-pack.tar.zst root@IP:/workspace/
    ```
 
+   Copy the Flickr originals onto the volume as well, from the computer
+   that holds the folder `flickr_originals.py --stage` filled (STAGE
+   below). The fetcher only checks these files; a missing or changed one
+   fails as `not-uploaded`. Run the tool, and commit the list and roster
+   it updates, before building the archive.
+
+   ```bash
+   tar -C STAGE -cf - flickr | ssh -p PORT -i ~/.ssh/runpod -o IdentitiesOnly=yes root@IP 'mkdir -p /workspace/photos && tar -C /workspace/photos -xf -'
+   ```
+
    On the pod:
 
    ```bash
@@ -372,8 +382,15 @@ pods may be running scripts from that directory.
   stopped. The stage retries from the saved outputs. At
   `STEGO FAILED` after three failures, inspect the preceding log.
 - `PHOTO DOWNLOAD INCOMPLETE`: more than 1% of downloads failed in three
-  attempts. See `/workspace/photos/fetch-report.json`. Retry later if a
-  host is down. `ALLOW_PARTIAL=1` permits continuing under the protocol's
+  attempts. The message counts the reasons, and
+  `/workspace/photos/fetch-report.json` gives each photo's. Retry later if a
+  host is down (`error`, after its retries). `gone` means the source no longer
+  has the photo, `http-4xx` that it refused the request, `not-original` that
+  it sent a file that is not the listed original (another size, or no EXIF
+  camera tags; Flickr), and `not-uploaded` that a pinned Flickr original is
+  missing from `/workspace/photos` or differs from its SHA-256 (step 5).
+  Retrying does not change these; when every failure is one of them, the
+  stage makes no further pass. `ALLOW_PARTIAL=1` permits continuing under the protocol's
   partial-data rule. A message `photos: N of M could not be downloaded, going on without them`
   means the failed fraction is below the default limit.
 - `SETUP TIME of N minutes is spent …`, `SETUP TIME SPENT …`, or an

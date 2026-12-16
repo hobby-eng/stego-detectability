@@ -17,7 +17,7 @@ run plan is `studies/jpeg/RUN.md` in the source repository.
 
 | Stage | Entry points | Main artifacts |
 | --- | --- | --- |
-| Verify inputs and retrieve photos | [source_roster.py](source_roster.py), [fetch_photos.py](fetch_photos.py) | Roster identity, download report and photo digests |
+| Verify inputs and retrieve photos | [source_roster.py](source_roster.py), [fetch_photos.py](fetch_photos.py), [flickr_originals.py](flickr_originals.py) (on the computer that holds the Flickr originals) | Roster identity, pinned Flickr originals, download report with failure reasons and photo digests |
 | Build the census and isolate related scenes | [scenes.py](scenes.py), [census.py](census.py), [base.py](base.py) | `scenes.json`, `census.csv`, exclusion and split records |
 | Screen candidates on CPU | [cpu_stage.sh](cpu_stage.sh) with `STAGE=screen`, [screen.py](screen.py) | DCTR ranks, targeted diagnostics, mode-2 null test and screening summary |
 | Refine screening on GPU | [screen_gpu.sh](screen_gpu.sh), [screen_cnn.py](screen_cnn.py) | Network ranks, per-pair scores and pilot resource measurements |

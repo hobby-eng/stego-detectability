@@ -259,6 +259,26 @@ A census written by the earlier code has no `scene` column and a narrower quaran
 
 The checks use generated data on a CPU. They do not exercise real photos, CUDA training or a provider run.
 
+## Flickr originals and download retries
+
+Two launch blockers found on 8 December 2026 in the working notes and not covered by an audit finding. The protocol change is the [Flickr originals amendment](PROTOCOL.md#flickr-originals-16-december-2026), which waits for the freeze of protocol 3.10.
+
+| Problem | Change |
+| --- | --- |
+| Flickr has answered anonymous requests for an original (`…_o.jpg`) with a reduced copy (about 1,024 pixels, no EXIF) since about 5 December. The fetcher accepted it, wrote a first-download receipt for it, and the census would have excluded every Flickr photo. Its download page (`photo_download.gne`) answered 429 and asked for the photo to be taken from its page when tried on 16 December, so it is no route for a script. | `fetch_photos.py` accepts a row that names a width and height only when the JPEG frame has them, in either orientation, and its EXIF names a camera make or model; the size alone would pass the copy of the 482 listed originals no larger than 1,024 pixels. Any other file fails as `not-original` and gets no receipt, and a kept file that fails the check is moved aside (`.not-original`), its receipt removed, before the photo is fetched again. The new `flickr_originals.py`, run where the originals are, first checks the lists against `source-roster.json`, then pins each original found by photo ID (complete, decodable, passing the same check): its row gets kind `upload`, its SHA-256 and size and nothing else, and the file is staged under the row's path for the photo volume. The list digest and the combined digest in `source-roster.json` follow, and `flickr_unpinned_sha256` records the digest of the list without its pins. The fetcher never downloads an `upload` row and reports a missing one as `not-uploaded`. |
+| `curl --retry-all-errors` retried a 404 or 410 five times inside each of three attempts, minutes per removed photo and pass. | curl tries timeouts, refused connections and HTTP 408, 429, 500, 502, 503 and 504 again (honouring Retry-After); the fetcher tries other network errors, other 5xx and files that fail their check again. A 404 or 410 or a redirect to Flickr's "photo unavailable" image (`gone`) and any other 4xx fail at once. `fetch-report.json` gives each failure's reason and their counts; the CPU stage prints the counts with `PHOTO DOWNLOAD INCOMPLETE` and makes no further pass when every failure is permanent. The 1 % limit on missing photos is unchanged. |
+
+### Local verification
+
+- `test_photo_sources.py` (11 tests, synthetic JPEGs, no network) covers the retry classes and the "photo unavailable" redirect, copies of the wrong size or without EXIF camera tags and a rotated original, a reduced copy kept with an old receipt, EXIF in both byte orders, pinned uploads in the fetcher and in `source_roster.checked_photo`, the report's reasons, and `flickr_originals.py` on a synthetic server folder: pinned and left-out rows, staging and its rerun, the roster digests, lists that differ from the roster, a row changed beyond its pin, a run stopped between the list and the roster, a pinned original that changed and a copy that differs. Run against the fetcher of `dcb6437` all 11 fail; each of 30 mutated copies of the new code fails at least one test.
+- Not covered: the CPU stage's shell loop that skips further passes, the real Flickr originals (they are on an external disk, not on the computer where this was written), the pinned count, and the behaviour of Flickr's servers, which answered 502 for the listed original and for `robots.txt` on 16 December; whether a removed photo still redirects to the "photo unavailable" image was not checked.
+
+### Still to do before a launch
+
+1. On the computer with the originals, run `python3 -I studies/jpeg/server/flickr_originals.py --originals DIR --stage STAGE --check`, then without `--check`, with STAGE on the same disk so that the files are linked, not copied. Review and commit the rewritten `photos-flickr.jsonl` and `source-roster.json`.
+2. Decide what happens to the Flickr rows without a held original (about 2,585). As they are, they fail as `not-original` or `gone` and stop the CPU stage at the 1 % limit unless `ALLOW_PARTIAL=1` is set.
+3. Measure the photos the AUD-017 scene rule removes from FloreView (`scenes.py` and the census on its photos) before the census is frozen.
+
 ## Documentation structure
 
 The prelaunch audits and the December 10 follow-up share one report and one JSON companion. The repository README links directly to the Python pipeline and Rust research helpers. The JPEG third-party notice is now beside the protocol and run guide.

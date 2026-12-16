@@ -1,6 +1,6 @@
 # JPEG detectability protocol 3.9
 
-This protocol records the November 24, 2026 study design with the December 10 prelaunch amendments and the [December 16 amendments](#amendments-of-16-december-2026) after AUD-017. The amended design remains under review. It covers
+This protocol records the November 24, 2026 study design with the December 10 prelaunch amendments, the [December 16 amendments](#amendments-of-16-december-2026) after AUD-017 and the [Flickr originals](#flickr-originals-16-december-2026) amendment of the same day. The amended design remains under review. It covers
 paired evaluation of research JPEG profiles using whole-photo
 scores, separate training and calibration groups, and a prespecified confirmation
 decision.
@@ -321,11 +321,14 @@ VISION replacements of 15 November, and the Flickr list of 8,152 (how many are r
 | Wikimedia Commons | 1,215 | upload.wikimedia.org | camera originals selected by EXIF |
 | Photography Blog | 1,039 | img.photographyblog.com | review samples, up to 100 MP; test only |
 | ALASKA, Unsplash | 215 + 10 | alaska.utt.fr, Unsplash | not camera originals; diagnostic group outside the primary cohort |
-| Flickr | 8,152 | live.staticflickr.com | candidate camera originals selected by EXIF; one model per account, at most 2 photos per account on different days, at most 40 per model; every part |
+| Flickr | 8,152 | a local copy of the originals, pinned by SHA-256; the rest from live.staticflickr.com | candidate camera originals selected by EXIF; one model per account, at most 2 photos per account on different days, at most 40 per model; every part |
 
 Cleaning and roles as in version 3.5. `source_roster.py` checks the four lists against the digests in
-`source-roster.json` before any download or reuse; IMAGINE rows carry no digest, so the photo receipt of
-the first download fixes their bytes. Photos are not published, only lists with URLs and SHA-256.
+`source-roster.json` before any download or reuse; IMAGINE rows and the Flickr rows without a pinned
+original carry no digest, so the photo receipt of the first download fixes their bytes. A Flickr download
+counts only when its frame has the listed width and height, in either orientation, and its EXIF names
+a camera make or model; any other file is refused and gets no receipt, and an earlier download that fails
+the same check is moved aside and loses its receipt. Photos are not published, only lists with URLs and SHA-256.
 
 The feasibility estimate of version 3.6 counted the reduced list and no longer applies. With the
 restored list the training pool gains the IMAGINE and Commons cameras; the census gives the actual
@@ -887,6 +890,14 @@ test (version 3.8, section 5.1). The three-channel judge B remains provisional u
 ## Appendix A. Protocol revision history
 
 This appendix appeared as section 0 in earlier copies of protocol 3.9.
+
+### Flickr originals, 16 December 2026
+
+This amendment awaits the freeze of version 3.10, like the next. No screening or confirmation result was seen before it. It changes how the photos of the frozen Flickr list are obtained; the selection of rows, the census rules and the admission rule do not change.
+
+- **Reduced copies (section 5.1).** Since about 5 December 2026 Flickr has answered an anonymous request for an original (`…_o.jpg`) with a reduced copy of about 1,024 pixels without EXIF, and its download page (`photo_download.gne`) refuses scripts and points to the photo's page. The census would have excluded every such copy as missing its camera identity or dimensions. `fetch_photos.py` now accepts a Flickr photo only when its frame has the width and height of the list (the original's, from the Flickr API), in either orientation, and its EXIF names a camera make or model (every row names a model). The size alone cannot tell the copy from the 482 originals of the list that are no larger than it. Any other file is recorded as `not-original` and gets no first-download receipt, and an earlier download that fails the same check is moved aside (`.not-original`) and loses its receipt.
+- **Pinned originals (section 5.1).** A local copy holds originals of most of the list (5,567 of the 8,152 IDs were found at full size on 8 December). `flickr_originals.py` first checks the four lists against `source-roster.json`. It then checks each file that bears a row's photo ID: a complete, decodable JPEG that passes the same test as a download. It writes the file's SHA-256 and size into the row and marks it `upload`, and it stages the file under the row's path. No other field of a row changes. The staged files are copied to the photo volume before the CPU stage. The fetcher never downloads a pinned row and accepts only its pinned bytes. The tool updates the list's digest and the combined digest in `source-roster.json`, and records there the digest of the list with every pin removed (`flickr_unpinned_sha256`), which equals the digest the list had when version 3.9 froze it. Its report on the photo disk lists every file it left out and why.
+- **Failures.** A download is tried again after a network error, HTTP 408, 429 or 5xx, or a file that fails its check (byte count, digest, a truncated or undecodable JPEG). A photo the source no longer has (404, 410, or Flickr's "photo unavailable" image), another refusal, a file that is not the original or a pinned original missing from the volume is not tried again. When every failure of a pass is of these kinds, the CPU stage makes no further pass. The fetch report names the reason of each failure. These failures count towards the existing 1 % limit on missing photos like any other (RUNPOD.md, `PHOTO DOWNLOAD INCOMPLETE`). Unpinned Flickr rows that yield no original therefore stop the stage unless `ALLOW_PARTIAL=1` is set.
 
 ### Amendments of 16 December 2026
 

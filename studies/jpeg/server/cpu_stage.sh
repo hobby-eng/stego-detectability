@@ -311,10 +311,12 @@ say "tools: $("$LAB" --version)"
 touch "$WORK/tools.ready"
 say "tools ready"
 
-# 1. Photos: the public datasets, IMAGINE cameras and Wikimedia camera originals in one list.
-#    A host may fail for a while: three passes (a pass keeps the files already checked). Before the
-#    census exists, more than 1 % missing stops here, because the census would leave them out for
-#    good; ALLOW_PARTIAL=1 goes on anyway.
+# 1. Photos: the public datasets, IMAGINE cameras, Wikimedia and Flickr camera originals in one list.
+#    The Flickr originals held locally are copied to $PHOTOS beforehand (RUNPOD.md, step 5);
+#    fetch_photos.py only checks them. A host may fail for a while: three passes (a pass keeps the
+#    files already checked). Before the census exists, more than 1 % missing stops here, because the
+#    census would leave them out for good; ALLOW_PARTIAL=1 goes on anyway. The report gives the reason
+#    of every failure (gone at the source, not the original, an original not uploaded, ...).
 python3 -I source_roster.py --work "$WORK" --output "$WORK/photos-all.jsonl" || exit 2
 fetched=0
 for pass in 1 2 3; do
@@ -322,6 +324,13 @@ for pass in 1 2 3; do
   # Proof of work (watch.sh, supervised): a photo fetched. Each pass has a time limit of its own.
   supervised "$WORK/fetch.log" "$WORK/progress/fetch.json" "${FETCH_IDLE_MINUTES:-45}" "$((${FETCH_HOURS:-24} * 60))" \
     python3 -I fetch_photos.py "$WORK/photos-all.jsonl" --dest "$PHOTOS" && { fetched=1; break; }
+  # Failures that another pass cannot change (gone, refused, not the original, not uploaded): no
+  # further pass when every failure is one of them.
+  python3 -I -c 'import json, sys
+with open(sys.argv[1]) as stream:
+    failures = json.load(stream)["failures"]
+sys.exit(0 if failures and all(f.get("reason", "error") != "error" for f in failures) else 1)' \
+    "$PHOTOS/fetch-report.json" 2> /dev/null && { say "photos: every failure is permanent, no further pass"; break; }
   [ "$pass" -lt 3 ] && { say "photos: some downloads failed, trying them again in ${PHOTO_RETRY_MINUTES:-5} minutes"; sleep $((${PHOTO_RETRY_MINUTES:-5} * 60)); }
 done
 if [ "$fetched" != 1 ]; then
@@ -333,11 +342,15 @@ assert report["roster_sha256"] == roster and report["photos"] == int(sys.argv[3]
 assert sum(report["status"].values()) == report["photos"]
 print(len(report["failures"]))' "$PHOTOS/fetch-report.json" "$WORK/photos-all.jsonl" "$total" 2> /dev/null)
   failed=${failed:-$total}
+  reasons=$(python3 -c 'import json, sys
+with open(sys.argv[1]) as stream:
+    reasons = json.load(stream).get("failure_reasons", {})
+print(", ".join(f"{reason} {count}" for reason, count in sorted(reasons.items())))' "$PHOTOS/fetch-report.json" 2> /dev/null)
   if [ ! -f "$WORK/census.csv" ] && [ "${ALLOW_PARTIAL:-0}" != 1 ] && [ $((failed * 100)) -gt "$total" ]; then
-    say "PHOTO DOWNLOAD INCOMPLETE: $failed of $total failed, see $PHOTOS/fetch-report.json; rerun later, or with ALLOW_PARTIAL=1 to go on without them"
+    say "PHOTO DOWNLOAD INCOMPLETE: $failed of $total failed (${reasons:-reasons unknown}), see $PHOTOS/fetch-report.json; rerun later, or with ALLOW_PARTIAL=1 to go on without them"
     exit 2
   fi
-  say "photos: $failed of $total could not be downloaded, going on without them (see $PHOTOS/fetch-report.json)"
+  say "photos: $failed of $total could not be downloaded (${reasons:-reasons unknown}), going on without them (see $PHOTOS/fetch-report.json)"
 fi
 python3 -I source_roster.py --work "$WORK" --photos "$PHOTOS" --create-receipt || exit 2
 # 2. Census and split, once: a rerun keeps it, so that late downloads cannot move a photo between

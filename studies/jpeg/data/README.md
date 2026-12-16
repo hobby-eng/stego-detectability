@@ -10,13 +10,16 @@ training or confirmation cohort.
 | [Base roster](../server/photos.jsonl) | 18,685 | Per-file SHA-256 or member CRC-32 and ZIP location |
 | [IMAGINE](../server/photos-imagine.jsonl) | 1,219 | First-download SHA-256 receipt |
 | [Wikimedia Commons](../server/photos-wikimedia.jsonl) | 1,215 | Per-file SHA-1 |
-| [Flickr](../server/photos-flickr.jsonl) | 8,152 | First-download SHA-256 receipt |
+| [Flickr](../server/photos-flickr.jsonl) | 8,152 | SHA-256 of a locally held original where pinned; otherwise first-download SHA-256 receipt |
 
 The [source roster](../server/source-roster.json) binds the four input lists
 by SHA-256. The verifier checks the list bytes and combined digest. A
 first-download receipt identifies the bytes retrieved for that run.
 Capture provenance and eligibility require separate evidence. For Flickr,
-the census checks image dimensions against EXIF and rejects missing,
+the fetcher refuses a file without the listed width and height or without
+EXIF camera tags (Flickr has served reduced copies in place of originals), originals held locally are
+pinned by [`flickr_originals.py`](../server/flickr_originals.py) and copied to
+the server instead of downloaded, and the census checks image dimensions against EXIF and rejects missing,
 excluded or unreviewed camera identities and detected editing marks.
 Capture provenance still depends on the accuracy of the source metadata.
 [Prelaunch audit](../audits/0.1.0.md#aud-011)
