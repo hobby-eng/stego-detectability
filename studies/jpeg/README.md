@@ -9,7 +9,7 @@ photos, and a held-out confirmation plan.
 
 Version 0.1.0 contains the development implementation of [protocol 3.9](PROTOCOL.md).
 The main study, deletion of the source volume, calibrated model distribution and
-release of confirmed findings remain on hold. The [prelaunch audit](audits/0.1.0.md#aud-016) records the data-integrity, protocol and verification issues identified before remediation. See the [consolidated audit report](audits/0.1.0.md) for the current evidence and the [JPEG protocol](PROTOCOL.md) for the experimental design.
+release of confirmed findings remain on hold. The [prelaunch audit AUD-017](audits/0.1.0.md#aud-017) found where sharded preparation lost assignments and where a known scene could enter both sides of a screening split. See the [consolidated audit report](audits/0.1.0.md) for the current evidence and the [JPEG protocol](PROTOCOL.md) for the experimental design.
 
 ## Study resources
 

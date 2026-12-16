@@ -1,0 +1,25 @@
+# Audit index
+
+The JPEG study keeps its version record and [JSON register](../../studies/jpeg/audits/json/0.1.0.json) together. Rounds 1–16 identify source snapshots rather than reviewed Git commits. Their original verdicts do not describe the status of every later revision.
+
+[AUD-017](../../studies/jpeg/audits/0.1.0.md#aud-017) records 12 open findings: 1 high, 7 medium and 4 low. The [CPU checks](harnesses/0.1.0/AUD-017/README.md) reproduce failures in assignment, training and evaluation without opening the held-out test.
+
+| Audit | Version | Completed (UTC) | Reviewed commit | Verdict |
+| --- | --- | --- | --- | --- |
+| [AUD-001](../../studies/jpeg/audits/0.1.0.md#aud-001) | [0.1.0](../../studies/jpeg/audits/0.1.0.md) | 2026-11-12 | not recorded | FAIL |
+| [AUD-002](../../studies/jpeg/audits/0.1.0.md#aud-002) | [0.1.0](../../studies/jpeg/audits/0.1.0.md) | 2026-11-13 | not recorded | FAIL |
+| [AUD-003](../../studies/jpeg/audits/0.1.0.md#aud-003) | [0.1.0](../../studies/jpeg/audits/0.1.0.md) | 2026-11-14 | not recorded | FAIL |
+| [AUD-004](../../studies/jpeg/audits/0.1.0.md#aud-004) | [0.1.0](../../studies/jpeg/audits/0.1.0.md) | 2026-11-15 | not recorded | FAIL |
+| [AUD-005](../../studies/jpeg/audits/0.1.0.md#aud-005) | [0.1.0](../../studies/jpeg/audits/0.1.0.md) | 2026-11-15 | not recorded | FAIL |
+| [AUD-006](../../studies/jpeg/audits/0.1.0.md#aud-006) | [0.1.0](../../studies/jpeg/audits/0.1.0.md) | 2026-11-15 | not recorded | FAIL |
+| [AUD-007](../../studies/jpeg/audits/0.1.0.md#aud-007) | [0.1.0](../../studies/jpeg/audits/0.1.0.md) | 2026-11-15 | not recorded | FAIL |
+| [AUD-008](../../studies/jpeg/audits/0.1.0.md#aud-008) | [0.1.0](../../studies/jpeg/audits/0.1.0.md) | 2026-11-16 | not recorded | FAIL |
+| [AUD-009](../../studies/jpeg/audits/0.1.0.md#aud-009) | [0.1.0](../../studies/jpeg/audits/0.1.0.md) | 2026-11-24 | not recorded | FAIL |
+| [AUD-010](../../studies/jpeg/audits/0.1.0.md#aud-010) | [0.1.0](../../studies/jpeg/audits/0.1.0.md) | 2026-11-24 | not recorded | FAIL |
+| [AUD-011](../../studies/jpeg/audits/0.1.0.md#aud-011) | [0.1.0](../../studies/jpeg/audits/0.1.0.md) | 2026-12-08 | not recorded | FAIL |
+| [AUD-012](../../studies/jpeg/audits/0.1.0.md#aud-012) | [0.1.0](../../studies/jpeg/audits/0.1.0.md) | 2026-12-10 | not recorded | FAIL |
+| [AUD-013](../../studies/jpeg/audits/0.1.0.md#aud-013) | [0.1.0](../../studies/jpeg/audits/0.1.0.md) | 2026-12-10 | not recorded | FAIL |
+| [AUD-014](../../studies/jpeg/audits/0.1.0.md#aud-014) | [0.1.0](../../studies/jpeg/audits/0.1.0.md) | 2026-12-11 | not recorded | FAIL |
+| [AUD-015](../../studies/jpeg/audits/0.1.0.md#aud-015) | [0.1.0](../../studies/jpeg/audits/0.1.0.md) | 2026-12-11 | not recorded | FAIL |
+| [AUD-016](../../studies/jpeg/audits/0.1.0.md#aud-016) | [0.1.0](../../studies/jpeg/audits/0.1.0.md) | 2026-12-11 | not recorded | FAIL |
+| [AUD-017](../../studies/jpeg/audits/0.1.0.md#aud-017) | [0.1.0](../../studies/jpeg/audits/0.1.0.md) | 2026-12-16 | `dcb6437` | FAIL |

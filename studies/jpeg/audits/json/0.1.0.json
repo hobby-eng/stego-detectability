@@ -23969,6 +23969,1337 @@
         "Fixed-sequence statistical validity does not provide operational blinding against higher-rung scores already produced",
         "Managed hold remains necessary until independent whole-lifetime compute/storage/transfer budget enforcement exists"
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "auditId": "AUD-017",
+      "auditNumber": 17,
+      "date": "2026-12-16",
+      "title": "JPEG experiment integrity: assignment, learning and evaluation",
+      "reviewer": {
+        "name": "GitHub Copilot",
+        "model": "gpt-6.3-astra",
+        "reasoningEffort": null
+      },
+      "snapshot": {
+        "commit": "dcb643718d641143d311d401170fe6906c9f7043",
+        "tree": "01cddc0114ae199e364b80d97a48ebf2110743fb",
+        "originMain": "dcb643718d641143d311d401170fe6906c9f7043",
+        "tracked": 144,
+        "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b",
+        "fingerprintMethod": "SHA-256 of path-sorted SHA-256 TAB path LF records of all tracked files except .gitignore",
+        "workingTree": "Baseline matched except the evidence exclusion before the report and harness",
+        "commitComplete": true,
+        "ignoreDiffSha256": "a63c81d97904f8e7bfa3da53beb85a819599d07c2d155678aa464ec0c1278c5b"
+      },
+      "scope": [
+        "- **Audit 17, completed 2026-12-16 UTC.** Ordinary prelaunch review, not a release build. Coordinator: GitHub Copilot, `gpt-6.3-astra`; reasoning effort unknown. Four independent reviews covered corpus isolation, learning and inference, JPEG processing, and execution and transfer. Their individual model settings are unknown. The coordinator checked the reported paths against the source, protocol and reproductions.",
+        "- **Evidence review:** An independent comparison of the report and CPU harness (diff SHA-256 `835d68087f1544ec419bbda02e3a9a5ab99b4ee81e4af5b9c2ba0531a8e476fd` against `dcb6437`, including new files) identified one overstatement in FUN002. The corrected text distinguishes pilot assignments from training. The review did not rerun the experiment.",
+        "- **Snapshot:** commit and `origin/main` `dcb643718d641143d311d401170fe6906c9f7043`, tree `01cddc0114ae199e364b80d97a48ebf2110743fb`. Of 144 tracked files, the 143 other than `.gitignore` matched the commit before report edits. SHA-256 of their path-sorted `sha256<TAB>path<LF>` records: `31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b`. The evidence exclusion alone had diff SHA-256 `a63c81d97904f8e7bfa3da53beb85a819599d07c2d155678aa464ec0c1278c5b`. No production source or experimental input changed.",
+        "- **Scope:** repository inventory, [protocol 3.9](../PROTOCOL.md), [manual run](../RUN.md), server pipeline and rehearsal code, Rust research helpers, numerical references, study documentation, previous findings and remediation claims. JPEG XL is research prose, not an executable second experiment. The separate writer is pinned to `36c96f79413c68cd19d9b9b5b8433ddfeb21ecf9`; its internals, deployment package and output were not independently built or certified here.",
+        "- **Environment:** Linux 7.0.0-44-generic x86-64, CPython 3.14.4, NumPy 2.3.5, SciPy 1.18.1, Pillow 12.1.1, jpeglib 1.0.2, PyTorch 2.14.1+cpu, torchvision 0.29.1+cpu, timm 1.0.32. Rust and Cargo 1.99.1 for the documented research target. No CUDA, paid infrastructure or live corpus download.",
+        "- **Reproduction:** [CPU harness and commands](../../../docs/audits/harnesses/0.1.0/AUD-017/README.md). Script SHA-256 `90b5b3144d7ab3c02e269979d28e6268f25f91ab29216f98cc9fe9c31e710405`; wheel list `8092cf105b55d60b8298eb6a203770d7135798b6494328827826a87d32a7a219`. All raw logs, execution records, resource samples and checksums under `docs/audits/AUD-017-evidence/` are local only."
+      ],
+      "verdict": "FAIL",
+      "auditKind": "ordinary",
+      "releasePhase": null,
+      "procedureHashes": {
+        "FULL_AUDIT_GUIDE_V2.md": "5b91daaecf1ff57904fa4660b7a92a0284ee582e638f6e54f815ebd3f8bf876c",
+        "AUDIT_STANDARD.md": "398ea1d96a2cf87bba54c5c5baf47f5ef38a4e4bbd7f6367417acb654f71d4ba",
+        "AUDIT_TEMPLATE.md": "138f95882e06a90355186a5e96b737d66f6639030232ce0df16cf9e3620d3fe0",
+        "audit-report.schema.json": "49360df3a7e8e39657e10270f76f47bee5a1801f8e76941536415f35c0376fe5",
+        "audit-report-rust.schema.json": "9a3c9114d1d4a2aa0eedb874b73186e583de898d712dcdb009b328287f7c3600",
+        "audit-version.schema.json": "da21b88a7fba5e9fb51343eda61b2c33c42a123166d4a72f857f07cfe5212290"
+      },
+      "checks": [
+        {
+          "check": "CHECK-SEC-001",
+          "outcome": "passed",
+          "details": "Identified public inputs, synthetic records, trained weights and operator-only infrastructure. This repository is not a wallet."
+        },
+        {
+          "check": "CHECK-SEC-002",
+          "outcome": "not-applicable",
+          "details": "No browser vault, CSP or browser sandbox. Remote operations are discussed separately below."
+        },
+        {
+          "check": "CHECK-SEC-003",
+          "outcome": "not-run",
+          "details": "No live corpus, provider or transfer observation."
+        },
+        {
+          "check": "CHECK-SEC-004",
+          "outcome": "not-applicable",
+          "details": "The deterministic study seeds are not an encryption or authentication service. The pinned writer is external."
+        },
+        {
+          "check": "CHECK-SEC-005",
+          "outcome": "not-applicable",
+          "details": "No real wallet material in this study. Files and process cleanup are covered separately."
+        },
+        {
+          "check": "CHECK-SEC-006",
+          "outcome": "not-applicable",
+          "details": "No browser application or browser storage."
+        },
+        {
+          "check": "CHECK-SEC-007",
+          "outcome": "failed",
+          "details": "Bounded preparation does not conserve assignments, FUN001. Watchdog limits do not resolve omissions."
+        },
+        {
+          "check": "CHECK-SEC-008",
+          "outcome": "passed",
+          "details": "The grants inventory below records scope and limits. It is not a live isolation test."
+        },
+        {
+          "check": "CHECK-SEC-009",
+          "outcome": "passed",
+          "details": "Host research code, unsafe inventory, arithmetic tests and narrow Miri sample only."
+        },
+        {
+          "check": "CHECK-SEC-010",
+          "outcome": "not-run",
+          "details": "Worker regression evidence is available, but no live provider or independent multi-user isolation trial."
+        },
+        {
+          "check": "CHECK-FUN-001",
+          "outcome": "not-applicable",
+          "details": "No mnemonic or wallet entropy input."
+        },
+        {
+          "check": "CHECK-FUN-002",
+          "outcome": "not-applicable",
+          "details": "No hierarchical wallet derivation."
+        },
+        {
+          "check": "CHECK-FUN-003",
+          "outcome": "not-applicable",
+          "details": "No wallet message or derived-secret operations."
+        },
+        {
+          "check": "CHECK-FUN-004",
+          "outcome": "not-applicable",
+          "details": "No wallet scripts or descriptors."
+        },
+        {
+          "check": "CHECK-FUN-005",
+          "outcome": "not-applicable",
+          "details": "No transactions or signing."
+        },
+        {
+          "check": "CHECK-FUN-006",
+          "outcome": "not-applicable",
+          "details": "No wallet recovery format."
+        },
+        {
+          "check": "CHECK-FUN-007",
+          "outcome": "not-applicable",
+          "details": "No account discovery or balances. The JPEG-specific functional checks are recorded separately."
+        },
+        {
+          "check": "CHECK-API-001",
+          "outcome": "passed",
+          "details": "CPU imports, 32 argparse entry points and one B0 optimization step. Production B4, SRNet and CUDA not established."
+        },
+        {
+          "check": "CHECK-API-002",
+          "outcome": "failed",
+          "details": "Retry and takeover reuse the incorrect partition, FUN001. The worker and checkpoint tests cover other bounded cases."
+        },
+        {
+          "check": "CHECK-API-003",
+          "outcome": "failed",
+          "details": "A valid training receipt can overstate actual exposure, FUN005. No monetary export exists."
+        },
+        {
+          "check": "CHECK-API-004",
+          "outcome": "failed",
+          "details": "Main declaration validation does not enforce the study design, API001–API003."
+        },
+        {
+          "check": "CHECK-API-005",
+          "outcome": "failed",
+          "details": "Boundary cases for caps and intermediate loads reached normal code paths, API001 and API003."
+        },
+        {
+          "check": "CHECK-BLD-001",
+          "outcome": "passed",
+          "details": "Cargo manifests, default features and the two lockfiles were distinguished."
+        },
+        {
+          "check": "CHECK-BLD-002",
+          "outcome": "blocked",
+          "details": "The local CPU cases cannot substitute for the calibrated models, approved deployment wheels and GPU rehearsal."
+        },
+        {
+          "check": "CHECK-BLD-003",
+          "outcome": "not-run",
+          "details": "Lock and licensing metadata inspected. No full dependency advisory, source-policy or license clearance run."
+        },
+        {
+          "check": "CHECK-BLD-004",
+          "outcome": "not-applicable",
+          "details": "No canonical WASM or Docker artifact for this study."
+        },
+        {
+          "check": "CHECK-BLD-005",
+          "outcome": "blocked",
+          "details": "No deployment archive or retained independent run inventory. No repository Actions workflow to run."
+        },
+        {
+          "check": "CHECK-BLD-006",
+          "outcome": "passed",
+          "details": "Native required rows linked and ran as listed above. No claim for another platform."
+        },
+        {
+          "check": "CHECK-BLD-007",
+          "outcome": "not-run",
+          "details": "Dynamic analysis minimum not completed. No parser campaign, cross-target or complete Miri suite."
+        },
+        {
+          "check": "CHECK-UI-001",
+          "outcome": "not-applicable",
+          "details": "No application pages or viewport matrix."
+        },
+        {
+          "check": "CHECK-UI-002",
+          "outcome": "not-applicable",
+          "details": "No page navigation or form state."
+        },
+        {
+          "check": "CHECK-UI-003",
+          "outcome": "not-applicable",
+          "details": "No browser secret display or QR interface. CLI help was sampled separately."
+        },
+        {
+          "check": "CHECK-ARC-001",
+          "outcome": "failed",
+          "details": "Census role assignment does not own all later scene boundaries, FUN002."
+        },
+        {
+          "check": "CHECK-ARC-002",
+          "outcome": "failed",
+          "details": "The support and stopping rules are not carried through all decision paths, FUN003 and FUN004."
+        },
+        {
+          "check": "CHECK-ARC-003",
+          "outcome": "failed",
+          "details": "The training batch comment diverges from the actual path, DOC001."
+        },
+        {
+          "check": "CHECK-ARC-004",
+          "outcome": "failed",
+          "details": "Implicit reader cleanup, ARC001. Shell strict-mode work remains recorded under AUD-016-ARC003; not every historical fix was independently replayed."
+        },
+        {
+          "check": "CHECK-DOC-001",
+          "outcome": "failed",
+          "details": "The pilot promises an unavailable fallback, DOC001."
+        },
+        {
+          "check": "CHECK-DOC-002",
+          "outcome": "failed",
+          "details": "The population instructions and the calibration decision record disagree with the current design, DOC002 and DOC003."
+        },
+        {
+          "check": "CHECK-DOC-003",
+          "outcome": "passed",
+          "details": "Checked the index, IDs, new finding fields, local log hashes, links and paired records. This does not revalidate historical test outcomes."
+        },
+        {
+          "check": "CHECK-DOC-004",
+          "outcome": "blocked",
+          "details": "Local CPU evidence supports no statement about calibrated model parity or a complete remote run."
+        }
+      ],
+      "targetMatrix": [
+        {
+          "package": "stego-next",
+          "target": "x86_64-unknown-linux-gnu",
+          "profile": "debug",
+          "features": "default",
+          "environment": "Linux 7.0.0-44-generic x86-64, Rust 1.99.1",
+          "required": true,
+          "revision": "dcb643718d641143d311d401170fe6906c9f7043",
+          "clippy": "passed",
+          "link": "passed",
+          "run": "passed",
+          "runner": "native",
+          "evidence": "All targets. 69 library tests and one SCA-DCTR example test passed. The other example test binaries had no tests."
+        },
+        {
+          "package": "stego-next",
+          "target": "x86_64-unknown-linux-gnu",
+          "profile": "release",
+          "features": "default",
+          "environment": "Linux 7.0.0-44-generic x86-64, Rust 1.99.1",
+          "required": true,
+          "revision": "dcb643718d641143d311d401170fe6906c9f7043",
+          "clippy": "passed",
+          "link": "passed",
+          "run": "passed",
+          "runner": "native",
+          "evidence": "All-target Clippy. Library and SCA-DCTR example tests: 69 and one passed respectively."
+        },
+        {
+          "package": "stego-next-fuzz",
+          "target": "x86_64-unknown-linux-gnu",
+          "profile": "debug",
+          "features": "default",
+          "environment": "Linux 7.0.0-44-generic x86-64, Rust 1.99.1",
+          "required": false,
+          "revision": "dcb643718d641143d311d401170fe6906c9f7043",
+          "clippy": "passed",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": null,
+          "evidence": "First offline Clippy exited 101: ``error: failed to download `cc v1.13.0` ``. After a locked fetch, the same Clippy command exited 0. No parser campaign or runtime result."
+        }
+      ],
+      "executedChecks": [
+        {
+          "check": "Source inventory",
+          "method": "Python AST, `bash -n`, JSON and JSONL parsing of the Git inventory",
+          "result": "Exit 0: 46 Python modules, 16 shell files, seven JSON documents and four lists containing 29,271 records. The snapshot contains 34 Rust files."
+        },
+        {
+          "check": "Input identity",
+          "method": "`python3 -I \"$server/source_roster.py\"`; repeat with `--external-control`",
+          "result": "Exit 0 for the lists. Expected exit 1: `Source roster check failed: external control corpus not approved in source-roster.json; see protocol section 10`. No external results inferred."
+        },
+        {
+          "check": "Listed devices",
+          "method": "Compare path and URL identifiers with `census.device_of`, `census.held_out` and `base.part_of`; count Flickr dictionary entries by reason",
+          "result": "Exit 0. The unit-key table excludes model proxies. No downloaded EXIF was available."
+        },
+        {
+          "check": "CLI contracts",
+          "method": "`\"$py\" -IB SCRIPT --help` with CUDA hidden, for the 32 top-level server entry points using argparse",
+          "result": "32 exited 0. Parsing help is not a stage run."
+        },
+        {
+          "check": "Existing regressions",
+          "method": "`\"$py\" -IB \"$server/rehearsal-kit/test_regressions.py\" -v`",
+          "result": "Exit 0, 28 passed. Includes changed calibration rows, altered checkpoint lineage, premature test rows, missing archive entries, split sizes, exposure aliases and first-download receipts."
+        },
+        {
+          "check": "J-MiPOD validation infrastructure",
+          "method": "`\"$py\" -IB -m unittest discover -s \"$crate/validation\" -p test_jmipod_compare.py -v`",
+          "result": "Exit 0, nine passed. These concern caches, workers and durable records, not a new comparison against the full external numerical corpus."
+        },
+        {
+          "check": "Independent J-CRFW calculation",
+          "method": "Python `runpy.run_path` on `validation/jcrfw_reference.py` with the pinned numerical packages and `cargo +1.99.1 run --locked --offline --quiet --manifest-path \"$crate/Cargo.toml\" --example jcrfw_reference`",
+          "result": "Exit 0. Matched three payloads and eight beta coordinates each. Maximum absolute difference `1.3720960131968774e-12`, below `1e-8`. This is a small dense reference calculation, not validation of a complete writer."
+        },
+        {
+          "check": "Audit baseline",
+          "method": "`\"$py\" -IB \"$audit/study_checks.py\"` with CUDA hidden and no rehearsal overrides",
+          "result": "Exit 1. Sixteen methods, 13 failed assertions across eight methods and no test errors: two shard cases, three scene boundaries, one control, one curve, one receipt, two cap cases, two finalist cases and one bracket case. The four Low findings are separate from these assertions. Local log SHA-256 `52f2d8306b25141613b6a665b6dcb63798faadfb6f4fdff6bbc0e63be01a58b1`."
+        },
+        {
+          "check": "Passing controls",
+          "method": "Eight named methods in the harness README, including the two synthetic confirmation cases",
+          "result": "Exit 0, eight passed. This subset does not supersede the baseline."
+        },
+        {
+          "check": "Calibration by band",
+          "method": "`judge_at` and `decide` for D, synthetic 95–96 test pairs, B entirely in 97–98",
+          "result": "Two probes, exit 0. Dropping a low B score changed both the threshold and support. Dropping a high one isolated the support boundary, AUD-017-DOC003."
+        }
+      ],
+      "commandContext": "Repository root. Local logs only. User directories are redacted. One thread each for OpenBLAS and OpenMP; isolated CPU environment for the harness.",
+      "commands": [
+        {
+          "localLog": "source-snapshot.log",
+          "command": [
+            "python3",
+            "-IB",
+            "-c",
+            "from pathlib import Path; import hashlib,json,subprocess; paths=subprocess.check_output([\"git\",\"ls-files\",\"-z\"]).decode().strip(\"\\0\").split(\"\\0\"); files=sorted(p for p in paths if p!=\".gitignore\"); h=hashlib.sha256();\nfor f in files:\n h.update((hashlib.sha256(Path(f).read_bytes()).hexdigest()+\"\\t\"+f+\"\\n\").encode())\nprint(len(files),h.hexdigest()); print(len(paths),\"tracked\");print(subprocess.check_output([\"git\",\"rev-parse\",\"HEAD\",\"HEAD^{tree}\",\"origin/main\"],text=True));subprocess.run([\"git\",\"diff\",\"--exit-code\",\"HEAD\",\"--\",\".\",\":(exclude).gitignore\"],check=True)"
+          ],
+          "exitCode": 0,
+          "sha256": "d0902eaed641e427a11e89e678d1675dbeb63e699a96da70c70503c128158326",
+          "elapsedSeconds": 0.273
+        },
+        {
+          "localLog": "environment.log",
+          "command": [
+            "bash",
+            "-c",
+            "set -eu; uname -srm; python3 -V; rustc +1.99.1 -Vv; cargo +1.99.1 -V; rustc +1.99.1 --print cfg; git rev-parse HEAD HEAD^{tree} origin/main; git ls-files -s | sha256sum; git status --short; sha256sum studies/jpeg/tools/stego-next/{,fuzz/}Cargo.lock studies/jpeg/server/{exposed.json,source-roster.json,stego-core.rev,camera-identities.tsv} studies/jpeg/PROTOCOL.md; cat studies/jpeg/server/stego-core.rev"
+          ],
+          "exitCode": 0,
+          "sha256": "d7aa0f7783e334c885963525e09e8efc70c6917640e851d3d9a603aef2cf60ac",
+          "elapsedSeconds": 0.477
+        },
+        {
+          "localLog": "inventory.log",
+          "command": [
+            "python3",
+            "-IB",
+            "-c",
+            "import subprocess,pathlib,collections,json; paths=[pathlib.Path(x)for x in subprocess.check_output([\"git\",\"ls-files\"],text=True).splitlines()];print(len(paths),collections.Counter(x.suffix for x in paths));print(\"unsafe or FFI spellings\",[(str(f),n)for f in paths if f.suffix==\".rs\" for n,line in enumerate(f.read_text().splitlines(),1) if \"unsafe \" in line or \"extern \\\"\" in line]); print(\"strict mode not declared as set -euo pipefail:\",[p.name for p in paths if p.suffix==\".sh\" and \"set -euo pipefail\" not in p.read_text()]);print(\"available binaries\",[x.name for x in pathlib.Path(\".\").glob(\"**/stego-lab\")]);print(\"photographs\",len([x for x in pathlib.Path(\".\").rglob(\"*\") if x.suffix.lower() in (\".jpeg\",\".jpg\")]));print(\"sample input artifacts\", [(p.name, len(list(pathlib.Path(\".\").rglob(p.name)))) for p in map(pathlib.Path,[\"census.csv\",\"scenes.json\",\"best.pt\",\"admit-confirm.json\",\"photo-digests.json\",\"jin_srnet.ckpt\",\"requirements.lock\"])])"
+          ],
+          "exitCode": 0,
+          "sha256": "040688110693fd958f160432e0cabaf1fb587e7cff888cbeed6f5abbf67d5af0",
+          "elapsedSeconds": 0.217
+        },
+        {
+          "localLog": "syntax.log",
+          "command": [
+            "python3",
+            "-IB",
+            "-c",
+            "import ast, json, subprocess, pathlib, collections; files = [pathlib.Path(f) for f in subprocess.check_output([\"git\", \"ls-files\"], text=True).splitlines()]; counts=collections.Counter();\nfor f in files:\n if f.suffix==\".py\": ast.parse(f.read_bytes(),str(f))\n elif f.suffix==\".sh\": subprocess.run([\"bash\",\"-n\",str(f)],check=True)\n elif f.suffix==\".json\": json.loads(f.read_bytes())\n elif f.suffix==\".jsonl\": counts[\"rows\"]+=sum(isinstance(json.loads(r),dict) for r in f.open())\n else: continue\n counts[f.suffix]+=1\nprint(counts)"
+          ],
+          "exitCode": 0,
+          "sha256": "feb2fe6db023a0d42ec1bbc91780bcb7fc80da46ecb0f93347114fd5198becb1",
+          "elapsedSeconds": 1.277
+        },
+        {
+          "localLog": "roster.log",
+          "command": [
+            "python3",
+            "-I",
+            "studies/jpeg/server/source_roster.py"
+          ],
+          "exitCode": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "elapsedSeconds": 0.324
+        },
+        {
+          "localLog": "control-refusal.log",
+          "command": [
+            "python3",
+            "-I",
+            "studies/jpeg/server/source_roster.py",
+            "--external-control"
+          ],
+          "exitCode": 1,
+          "sha256": "c0ca72ced0f7dca659e96998bb708321fe2aba694cf9004384d30652f3234f9c",
+          "elapsedSeconds": 0.217
+        },
+        {
+          "localLog": "model-limits.log",
+          "command": [
+            "/home/user/Documents/bip_tools/workingspace/uv/aud017-env/bin/python",
+            "-IB",
+            "-c",
+            "import json,sys,pathlib,collections; p=pathlib.Path(\"studies/jpeg/server\");sys.path.insert(0,str(p));import census; rows=[json.loads(s) for s in (p/\"photos-flickr.jsonl\").read_text().splitlines()];owners=collections.Counter(r[\"owner\"] for r in rows);print(\"accounts\",len(owners),\"max rows\",max(owners.values()),\"different-day field\",any(\"date\" in k for k in rows[0]));\nfor label,key in [(\"listed\",lambda r:(r[\"make\"],r[\"model\"])),(\"normalized\",lambda r:tuple(census.clean(r[k]).casefold()for k in (\"make\",\"model\"))),(\"device proxy\",lambda r:census.device_of(r[\"path\"],r[\"make\"],r[\"model\"]))]:\n keys=collections.Counter(key(r)for r in rows);print(label,len(keys),\"max\",max(keys.values()),\"above 40\",sorted(v for v in keys.values() if v>40),\"account,key\",len(set((r[\"owner\"],key(r))for r in rows)))"
+          ],
+          "exitCode": 0,
+          "sha256": "16b092f12d2c292b8598570273fae6fe60c5d9e83a1daf7dd98423d1ddc7d7de",
+          "elapsedSeconds": 1.38
+        },
+        {
+          "localLog": "roster-roles.log",
+          "command": [
+            "/home/user/Documents/bip_tools/workingspace/uv/aud017-env/bin/python",
+            "-IB",
+            "-c",
+            "from pathlib import Path; from collections import Counter,defaultdict; import json,sys; server=Path(\"studies/jpeg/server\");sys.path.insert(0,str(server));import base,census,source_roster; _,data=source_roster.verified_manifest(); rows=[json.loads(x) for x in data.splitlines()]; groups=defaultdict(set); units=set(); fields=Counter(); missing=Counter(); roles=Counter();\nfor row in rows:\n names=tuple(k for k in (\"sha256\",\"sha1\",\"crc\") if k in row); fields[names]+=1\n if not names: missing[row[\"set\"]]+=1\n roles[(row.get(\"group\",\"primary\"),row[\"train_ok\"])]+=1\n if row[\"set\"]==\"flickr\": groups[row[\"owner\"]].add(census.device_of(row[\"path\"],row[\"make\"],row[\"model\"],row[\"url\"]))\n if row[\"set\"].startswith(\"csafe\"): units.add(census.device_of(row[\"path\"],\"\",\"\",row[\"url\"]))\nprint(\"digest combinations\",fields,\"unbound\",missing,\"roles\",roles); print(\"CSAFE before exclusions\",Counter(\"test\" if census.held_out(k) else base.part_of(\"train\",k) for k in units)); print(\"Flickr accounts across proxies from listed metadata\",sum(len(keys)>1 for keys in groups.values())); assert set(missing)==source_roster.first_download_sets() and len(units)==60 and len(groups)==6662;assert not any(any(\"date\" in field for field in r)for r in rows if r[\"set\"]==\"flickr\")"
+          ],
+          "exitCode": 0,
+          "sha256": "dcb8e210e2bdd6d00c24afc4294089d7561e811954b395a408fb775d56749fab",
+          "elapsedSeconds": 2.026
+        },
+        {
+          "localLog": "listed-devices.log",
+          "command": [
+            "/home/user/Documents/bip_tools/workingspace/uv/aud017-env/bin/python",
+            "-IB",
+            "-c",
+            "from collections import Counter\nimport json, re, sys\nsys.path.insert(0, \"studies/jpeg/server\")\nimport base, census, source_roster\n_, payload = source_roster.verified_manifest()\nrows = [json.loads(line) for line in payload.splitlines()]\nfor source in (\"floreview\", \"vision\", \"csafe\"):\n    keys = Counter(census.device_of(r[\"path\"], \"\", \"\", r[\"url\"]) for r in rows)\n    selected = [k for k in keys if k.startswith(source + \":\")]\n    print(source, \"rows\", sum(keys[k] for k in selected), \"unit keys\", len(selected), \"parts\", Counter(\"test\" if census.held_out(k) else base.part_of(\"train\", k) for k in selected))\nflore = [r for r in rows if r[\"set\"].startswith(\"floreview\")]\nurl_ids = [re.search(r\"/FloreView/Dataset/(D[0-9]+)_\", r[\"url\"])[1] for r in flore]\npath_ids = [re.search(r\"/Dataset/(D[0-9]+)_\", r[\"path\"])[1] for r in flore]\nassert path_ids == url_ids and len(flore) == 4437 and all(census.device_of(r[\"path\"], \"\", \"\", r[\"url\"]) == \"floreview:\" + k for r,k in zip(flore, url_ids))\nprint(\"FloreView URL, path and device key agree\",len(flore),\"rows\",len(set(url_ids)),\"keys; rows per key\", min(Counter(url_ids).values()),max(Counter(url_ids).values()))\nflickr = [r for r in rows if r[\"set\"] == \"flickr\"]\nprint(\"Flickr, listed strings only\", Counter(census.canonical_camera(r[\"make\"],r[\"model\"])[2] or (\"listed\" if (census.clean(r[\"make\"]).casefold(),census.clean(r[\"model\"]).casefold()) in census.camera_identities() else \"not in table\") for r in flickr))"
+          ],
+          "exitCode": 0,
+          "sha256": "fa78a8e4391b88a94d6b6e3a6ece5399c8d7ae83944f71c8a5cac33201212697",
+          "elapsedSeconds": 2.024
+        },
+        {
+          "localLog": "python-versions.log",
+          "command": [
+            "/home/user/Documents/bip_tools/workingspace/uv/aud017-env/bin/python",
+            "-IB",
+            "-c",
+            "import importlib.metadata as m; print({k:m.version(k) for k in (\"Pillow\",\"numpy\",\"scipy\",\"jpeglib\",\"timm\",\"torch\",\"torchvision\")})"
+          ],
+          "exitCode": 0,
+          "sha256": "83ec646ce39d422ef00a5e0303c81c3a978d0abd31492800e6f161fdf6184ebf",
+          "elapsedSeconds": 0.217
+        },
+        {
+          "localLog": "wheel-resolution.log",
+          "command": [
+            "/home/user/Documents/bip_tools/workingspace/uv/0.13.10/uv",
+            "pip",
+            "install",
+            "--dry-run",
+            "--no-config",
+            "--require-hashes",
+            "--only-binary=:all:",
+            "--python",
+            "/home/user/Documents/bip_tools/workingspace/uv/aud017-env/bin/python",
+            "-r",
+            "docs/audits/harnesses/0.1.0/AUD-017/requirements.txt"
+          ],
+          "exitCode": 0,
+          "sha256": "859965690de8e16dd06b176cd79e27b643cea4347aafac738a030a817adbd652",
+          "elapsedSeconds": 1.798
+        },
+        {
+          "localLog": "stage-cli.log",
+          "command": [
+            "/home/user/Documents/bip_tools/workingspace/uv/aud017-env/bin/python",
+            "-IB",
+            "-c",
+            "import os,pathlib,subprocess,sys; files=sorted(f for f in pathlib.Path(\"studies/jpeg/server\").glob(\"*.py\") if \"argparse\" in f.read_text() and \"__main__\" in f.read_text()); print(len(files),\"stage parsers\");failed=[]\nfor f in files:\n p=subprocess.run([sys.executable,\"-IB\",f,\"--help\"],stdout=subprocess.DEVNULL,env=os.environ|{\"CUDA_VISIBLE_DEVICES\":\"\"},timeout=60);print(f.name,p.returncode,flush=True)\n if p.returncode:failed.append(f.name)\nsys.exit(bool(failed))"
+          ],
+          "exitCode": 0,
+          "sha256": "32df0b5d5b12268ea123de08cf4330bd1fcbbf200f1c11e802063b7755067f47",
+          "elapsedSeconds": 90.857
+        },
+        {
+          "localLog": "regressions-venv.log",
+          "command": [
+            "/home/user/Documents/bip_tools/workingspace/uv/aud017-env/bin/python",
+            "-IB",
+            "studies/jpeg/server/rehearsal-kit/test_regressions.py",
+            "-v"
+          ],
+          "exitCode": 0,
+          "sha256": "dac57a06ba1409610158abd1163aae728689ce8c95febd8276816d8b9d16cb3e",
+          "elapsedSeconds": 12.62
+        },
+        {
+          "localLog": "reference-tests.log",
+          "command": [
+            "/home/user/Documents/bip_tools/workingspace/uv/aud017-env/bin/python",
+            "-IB",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "studies/jpeg/tools/stego-next/validation",
+            "-p",
+            "test_jmipod_compare.py",
+            "-v"
+          ],
+          "exitCode": 0,
+          "sha256": "55c20709cf5217745f75d80f1c48c3f2120d703fa6de0757612415fb28ee261d",
+          "elapsedSeconds": 1.732
+        },
+        {
+          "localLog": "jcrfw.log",
+          "command": [
+            "python3",
+            "-IB",
+            "-c",
+            "import sys,runpy;sys.path.insert(0,\"/home/user/Documents/bip_tools/workingspace/uv/aud017-check\"); runpy.run_path(\"studies/jpeg/tools/stego-next/validation/jcrfw_reference.py\",run_name=\"__main__\")"
+          ],
+          "exitCode": 0,
+          "sha256": "16d7202609c28231bcb201c149a855507d037cfc715c6efd1767c7e539066bca",
+          "elapsedSeconds": 8.275
+        },
+        {
+          "localLog": "reference-cargo.log",
+          "command": [
+            "cargo",
+            "+1.99.1",
+            "run",
+            "--locked",
+            "--offline",
+            "--quiet",
+            "--manifest-path",
+            "studies/jpeg/tools/stego-next/Cargo.toml",
+            "--example",
+            "jcrfw_reference"
+          ],
+          "exitCode": 0,
+          "sha256": "441844ef40e39c9b0b5572604e433aed8df23a8a79c0c0f3b881d7ca42676768",
+          "elapsedSeconds": 1.763
+        },
+        {
+          "localLog": "comparison.log",
+          "command": [
+            "python3",
+            "-IB",
+            "-c",
+            "from pathlib import Path; import json; p=Path(\"docs/audits/AUD-017-evidence\"); a=json.loads((p/\"jcrfw.log\").read_bytes())[\"solutions\"];b=json.loads((p/\"reference-cargo.log\").read_bytes());assert len(a)==len(b)==3; assert all(x[\"payload\"]==y[\"payload\"] and len(x[\"beta\"])==len(y[\"beta\"])==8 for x,y in zip(a,b)); err=max(abs(i-j) for x,y in zip(a,b) for i,j in zip(x[\"beta\"],y[\"beta\"]));print(\"24 beta coordinates; largest absolute difference\",err);assert err<1e-8"
+          ],
+          "exitCode": 0,
+          "sha256": "163e08544fd424a2bc82c470f118127d9beaa53a5ea64511244e3bbd9e4d6f2a",
+          "elapsedSeconds": 0.12
+        },
+        {
+          "localLog": "format.log",
+          "command": [
+            "cargo",
+            "+1.99.1",
+            "fmt",
+            "--manifest-path",
+            "studies/jpeg/tools/stego-next/Cargo.toml",
+            "--check"
+          ],
+          "exitCode": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "elapsedSeconds": 0.972
+        },
+        {
+          "localLog": "fuzz-format.log",
+          "command": [
+            "cargo",
+            "+1.99.1",
+            "fmt",
+            "--manifest-path",
+            "studies/jpeg/tools/stego-next/fuzz/Cargo.toml",
+            "--check"
+          ],
+          "exitCode": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "elapsedSeconds": 0.119
+        },
+        {
+          "localLog": "lint.log",
+          "command": [
+            "cargo",
+            "+1.99.1",
+            "clippy",
+            "-j",
+            "2",
+            "--manifest-path",
+            "studies/jpeg/tools/stego-next/Cargo.toml",
+            "--all-targets",
+            "--locked",
+            "--offline",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "exitCode": 0,
+          "sha256": "ac3f5a4317266754c63c812f377154c8167eb834f356044cdf581d7b28445c54",
+          "elapsedSeconds": 3.592
+        },
+        {
+          "localLog": "release-clippy.log",
+          "command": [
+            "cargo",
+            "+1.99.1",
+            "clippy",
+            "-j",
+            "2",
+            "--manifest-path",
+            "studies/jpeg/tools/stego-next/Cargo.toml",
+            "--release",
+            "--lib",
+            "--locked",
+            "--offline",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "exitCode": 0,
+          "sha256": "a5631697c0b7d010cb8100263b500fd54bbbb8aae497b59f946dfcebd635de49",
+          "elapsedSeconds": 1.226
+        },
+        {
+          "localLog": "release-all-lint.log",
+          "command": [
+            "cargo",
+            "+1.99.1",
+            "clippy",
+            "-j",
+            "2",
+            "--manifest-path",
+            "studies/jpeg/tools/stego-next/Cargo.toml",
+            "--release",
+            "--all-targets",
+            "--locked",
+            "--offline",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "exitCode": 0,
+          "sha256": "a2d9489777cd51e0e13afb2f8d568d6e5545145cbb64bcd4e5f285f8a8abdd0e",
+          "elapsedSeconds": 5.136
+        },
+        {
+          "localLog": "fuzz-lint.log",
+          "command": [
+            "cargo",
+            "+1.99.1",
+            "clippy",
+            "--manifest-path",
+            "studies/jpeg/tools/stego-next/fuzz/Cargo.toml",
+            "--offline",
+            "--locked",
+            "-j",
+            "1",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "exitCode": 101,
+          "sha256": "4010ba03c27770c47c8ac4c709accd3b2715db761e233784e83730e57867def1",
+          "elapsedSeconds": 0.323
+        },
+        {
+          "localLog": "test-deps.log",
+          "command": [
+            "env",
+            "CARGO_NET_OFFLINE=false",
+            "cargo",
+            "+1.99.1",
+            "fetch",
+            "--manifest-path",
+            "studies/jpeg/tools/stego-next/fuzz/Cargo.toml",
+            "--locked"
+          ],
+          "exitCode": 0,
+          "sha256": "4d7e34001b78a7b15b3b8cd5a7d3b59a5f8bbbb2cb677467ea5980e6260a154c",
+          "elapsedSeconds": 0.882
+        },
+        {
+          "localLog": "test-crate.log",
+          "command": [
+            "cargo",
+            "+1.99.1",
+            "clippy",
+            "--manifest-path",
+            "studies/jpeg/tools/stego-next/fuzz/Cargo.toml",
+            "--offline",
+            "--locked",
+            "-j",
+            "1",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "exitCode": 0,
+          "sha256": "91ca905bd374101dca92b44faf937acc6878f374a4756d41b4dd6f201182df9a",
+          "elapsedSeconds": 50.771
+        },
+        {
+          "localLog": "debug.log",
+          "command": [
+            "cargo",
+            "+1.99.1",
+            "test",
+            "--manifest-path",
+            "studies/jpeg/tools/stego-next/Cargo.toml",
+            "--locked",
+            "--offline",
+            "--all-targets",
+            "-j",
+            "2",
+            "--",
+            "--test-threads=2"
+          ],
+          "exitCode": 0,
+          "sha256": "20ea2590a44fc821df2d40e2029dde0632e187724f9154a64700f65997cb9d52",
+          "elapsedSeconds": 90.995
+        },
+        {
+          "localLog": "release.log",
+          "command": [
+            "cargo",
+            "+1.99.1",
+            "test",
+            "--manifest-path",
+            "studies/jpeg/tools/stego-next/Cargo.toml",
+            "--locked",
+            "--offline",
+            "--release",
+            "--lib",
+            "-j",
+            "2",
+            "--",
+            "--test-threads=2"
+          ],
+          "exitCode": 0,
+          "sha256": "1232fefc2e7a9c0eba092924fe11d06c5f8131d546bd0b2df3cf71143e454c25",
+          "elapsedSeconds": 13.721
+        },
+        {
+          "localLog": "release-sca.log",
+          "command": [
+            "cargo",
+            "+1.99.1",
+            "test",
+            "--manifest-path",
+            "studies/jpeg/tools/stego-next/Cargo.toml",
+            "--locked",
+            "--offline",
+            "--release",
+            "--example",
+            "sca_dctr",
+            "-j",
+            "2",
+            "--",
+            "--test-threads=2"
+          ],
+          "exitCode": 0,
+          "sha256": "06d9029a1dc6b2159989b1b2792dc676faefaccb4edcb915142e77090a14e9bc",
+          "elapsedSeconds": 13.846
+        },
+        {
+          "localLog": "miri-correlation.log",
+          "command": [
+            "env",
+            "XDG_CACHE_HOME=/home/user/Documents/bip_tools/tmp/stego-detectability-aud017/cache",
+            "MIRIFLAGS=-Zmiri-strict-provenance",
+            "CARGO_BUILD_JOBS=2",
+            "cargo",
+            "+nightly-2026-12-06",
+            "miri",
+            "test",
+            "--locked",
+            "--offline",
+            "--manifest-path",
+            "studies/jpeg/tools/stego-next/Cargo.toml",
+            "--lib",
+            "correlation_is_pearson_with_bounds"
+          ],
+          "exitCode": 0,
+          "sha256": "3e2950c1195de13cd0a7ab099cbc5bdb58de8b0ee275de693b413d42bce7c489",
+          "elapsedSeconds": 11.353
+        },
+        {
+          "localLog": "miri-correlation-tree.log",
+          "command": [
+            "env",
+            "XDG_CACHE_HOME=/home/user/Documents/bip_tools/tmp/stego-detectability-aud017/cache",
+            "MIRIFLAGS=-Zmiri-strict-provenance -Zmiri-tree-borrows",
+            "CARGO_BUILD_JOBS=2",
+            "cargo",
+            "+nightly-2026-12-06",
+            "miri",
+            "test",
+            "--locked",
+            "--offline",
+            "--manifest-path",
+            "studies/jpeg/tools/stego-next/Cargo.toml",
+            "--lib",
+            "correlation_is_pearson_with_bounds"
+          ],
+          "exitCode": 0,
+          "sha256": "17dbd1c14a987bec0fb4a32592774f315e03d70f58b5f5694820c4fe8a891849",
+          "elapsedSeconds": 17.965
+        },
+        {
+          "localLog": "miri-arithmetic.log",
+          "command": [
+            "env",
+            "XDG_CACHE_HOME=/home/user/Documents/bip_tools/tmp/stego-detectability-aud017/cache",
+            "MIRIFLAGS=-Zmiri-strict-provenance",
+            "CARGO_BUILD_JOBS=2",
+            "cargo",
+            "+nightly-2026-12-06",
+            "miri",
+            "test",
+            "--locked",
+            "--offline",
+            "--manifest-path",
+            "studies/jpeg/tools/stego-next/Cargo.toml",
+            "--lib",
+            "effective_information_follows_the_paper_formula"
+          ],
+          "exitCode": 101,
+          "sha256": "9c97e80c9e3625a7944e354198565bce299177a4f10ca38ad8f6766d9b132f2b",
+          "elapsedSeconds": 1276.977
+        },
+        {
+          "localLog": "band-calibration.log",
+          "command": [
+            "env",
+            "CUDA_VISIBLE_DEVICES=",
+            "/home/user/Documents/bip_tools/workingspace/uv/aud017-env/bin/python",
+            "-IB",
+            "-c",
+            "import sys\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\nsys.path.insert(0,\"docs/audits/harnesses/0.1.0/AUD-017\")\nimport study_checks as h\nassert not h.admit.RELAXED and not h.base.partition_settings()\nwith TemporaryDirectory() as folder:\n    work = Path(folder)\n    data = h.cohort(work, 1000, test_devices=40, test_size=2000)\n    for row in data[\"B\"]:\n        row[\"band\"] = \"97-98\"\n    h.write_csv(work / \"census.csv\", [row for part in data.values() for row in part])\n    rows = []\n    for part, members in data.items():\n        for i, row in enumerate(members):\n            value = 0.9 if i % 100 == 0 else 0.1\n            rows.append(h.score(row, part, \"original\", value))\n            if part != \"B\":\n                rows.append(h.score(row, part, h.RUNGS[0], value))\n    path = work / \"scores\" / f\"D-{h.RUNGS[0]}.jsonl\"\n    for available in (1000, 999):\n        h.json_lines(path, [r for r in rows if available == 1000 or r[\"path\"] != \"B999\"])\n        sc = h.admit.Scores(work)\n        assert h.admit.separate_bands(sc) == [\"95-96\"]\n        assert len(sc.eligible_photos(\"B\", \"95-96\")) == 0\n        out = h.admit.judge_at(sc, \"D\", h.FAMILY, h.LOADS, h.RUNGS, 0, \"max\", \"test\", 0.025, h.np.random.default_rng(71), chosen=f\"D-{h.RUNGS[0]}\", band=\"95-96\")\n        status = h.admit.decide({\"D\": out}, 0)\n        print(\"B in 95-96: 0; global clean B\",out[\"b_photos\"],\"groups\",out[\"b_devices\"],\"test 95-96\",out[\"support\"][\"matched\"],\"threshold\",out[\"threshold\"],\"FPR\",out[\"fpr\"],\"bound\",out[\"bound\"],\"decision\",status,out[\"reasons\"])\n        assert out[\"b_photos\"] == available and out[\"b_devices\"] == 40\n        assert status == (\"pass\" if available == 1000 else \"inconclusive\")"
+          ],
+          "exitCode": 0,
+          "sha256": "7e0964946fbc023fa4d30f996d713f82b73d0b6d87665571f2389638e231a00b",
+          "elapsedSeconds": 18.39
+        },
+        {
+          "localLog": "band-threshold-fixed.log",
+          "command": [
+            "env",
+            "CUDA_VISIBLE_DEVICES=",
+            "/home/user/Documents/bip_tools/workingspace/uv/aud017-env/bin/python",
+            "-IB",
+            "-c",
+            "import sys\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\nsys.path.insert(0, \"docs/audits/harnesses/0.1.0/AUD-017\")\nimport study_checks as h\nassert not h.admit.RELAXED and not h.base.partition_settings()\nwith TemporaryDirectory() as folder:\n    work = Path(folder)\n    data = h.cohort(work, 1000, test_devices=40, test_size=2000)\n    for row in data[\"B\"]:\n        row[\"band\"] = \"97-98\"\n    h.write_csv(work / \"census.csv\", [row for part in data.values() for row in part])\n    rows = []\n    for part, members in data.items():\n        for i, row in enumerate(members):\n            value = 0.9 if i % 100 == 0 else 0.1\n            rows.append(h.score(row, part, \"original\", value))\n            if part != \"B\":\n                rows.append(h.score(row, part, h.RUNGS[0], value))\n    model = f\"D-{h.RUNGS[0]}\"\n    for available in (1000, 999):\n        h.json_lines(work / \"scores\" / f\"{model}.jsonl\", [r for r in rows if available == 1000 or r[\"path\"] != \"B0\"])\n        sc = h.admit.Scores(work)\n        assert h.admit.separate_bands(sc) == [\"95-96\"]\n        assert not sc.eligible_photos(\"B\", \"95-96\")\n        out = h.admit.judge_at(sc, \"D\", h.FAMILY, h.LOADS, h.RUNGS, 0, \"max\", \"test\", 0.025,\n                               h.np.random.default_rng(71), chosen=model, band=\"95-96\")\n        status = h.admit.decide({\"D\": out}, 0)\n        print(\"global B\", out[\"b_photos\"], \"groups\", out[\"b_devices\"], \"test 95-96\", out[\"support\"][\"matched\"],\n              \"threshold\", out[\"threshold\"], \"FPR\", out[\"fpr\"], \"bound\", out[\"bound\"], status, out[\"reasons\"])\n        assert out[\"b_photos\"] == available and out[\"b_devices\"] == 40\n        assert out[\"threshold\"] == 0.1 and out[\"fpr\"] == 0.01\n        assert status == (\"pass\" if available == 1000 else \"inconclusive\")"
+          ],
+          "exitCode": 0,
+          "sha256": "b716c797ffd1e0ca3ea8c972530e7ec92889016b719fb3031995c16cb8a09909",
+          "elapsedSeconds": 16.973
+        },
+        {
+          "localLog": "final-baseline.log",
+          "command": [
+            "env",
+            "CUDA_VISIBLE_DEVICES=",
+            "/home/user/Documents/bip_tools/workingspace/uv/aud017-env/bin/python",
+            "-IB",
+            "docs/audits/harnesses/0.1.0/AUD-017/study_checks.py"
+          ],
+          "exitCode": 1,
+          "sha256": "52f2d8306b25141613b6a665b6dcb63798faadfb6f4fdff6bbc0e63be01a58b1",
+          "elapsedSeconds": 213.317
+        },
+        {
+          "localLog": "final-controls.log",
+          "command": [
+            "env",
+            "CUDA_VISIBLE_DEVICES=",
+            "/home/user/Documents/bip_tools/workingspace/uv/aud017-env/bin/python",
+            "-IB",
+            "docs/audits/harnesses/0.1.0/AUD-017/study_checks.py",
+            "StudyChecks.test_roster_identifiers_and_exposure_paths",
+            "StudyChecks.test_representatives_are_chosen_before_scores_and_exposure_follows_bytes",
+            "StudyChecks.test_score_grid_and_false_alarm_edges",
+            "StudyChecks.test_excess_can_reject_but_poor_support_cannot_admit",
+            "StudyChecks.test_partial_b_calibration_is_distinct_from_matched_a_support",
+            "StudyChecks.test_a_separate_quality_band_uses_global_b_calibration",
+            "StudyChecks.test_confirmation_stops_at_the_first_nonpass_and_respects_power",
+            "StudyChecks.test_confirmation_receipts_bind_test_rows_to_the_input_and_cohort"
+          ],
+          "exitCode": 0,
+          "sha256": "dea4771693c491be7f8f50b7d19ad971760136841b892239142bdbc09e598e64",
+          "elapsedSeconds": 60.052
+        }
+      ],
+      "priorAttempts": "The first server invocation lacked NumPy. A partial environment gave one failure and three errors in 28 tests; subprocess imports and the CPU training dependencies were incomplete. An early J-MiPOD invocation discovered zero tests (exit 5). An offline wheel attempt lacked jpeglib; initial wheel resolution and a torchvision lookup also failed. A model probe lacked timm. The later CPU environment used the listed package versions. An early nine-method harness had nine failed assertions, including JPEGs rejected for missing camera identity. A twelve-method revision had eleven, including an incorrect assumption that poor support overrules rejection. The fixtures gained camera EXIF and separate checks for rejection versus admission. The 13- and 15-method runs each had 13 failures; their five and seven controls passed separately. The final revision added the global B control and held the threshold fixed in the 999-photo case. Only the final script and its baseline above define the reproduction. None of these changes modified the study.",
+      "nativeNotes": [
+        "There is no separate `docs/audits/TARGETS.md`. The [study targets](#verification-targets), Cargo manifests and launch scripts identify native `x86_64-unknown-linux-gnu`, Linux 7.0.0-44-generic, little-endian, 64-bit pointers, default features and no custom target flags. The library has no external Cargo dependencies and forbids unsafe code. No project Rust unsafe block or foreign declaration was identified. The separate parser test package has its own lockfile; its dependencies are not part of the research library. Neither Python native extensions nor the production writer are covered by that statement.",
+        "The listed native commands exited 0 with dependencies present. The research and parser lockfiles respectively hash to `194e8f76aca7c949ed0697f0680766ae0c09485f559af6b6c20496dc24421533` and `ddbeb72f8da30e4d42800e2a90e14aa8d8b1df2bc63a79a780bf6b3d4bf5d155`. The SCA-DCTR example carries separate DDE Lab terms in [LICENSING.md](../tools/stego-next/LICENSING.md). No conclusion about redistribution rights follows from compilation.",
+        "**Partial dynamic check.** `MIRIFLAGS=-Zmiri-strict-provenance cargo +nightly-2026-12-06 miri test --locked --offline --manifest-path \"$crate/Cargo.toml\" --lib correlation_is_pearson_with_bounds` passed on the host, also with `-Zmiri-tree-borrows` added (one test each, 68 filtered out, 0.33 and 0.31 seconds of test time). A separate strict-provenance run of `effective_information_follows_the_paper_formula` was stopped after more than 20 minutes of interpreter time (1,277 seconds including setup, Cargo exit 101, `signal: 15, SIGTERM: termination signal`). It gave no Miri verdict. The native test and the independent numerical comparison answer different questions and do not replace that result."
+      ],
+      "roster": {
+        "rows": 29271,
+        "distinctPaths": 29271,
+        "distinctUrlOffsetPairs": 29271,
+        "exposedPaths": 510,
+        "primaryTrainAllowed": 28007,
+        "primaryTestOnly": 1039,
+        "diagnostic": 225,
+        "sha256": 12687,
+        "sha1": 1215,
+        "crc": 6998,
+        "sha256AndCrc": 1000,
+        "noReferenceDigestOrCrc": 9371
+      },
+      "dataAssessment": [
+        "The four lists contain 18,685, 1,219, 1,215 and 8,152 records. Their combined digest is `4aea0dd6ba32ed9f1f20fd877019e22e196c1262108e74c97a79ef6cd5a7cd6c`; the roster declaration hashes to `3700c66f425f6c7c0bc4af3debc8ea7dd3c31607f5263862933959267cd82269`. All 29,271 paths and all 29,271 `(URL, offset)` keys are distinct. All 510 paths in `exposed.json` occur in the lists. Before exclusions, the lists allow 28,007 primary entries to train, reserve 1,039 primary entries for test only and mark 225 as diagnostic. These are permissions, not the final split or proof that the pictures are unique.",
+        "| Available evidence | Rows | Interpretation |\n| --- | ---: | --- |\n| SHA-256 | 12,687 | No repeated value in this field |\n| SHA-1 | 1,215 | No repeated value in this field; not directly comparable to SHA-256 |\n| ZIP CRC | 6,998 | No repeated value in this field; 1,000 rows also carry SHA-256. CRC is not an identity proof. |\n| None of these fields | 9,371 | First-download receipts must establish the bytes for IMAGINE and Flickr |",
+        "For sources with unit identifiers, the table counts distinct device keys, not photographs, before any file exclusions. The role columns apply the normal device rules to these keys. VISION includes records reached through mixed lists. These are not the final counts after the census.",
+        "| Source | Paths | Unit keys | Training | A | B | Test |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: |\n| CSAFE | 6,998 | 60 | 40 | 4 | 4 | 12 |\n| VISION | 4,538 | 35 | 23 | 2 | 1 | 9 |\n| FloreView | 4,437 | 42 | 24 | 6 | 7 | 5 |",
+        "Elsewhere, a camera model is a proxy, not proof of a distinct physical camera. For the 8,152 Flickr entries, 6,662 accounts contribute at most two rows each. Normalizing whitespace and case gives 2,059 make/model keys, at most 40 rows per key. Applying `census.device_of` to the listed metadata gives 2,033 proxies; no listed account spans two proxies, eight proxies exceed 40 and the largest has 83. Section 5.1's survey cap is not a bound on the final device clusters. The historical count of 2,051 models and different-day sampling cannot be reconstructed from these fields alone.",
+        "Of the Flickr entries, 4,584 listed make/model pairs have a dictionary entry with no exclusion reason, 2,569 have no entry, 944 have unresolved identities and 55 have non-camera identities. These are row counts using the fields in the list, **not** predicted admissions or exclusions. `census.py:218–238` uses the downloaded EXIF and also checks dimensions and editing. Publish the actual mapping and counts before training.",
+        "| Boundary | What was checked | What remains unknown |\n| --- | --- | --- |\n| Census and prior exposure | `census.py:253–315` holds test-only keys out, excludes missing scene hashes and quarantines cross-part or cross-assessment groups. Six synthetic twins were quarantined. The alias check followed an equal file digest under a new path. | Missing historical contacts, unrecognized crops, re-encodings, camera aliases and the real quarantine counts |\n| Main fitting and screening | Ordinary and expanded positive caps skip the reserved paths. The two seed lists for a curve point must carry matching path digests. | Later scene overlap and actual minibatch membership are different questions; see FUN002 and FUN005. |\n| Development A | `train.py:581–598` selects train and A, leaving B and test out of the fit. Paired crops and augmentation share coordinates. Validation uses evaluation mode and restores training mode. A also chooses pooling, neighbours, seeds and finalists. | A is a selection set. Its best scores are not unbiased final performance estimates. A small B0 fit cannot establish B4 or SRNet convergence. |\n| Calibration B | Clean B sets the global threshold. At 1,000 available of 2,000 assigned B photos and 40 device groups the E calculation could pass; at 999 it could not. This is the absolute minimum in §9.2, not a violation of the 95% A/test pairing rule. | Missing selection maps can change the calibration mix. Report unavailable B cases by source and device. B also serves the prespecified neural null comparison. |\n| Confirmation | `base.representatives` fixes one path per scene and part before scores; a missing representative was not replaced. `seal.py` freezes the proposed comparisons. `confirmation.py` checks their scope and receipts. `admit.py:907–975` checks power and stops at the first non-pass. | No real seal, single-opening history, per-band counts, receipt set, achieved power or actual false-alarm corridor was available. |"
+      ],
+      "interpretation": [
+        "**What counts as independent.** Every crop, coefficient tensor, clean image, written version and score of one picture belongs to that picture. Sharing a cover across paired comparisons is intentional. The smaller learning lists are nested, and the same A data select several things. A device key shared by the common and reserved training lists is not by itself a test leak. A copy of an image used on both sides of a validation split is different: the detector has already seen its content. The census protects the broad roles when supplied with the scene inventory. The later splits in FUN002 do not inherit that protection.",
+        "**What each detector trains on.** In `gpu_stage.sh:160–202,270–300` the two B seeds and C start independent chains. The first stage uses 0.2. The second starts from the best first-stage weights and shuffles the available rows at 0.02, 0.05 and 0.1. Loads with more usable windows contribute more rows. Each fine-tune starts from the best second-stage weights, not from its neighbour. The smaller B runs pass the size restriction to both parent stages and the fine-tune. The early window diagnostic selects no test result: `main_variants.py:67–87` uses B1 validation windows to choose the curve family; `admit.py:350–456` measures the gain on matched whole photos.",
+        "`train.py:76–123,252–268,285–327,441–495,581–598` orders covers before their paired written versions and builds class labels in that order. It uses the same flip, rotation and crop for each pair. Unchanged random windows can supply extra clean negatives. The main training path excludes validation devices from those negatives and applies the same restricted path list on the smaller runs. The small CPU fit exercised the paired path, not the extra negatives, public starting weights or a complete training chain. Its B0 model and timm 1.0.32 are not the protocol's B4 and timm 1.0.31.",
+        "The classical judges start with the common census list, not the first successful writes. `dctr_judge.py:71–79,251–269,314–343,389–427` filters by training role, deduplicates changed luminance windows by path and coordinates within a variant, and checks the paired feature counts before fitting. Refusals and unavailable maps can leave different usable populations for D and E. Report the assigned, usable and actually fitted populations separately. This was a source trace, not a fit of the production ensembles.",
+        "**What is measured.** The primary unit is one preselected representative per recognized scene, not one window. The decision estimates detection excess on matched, successfully written and scored pairs. A low excess on that subset does not clear the missing photos. With 95% matched and a zero upper bound on that subset, assigning excess one to the missing 5% would give 5% overall, above the 2 percentage point tolerance. `judge_at` reports a missingness sensitivity calculation; `decide` does not gate on it. This is a limit on the population a claim can cover, not a claim that the missing cases have that excess.",
+        "**Calibration and uncertainty.** The harness checked strict thresholding at 99, 100, 101 and 200 observations. With all scores tied, the frozen threshold flagged none; fractional ROC ties gave both classes exactly 1%. The program resamples devices, keeps paired versions together and resamples B separately. At the fixed threshold it takes the larger of the bootstrap and the unequal-probability bound. The latter still needs independent representatives. The exact-1% ROC can reject a rung, not rescue a failing fixed-threshold bound. A large bound can reject even with inadequate support; inadequate support cannot turn a small bound into a pass. The development coverage diagnostic does not repeat model selection or prove coverage for a different device population. The curve margin is a heuristic, not a confidence interval.",
+        "**Confirmation control.** A separate synthetic fixture supplied a frozen proposal through 0.05, four judges and 2,000 rows each in A, B and test with 40 devices per part. With one separately eligible band the overall allocation was 0.025. The first rung passed, D rejected the second and the decision stopped with 0.01. The band had no proposal and inherited no result. Removing the first D score file made the first rung inconclusive. With projected power disabled there was neither a job nor an evaluated rung. Separately, the receipt reader collapsed an exact repeat and refused missing, conflicting, wrong-input, wrong-device and wrong-band rows. These exercise the decision and receipt readers, not the authorization to open a real test. Error allocation is per mode, not one joint 5% guarantee over every result in the study.",
+        "**JPEG and score lineage.** `make_stego.py:141–190,363–375` reopens the JPEG, checks dimensions, sampling and quantization, compares luminance changes, checks the recorded chroma count and length condition, and binds the JPEG, changes and finite selection map to file digests. The server tests include an altered map, asymmetric chroma and distinct writer outcomes. A structural read-back is not a separate extraction of the payload from every saved JPEG. The pinned writer, conversion of real camera files and equivalence of training tensors to production inference on those files still need an end-to-end run."
+      ],
+      "findings": [
+        {
+          "id": "AUD-017-FUN001",
+          "category": "FUN",
+          "kind": "finding",
+          "title": "Shards discard assigned photos",
+          "severity": "high",
+          "status": "open",
+          "releaseBlocking": true,
+          "blockingReason": "Yes. The documented multi-worker preparation does not preserve the assigned population.",
+          "location": "`server/make_stego.py:661–668,705–714`; `server/cpu_stage.sh:87–89,146,437–469`; `server/RUNPOD.md:116,170`.",
+          "reproduction": "Use `test_shards_partition_the_single_worker_assignment` with 12,000 eligible paths. Compare each worker's actual rows intersected with its allowed set to an independent SHA-256 partition of the unsharded set. Stop at writer dispatch.",
+          "expected": "The two shards are disjoint and their union equals the unsharded assignment. Screening splits 971/1,029 and main training 4,977/5,023.",
+          "observed": "Screening dispatched 1/0 and main training 0/0 eligible paths. The loop over `max_photos` overwrites the parsed worker count. The last cap, 2,000 or 10,000 here, becomes the modulus instead of 2.",
+          "impact": "Takeover repeats the same selection. Merging recorded work cannot recover paths never dispatched. This can waste a run or leave it without usable support. It does not show that the later support gates pass missing photos. An invocation without `--shard` avoids this defect.",
+          "evidence": "Actual planner arguments for `s1-keep2-0.02` and `m1ju-full-0.01`; no writer success or failure was simulated after dispatch.",
+          "recommendedFix": "Keep shard count and per-split cap separate. Reconcile the union of completed assignments against the independently frozen plan before feature extraction.",
+          "requiredVerification": "Compare exact path/variant sets for unsharded, 0/1, two and eight workers, mixed caps, reordered variants and interrupted takeover. Check for both omissions and duplicates."
+        },
+        {
+          "id": "AUD-017-FUN002",
+          "category": "FUN",
+          "kind": "finding",
+          "title": "Known scenes cross later training and screening boundaries",
+          "severity": "medium",
+          "status": "open",
+          "releaseBlocking": true,
+          "blockingReason": "Yes for independent screening and null evidence. The broad census split alone cannot establish those claims.",
+          "location": "`server/census.py:286–297`, `server/base.py:32–59`, `server/screen_cnn.py:38–60,90–101`, `server/screen.py:484–527,679–680`.",
+          "reproduction": "Run `test_screening_splits_exclude_recognized_fit_scenes`. Generate eight JPEGs in four pairs. Units 3 and 5 have byte-identical JPEGs and distinct device keys, both on the training side of screening. Use the actual scene and census programs, then vary the earlier hash prefix and inspect pilot and null assignments.",
+          "expected": "A scene used to fit a detector must not also supply independent validation or out-of-fold evidence. If the reserved sample is meant to contain other photographs, path aliases of the same picture cannot count as other photographs.",
+          "observed": "The group survived because both keys had the same census role and assessment flag. With 9,999 earlier paths, one twin entered the common list and the other screening. With 10,000 earlier paths both entered screening. The CNN pilot split assigned unit 3 to validation and unit 5 to fitting. No pilot training was performed. In a separate 82-pair null fixture, folds 1 and 2 each had the scene marker in training and scoring.",
+          "impact": "These are alternative assignments, not three simultaneous uses in one run. The pilot can select an epoch using familiar content, and the classical null CV is device-disjoint but not scene-disjoint. Sections 5.2 and 8.4 specify broad parts and device folds, not this stronger independence condition. Neither the size nor the direction of bias is known. No test-set crossover was demonstrated.",
+          "evidence": "The scene engine grouped the exact twins. Six cross-boundary controls were excluded. The pilot check inspects selected rows, not optimizer steps. The null check inspects generated matrices, not classifier accuracy. The separate CPU fit in FUN005 used different inputs.",
+          "recommendedFix": "Before scoring, bind the final roles to scene and byte identities as well as devices. Quarantine conflicts or use a prespecified representative without moving a held-out device into fitting. Recompute support after exclusions.",
+          "requiredVerification": "Require zero forbidden path, digest and recognized-scene intersections in the actual pilot inputs, each null fold, main versus reserved sets, A, B and test. Retest identical, near-identical and rotated files; review a sample of false matches and missed twins."
+        },
+        {
+          "id": "AUD-017-FUN003",
+          "category": "FUN",
+          "kind": "finding",
+          "title": "One pair can qualify the positive control",
+          "severity": "medium",
+          "status": "open",
+          "releaseBlocking": true,
+          "blockingReason": "Yes. A mandatory demonstration of detector competence can have no independent replication.",
+          "location": "`server/admit.py:331–345,608–629,788–819,833–851`; `server/seal.py:118–145`; protocol §§8.1 and 9.3.",
+          "reproduction": "Run `test_one_pair_cannot_establish_a_family_positive_control`. Supply 1,000 A and 1,000 B rows, 40 groups per half, 100 projected test groups, all four judges, a complete curve and the registered midpoint. At 0.2 supply just one separable pair per model, the same picture each time.",
+          "expected": "A control should demonstrate competence on adequate independent data before enabling a lower-load proposal. A bootstrap with one device cannot establish that.",
+          "observed": "The D control reported 1/1,000 matched, one device, TPR and AUC 1, error and its bootstrap upper endpoint 0. `judge_at` recorded inadequate support and zero false alarms. `development` passed the selected model's rows to `informative` without carrying over the support check. The control and power flags were true, the bracket was closed and `seal.plan` returned two GPU jobs and one CPU job for 0.01.",
+          "impact": "The weak control removes a real prerequisite for another rung. It does not admit the deficient 0.2 rung. The lower rung had 1,000 pairs per judge. This is a decision-layer reproduction, not a complete seal, writer run or test result. The protocol lists performance criteria without a separate minimum for this control.",
+          "evidence": "`control_case` runs the unrelaxed development calculation including the coverage bootstrap; no threshold, score estimator or gate was replaced. The one-device bootstrap keeps resampling the same pair. Setting the positive score equal to its cover alone made D uninformative. That last contrast tests the control statistic, not a second full development run.",
+          "recommendedFix": "Prespecify adequate paired-photo and device support for the positive control and enforce it before computing informativeness. Report control denominators and the reason for an inconclusive control separately from rejection of the high load.",
+          "requiredVerification": "Repeat with one device, 29/30 devices, 949/950 of 1,000 pairs, no competent judge and a well-supported competent judge. Only sufficient evidence should enable an otherwise valid plan."
+        },
+        {
+          "id": "AUD-017-FUN004",
+          "category": "FUN",
+          "kind": "finding",
+          "title": "Unconverged fine-tunes can supply the learning margin",
+          "severity": "medium",
+          "status": "open",
+          "releaseBlocking": true,
+          "blockingReason": "Yes for using the learning margin. Its inputs can include a point that stopped before the prescribed plateau.",
+          "location": "`server/gpu_stage.sh:168–200,280–296`, `server/train.py:495–534`, `server/admit.py:386–456,625–629,777–781,907–912`.",
+          "reproduction": "Run `test_curve_requires_completed_fine_tunes`. Use matching score support for 100 A representatives, three sizes, two seeds and two loads. Mark all four 5,000-photo records `max epochs` with `plateau_reached=false`.",
+          "expected": "Apply the fine-tune validity rule to every required point, or explicitly define and justify a different stopping criterion for the curve before training.",
+          "observed": "The four limited runs still contributed to the three-point curve. Equal detection rates produced margin 0, not a missing-margin error. Ordinary selected B/C models have a stopping check in `judge_at`; `margin` checks the names, sizes, seed lists and support but not the stop reason.",
+          "impact": "A weak point can distort the gain in either direction. The example demonstrates acceptance of the inputs, not that convergence would have changed this particular margin. The protocol's curve checklist does not repeat §8.1's plateau requirement. The gap matters because one margin applies across families and bands.",
+          "evidence": "The synthetic curve used the registered family. This is distinct from AUD-016-FUN012 (family selection) and AUD-005-FUN003 (expanded training size).",
+          "recommendedFix": "Require explicit, consistent convergence evidence for all twelve contributing fits before using a margin. Keep unfinished points descriptive.",
+          "requiredVerification": "Vary each size, seed and load through convergence, epoch limit, time guard and missing or contradictory metadata. Verify that an invalid margin cannot generate a proposal or authorize confirmation."
+        },
+        {
+          "id": "AUD-017-FUN005",
+          "category": "FUN",
+          "kind": "finding",
+          "title": "Training receipts count photos the optimizer never saw",
+          "severity": "medium",
+          "status": "open",
+          "releaseBlocking": true,
+          "blockingReason": "Yes for claims about actual training support and equality of the two seeds' fitted populations.",
+          "location": "`server/train.py:395–406,463–496,532–539,617–624`; `server/admit.py:396–426`; `server/final_report.py:498–525`.",
+          "reproduction": "Run `test_cpu_fit_uses_training_pairs_and_only_a_for_epoch_selection`. Present three fit photos with one pair each, one A photo, a B photo and a test photo. Train a CPU EfficientNet-B0 for one epoch with batch size two.",
+          "expected": "The input list can contain three photos. An actual exposure count or digest must describe the photos in optimizer steps and cannot exceed the processed pair count in this fixture.",
+          "observed": "The receipt validated. One step processed two pairs, but `photos.train` was three. Shuffling drops the last incomplete batch; `train_ids` hashes the eligible list, not the observed indices. The validation list contained only A.",
+          "impact": "An eligible-list digest cannot prove that the same photos contributed under two seeds. More epochs may cover the remainder, but the receipt does not show that. This is not the zero-step case in AUD-008-FUN007, and the example does not quantify the discrepancy in a full run.",
+          "evidence": "The real training CLI recorded `processed_pairs=2`, `optimizer_steps=1`, three training inputs and one validation input. The selected checkpoint in this one-epoch example cannot have seen all three pairs.",
+          "recommendedFix": "Keep separate assigned, usable and actually consumed sets. Record the distinct paths consumed up to the selected checkpoint, including a separate account of clean negatives, or ensure complete exposure and prove it.",
+          "requiredVerification": "Exercise incomplete and exact batches, repeated windows per photo, two seeds, early stopping and a best epoch preceding the last epoch. Compare receipts, curve eligibility and the final report to independently recorded sample indices."
+        },
+        {
+          "id": "AUD-017-API001",
+          "category": "API",
+          "kind": "finding",
+          "title": "A checked main manifest can reuse the screening set",
+          "severity": "medium",
+          "status": "open",
+          "releaseBlocking": true,
+          "blockingReason": "Yes for imported or edited manifests. The ordinary positive, uniform generator output did not exhibit this overlap.",
+          "location": "`server/main_variants.py:24–64,107–118,133–137`; `server/base.py:470–481`; `server/cpu_stage.sh:51–55`; `server/train.py:581–598`; `server/seal.py:275–280`.",
+          "reproduction": "Run `test_main_caps_cannot_reuse_the_screening_paths`. In a generated declaration change one training cap to 2,500, then to zero, keeping the others at 10,000. Call the same validator as `--check`.",
+          "expected": "Require one explicit, positive, common main training cap and exclude every reserved path even on expansion.",
+          "observed": "Both edits passed. For zero, `base.capped` returns all training paths before the reservation check. In the 12,000-path fixture this included all 2,000 reserved paths. The ordinary 10,000 and expanded 20,000 caps included none.",
+          "impact": "An altered declaration can change the training population or reuse screening paths. The generator refuses a zero command-line count, but the checked-file route does not. `bracket.py` can detect differing caps later; it is not a prerequisite for initial preparation. No production overlap is asserted.",
+          "evidence": "The defect is validation of supplied manifests, distinct from the ordinary expansion fixed after AUD-005-FUN004.",
+          "recommendedFix": "Validate the complete cap schema and equality across the declared variants before any writing and again when sealing. Keep the screening exclusion independent of the cap sentinel.",
+          "requiredVerification": "Reject missing, zero, negative, non-integer and inconsistent caps; compare ordinary and expanded lists after refusals and under each supported shard layout."
+        },
+        {
+          "id": "AUD-017-API002",
+          "category": "API",
+          "kind": "finding",
+          "title": "A checked competition can omit the standard finalist",
+          "severity": "medium",
+          "status": "open",
+          "releaseBlocking": true,
+          "blockingReason": "Yes for a comparison using an independently supplied manifest that omits the prespecified competitor.",
+          "location": "`server/main_variants.py:24–64,126–149`, `server/admit.py:1061`, `server/seal.py:275–280`; protocol §4.4 and the version 3.9 standard comparison.",
+          "reproduction": "In `test_standard_family_cannot_disappear_from_the_competition`, remove `m1ju-full` and its variants from a two-family declaration. Separately leave it present with the legacy `reference` flag.",
+          "expected": "Require standard J-UNIWARD as a competing finalist. The optional `compare_reference` report is a separate choice.",
+          "observed": "Both declarations validated. The admission CLI filters out `reference` families. The default generator does add the competitor.",
+          "impact": "An internally consistent imported package can define a narrower competition than the study promises. Package hashes prove which declaration ran, not that it contained every required competitor. No claim is made that every malformed package would pass all later stages.",
+          "evidence": "Both `check_manifests` calls returned normally. Earlier disputes over whether the standard could win (AUD-013-FUN005 and AUD-015-FUN007) are resolved by the current protocol; this defect concerns its omission.",
+          "recommendedFix": "Require exactly one ordinary standard family, reject retired role flags and check the frozen competitor set against the screening decision.",
+          "requiredVerification": "Exercise both omissions through packaging, preparation and sealing. Keep a valid standard family eligible with and without the optional comparison report."
+        },
+        {
+          "id": "AUD-017-API003",
+          "category": "API",
+          "kind": "finding",
+          "title": "Unregistered subdivisions pass the bracket checks",
+          "severity": "medium",
+          "status": "open",
+          "releaseBlocking": true,
+          "blockingReason": "Yes for a manually refined ladder. The tested hypotheses must follow the prospectively specified rule.",
+          "location": "`server/main_variants.py:17–23,39–41,98–101,118–137`, `server/admit.py:652–667`, `server/bracket.py:58–84`, `server/seal.py:147–162`; protocol §§5.2 and 9.3.",
+          "reproduction": "Run `test_only_registered_subdivisions_can_close_the_bracket`. Give the original ladder a pass at 0.01 followed by failures. Compare its requested midpoint to `--extra-rungs 0.011,0.012,0.013` and then `--check`.",
+          "expected": "One subdivision at 0.0141 for this interval, justified by a prior overall or band-specific development result.",
+          "observed": "All three in-range additions were generated and validated. An intervening non-ladder point prevents further subdivision in `bracket`; `open_rungs` checks outstanding scores, not the origin of the extra loads.",
+          "impact": "Direct CLI input can change the hypothesis grid, neighbourhoods and passing prefix. The normal `bracket.py` path uses the actual proposals. The old out-of-range examples 0.001 and 0.3 from AUD-016-FUN010 now fail as intended.",
+          "evidence": "Two real CLI calls produced a checked eight-rung family; the independent comparison used the production bracket proposal and a fixed expected midpoint.",
+          "recommendedFix": "Validate the union of permitted overall and band additions against the preceding frozen development record and the original intervals, not just the endpoints.",
+          "requiredVerification": "Accept a requested midpoint once, including a band-only request. Refuse arbitrary, repeated, unrequested and second-generation subdivisions before training or test opening."
+        },
+        {
+          "id": "AUD-017-DOC001",
+          "category": "DOC",
+          "kind": "finding",
+          "title": "The screening instructions promise automatic batch splitting",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": "No. The mismatch affects capacity planning, not a demonstrated score change.",
+          "location": "`server/screen_gpu.sh:8,68`, `server/screen_cnn.py:101,147`, `server/train.py:436–456,479–488,506`, `PROTOCOL.md:473–474,1253`.",
+          "reproduction": "Trace the batch argument into the training step and the `chunks` field back into the pilot.",
+          "expected": "The instructions describe the actual fixed-batch policy and how to handle an out-of-memory stop.",
+          "observed": "The shell header says the batch is halved as needed. Training makes a full forward pass. `chunks` starts at one and is not increased. The helper splitting batches is used in scoring. The protocol also mentions both emergency splitting and fixed batches.",
+          "impact": "A pilot operator can expect automatic recovery and interpret a constant field as proof of adaptive behaviour. No CUDA out-of-memory event was induced.",
+          "evidence": "Static argument, step and pilot-record trace.",
+          "recommendedFix": "Document the fixed batch and restart policy consistently; do not change a frozen recipe implicitly.",
+          "requiredVerification": "Check the manual, shell help and pilot record together in a controlled capacity rehearsal."
+        },
+        {
+          "id": "AUD-017-DOC002",
+          "category": "DOC",
+          "kind": "finding",
+          "title": "The population counts and external test instructions disagree with the roster",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": "No. The current executable split is identifiable from the roster and census.",
+          "location": "`PROTOCOL.md:311–324,393–394,662,687–691,722,891`; `server/source-roster.json`; `server/census.py:218–229,253–270`.",
+          "reproduction": "Count FloreView unit prefixes in both the URL and the path and compare them with `census.device_of`. Follow the reference from the power paragraph in §9.3 to the external test in §5.3, then compare the version 3.8 amendment and the source roles.",
+          "expected": "A single instruction identifies the population to report and distinguishes any future external validation set from the independent detector control in §10.",
+          "observed": "Section 5.1 lists 46 FloreView devices. Its 4,437 paths contain 42 distinct unit keys. Section 9.3 asks for a separate report on the external cohort from §5.3. Section 5.3 explicitly withdraws that test. The expansion paragraph in §9.3 still cites the pre-Flickr 21,119 paths as the entire inventory. Section 5.1 and the four manifests count 29,271. Eligible Flickr photos enter the ordinary device split. The BOSSbase/BOWS2 control is separate and deferred.",
+          "impact": "A reader can treat a source already in the inventory as a second evaluation population or expect an external replication that the current study cannot supply.",
+          "evidence": "The URL, path and computed key agree for every FloreView entry, with 76–108 rows per key. This does not establish the number of units available in the upstream dataset. The roster includes all 8,152 Flickr entries. The split code has no external Flickr role, and the external-control preflight refused to run.",
+          "recommendedFix": "Distinguish upstream device counts from units represented in the frozen lists. Remove the obsolete reporting instruction or make it conditional on a future, prospectively defined external cohort. Use the current census, not either raw list total, to assess whether training can expand to 20,000 photos. Distinguish a new evaluation population from a detector control.",
+          "requiredVerification": "Reconcile the source table, power rule, operator guide and report headings against the same frozen list of populations."
+        },
+        {
+          "id": "AUD-017-DOC003",
+          "category": "DOC",
+          "kind": "finding",
+          "title": "The decision record describes a different calibration rule",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": "No for protocol 3.9. Its primary rule and the implementation agree.",
+          "location": "`DECISIONS.md:53` (D4), `PROTOCOL.md:621–626,686`, `server/admit.py:494–507,615–623,895–904`, `CHANGES.md:177`.",
+          "reproduction": "Run `test_a_separate_quality_band_uses_global_b_calibration`. Give judge D 2,000 matched test pairs in 95–96 and 1,000 clean calibration photos in 97–98, with 40 device keys per part. No calibration photo is in 95–96.",
+          "expected": "Distinguish the global B minimum from eligibility for a separate decision, which depends on test representatives and devices in that band.",
+          "observed": "D4 describes a separate B threshold and a minimum of 1,000 clean B photos from 30 devices per band. It marks the minimum as implemented. Section 9.2 and `judge_data` use clean B across bands. D passed at threshold 0.1 and 1% false alarms with no in-band B images.",
+          "impact": "Following D4 would change how a replication handles sparse bands and could change which results it calls inconclusive. This case exercises one judge with zero margin, not the four-judge confirmation.",
+          "evidence": "Removing one high B score kept the threshold, false-alarm rate and upper bound (0.01055912) unchanged. At 999 global B photos the only reason for an inconclusive result was insufficient B support. D4 cites AUD-016-FUN005, which concerned the primary operating point of targeted diagnostics, not per-band calibration.",
+          "recommendedFix": "State the global rule in D4. If per-band calibration is a future proposal, label it as such and define the change before opening the test.",
+          "requiredVerification": "Compare the decision record, preflight and reported denominators with and without in-band B photos. Vary calibration support separately from eligibility for a band decision."
+        },
+        {
+          "id": "AUD-017-ARC001",
+          "category": "ARC",
+          "kind": "finding",
+          "title": "Study readers rely on implicit file cleanup",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": "No. No exhaustion or lost data was observed.",
+          "location": "`server/base.py:132`, `server/admit.py:294`, `server/make_stego.py:680,688`.",
+          "reproduction": "Run the audit tests under CPython 3.14 with the default unittest resource warnings.",
+          "expected": "Census, model metadata and variant readers close when parsing finishes, including on a parsing error.",
+          "observed": "`ResourceWarning: unclosed file` identified the readers passed directly to `csv.DictReader` and `json.load`.",
+          "impact": "Cleanup depends on object finalization. Warnings obscure diagnostics in repeated analyses; these warnings alone do not show sustained descriptor growth.",
+          "evidence": "Both the full run and the passing controls emitted warnings. The controls reproduced the census warning independently.",
+          "recommendedFix": "Scope the readers with context managers and finish iteration inside those scopes.",
+          "requiredVerification": "Repeat successful and malformed-input reads with resource warnings enabled and check that these sites emit none."
+        }
+      ],
+      "observations": [],
+      "remediation": [
+        {
+          "id": "AUD-017-FUN001",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "No study change or fix verification in this round."
+        },
+        {
+          "id": "AUD-017-FUN002",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "No study change or fix verification in this round."
+        },
+        {
+          "id": "AUD-017-FUN003",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "No study change or fix verification in this round."
+        },
+        {
+          "id": "AUD-017-FUN004",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "No study change or fix verification in this round."
+        },
+        {
+          "id": "AUD-017-FUN005",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "No study change or fix verification in this round."
+        },
+        {
+          "id": "AUD-017-API001",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "No study change or fix verification in this round."
+        },
+        {
+          "id": "AUD-017-API002",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "No study change or fix verification in this round."
+        },
+        {
+          "id": "AUD-017-API003",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "No study change or fix verification in this round."
+        },
+        {
+          "id": "AUD-017-DOC001",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "No study change or fix verification in this round."
+        },
+        {
+          "id": "AUD-017-DOC002",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "No study change or fix verification in this round."
+        },
+        {
+          "id": "AUD-017-DOC003",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "No study change or fix verification in this round."
+        },
+        {
+          "id": "AUD-017-ARC001",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "No study change or fix verification in this round."
+        }
+      ],
+      "grants": [
+        {
+          "location": "`source_roster.py`, `fetch_photos.py`",
+          "grant": "Registered network inputs and first-download receipts",
+          "purpose": "Acquire the declared bytes",
+          "admits": "A source can change what it serves before the first receipt",
+          "narrowestForm": "Read only listed sources, then retain verified content locally",
+          "whyNoNarrower": "Some inputs have no reference digest",
+          "order": "Verify the lists before acquisition and the receipts before reuse. First acquisition cannot prove historical identity.",
+          "findingId": null
+        },
+        {
+          "location": "`census.py`, `scenes.py`, `base.py`",
+          "grant": "Access to originals, EXIF and scene identities",
+          "purpose": "Assign whole devices and resolve duplicates",
+          "admits": "Metadata can identify sources and can group unrelated cameras together",
+          "narrowestForm": "Keep raw metadata in the study workspace and report aggregate counts",
+          "whyNoNarrower": "Path names alone cannot resolve devices or scenes",
+          "order": "Quarantine before selection. The later roles still need a second intersection check (FUN002).",
+          "findingId": "AUD-017-FUN002"
+        },
+        {
+          "location": "`make_stego.py`, `cpu_stage.sh`, `import_share.py`",
+          "grant": "Writer subprocesses and shard staging",
+          "purpose": "Prepare and recover independent assignments",
+          "admits": "Temporary files and partial records may outlive a worker",
+          "narrowestForm": "Per-worker staging and a single verified merge",
+          "whyNoNarrower": "Restart needs persistent completed work",
+          "order": "Assign before dispatch, fence before takeover and verify before import. Merging cannot certify assignment completeness (FUN001).",
+          "findingId": "AUD-017-FUN001"
+        },
+        {
+          "location": "`watch.sh`, `train.py`, `gpu_stage.sh`",
+          "grant": "Installed wheels, checkpoints, workers and compute devices",
+          "purpose": "Fit and resume detectors",
+          "admits": "The runtime can use the resources visible to its job and retain intermediate models",
+          "narrowestForm": "Isolated pinned environments, local verified weights, assigned devices and bounded jobs",
+          "whyNoNarrower": "A resumed fit needs its dependencies and parent state",
+          "order": "Check identities before reuse. A file receipt does not prove which samples contributed (FUN005).",
+          "findingId": "AUD-017-FUN005"
+        },
+        {
+          "location": "`seal.py`, `confirm_stage.sh`, `confirmation.py`",
+          "grant": "Read development artifacts and append authorized scores",
+          "purpose": "Evaluate the frozen proposal once",
+          "admits": "Access to the same storage permits reading more than the declared comparisons",
+          "narrowestForm": "Independently retain the seal and restrict scoring to its job and cohort",
+          "whyNoNarrower": "Confirmation needs the original files and frozen models",
+          "order": "Record before opening, check before scoring, verify receipts before decision. A local digest is not an independent timestamp or access log.",
+          "findingId": null
+        },
+        {
+          "location": "`pack_results.sh`, `fetch_results.sh`, `science_index.py`",
+          "grant": "Archive transfer, extraction and acknowledgement",
+          "purpose": "Preserve results beyond the computation",
+          "admits": "A locally consistent archive can still omit evidence never inventoried",
+          "narrowestForm": "Separate destination, trusted package manifest and independent expected-output list",
+          "whyNoNarrower": "The consumer must read and retain the relevant evidence",
+          "order": "Verify archive and members, then scientific inventory, before acknowledgement. Retain source storage until independently reconciled.",
+          "findingId": null
+        },
+        {
+          "location": "`provider.sh`, `run_stage.sh`, `watch.sh`",
+          "grant": "Process supervision and provider lifecycle",
+          "purpose": "Limit runaway work and costs",
+          "admits": "Stopping an instance affects other work and does not settle storage charges",
+          "narrowestForm": "Local study processes only while the spending hold applies",
+          "whyNoNarrower": "Worker supervision is needed even without a provider",
+          "order": "Check local-stage eligibility before launch. No remote permission or billing behavior was exercised.",
+          "findingId": null
+        }
+      ],
+      "followUp": [
+        "No study code, existing tests, input lists or model files were changed. No finding in this round is fixed or verified. The [change journal](../CHANGES.md#aud-016-remediation) describes work after the prior audit; this round checked examples such as the first-download receipt, model lineage and out-of-range ladder refusals rather than awarding blanket closure. The combined register counts findings, not informational observations such as AUD-015-DOC003, which records verification on `13b4e99b` in the JSON companion. No hardware or scientific result from an earlier snapshot is counted as a new result.",
+        "",
+        "Before spending a training budget or opening confirmation:",
+        "",
+        "1. Freeze the intended photo-by-variant inventory independently of the writer. Compare the dispatched, completed, refused, failed and missing sets, including interrupted shard recovery. Reconcile by **identity**, not just count.",
+        "2. On the actual downloaded originals, join the photo digests, scene clusters, exposure register, device mapping and all final roles. Report forbidden intersections by path, bytes, scene and device **where device separation is required**. Include clean negatives, every pilot split and null fold, A, B and the sealed test. Retain counts before and after exclusion, by source, device and quality band. Review uncertain scene matches without looking at detector results.",
+        "3. Freeze the competitors and the allowed bracket refinements. Define control support and curve convergence before inspecting outcomes. Compare the actual exposure through each selected checkpoint with the intended populations. Publish the denominators of every gate, including unavailable B scores.",
+        "4. Rehearse the pinned writer and full detector chains on authorized non-test inputs with the deployment hardware and weights. Verify training, inference and export decisions at the frozen thresholds. Check the independent artifact inventory and record the development seal outside the run before a single scientific opening."
+      ],
+      "limitations": "The assignment and decision failures are sufficient for **FAIL** without assuming that any real photograph leaked. The available photographs were generated by the harness. The original corpus, scene review, rights clearance, full eligible census, pretrained production weights, writer rehearsal, calibrated ONNX parity, CUDA runs, final archive, enforced provider budget and independent opening history remain unverified. Other architectures, sanitizer runs, full reference replays and release checks were not performed. Neither the projection nor the small CPU examples estimate real-world detector performance. Keep the source volume, withhold calibrated models and do not publish a confirmed limit from this evidence."
     }
   ],
   "register": [
@@ -28946,6 +30277,186 @@
       "fixCommits": [],
       "verificationCommit": null,
       "statusFrom": "AUD-016"
+    },
+    {
+      "id": "AUD-017-FUN001",
+      "severity": "high",
+      "title": "Shards discard assigned photos",
+      "evidence": "Two capped assignments",
+      "status": "open",
+      "foundIn": {
+        "auditId": "AUD-017",
+        "commit": "dcb643718d641143d311d401170fe6906c9f7043",
+        "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "statusFrom": "AUD-017"
+    },
+    {
+      "id": "AUD-017-FUN002",
+      "severity": "medium",
+      "title": "Known scenes cross later training and screening boundaries",
+      "evidence": "JPEG twins and fold matrices",
+      "status": "open",
+      "foundIn": {
+        "auditId": "AUD-017",
+        "commit": "dcb643718d641143d311d401170fe6906c9f7043",
+        "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "statusFrom": "AUD-017"
+    },
+    {
+      "id": "AUD-017-FUN003",
+      "severity": "medium",
+      "title": "One pair can qualify the positive control",
+      "evidence": "Four-judge development plan",
+      "status": "open",
+      "foundIn": {
+        "auditId": "AUD-017",
+        "commit": "dcb643718d641143d311d401170fe6906c9f7043",
+        "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "statusFrom": "AUD-017"
+    },
+    {
+      "id": "AUD-017-FUN004",
+      "severity": "medium",
+      "title": "Unconverged fine-tunes can supply the learning margin",
+      "evidence": "Twelve curve records",
+      "status": "open",
+      "foundIn": {
+        "auditId": "AUD-017",
+        "commit": "dcb643718d641143d311d401170fe6906c9f7043",
+        "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "statusFrom": "AUD-017"
+    },
+    {
+      "id": "AUD-017-FUN005",
+      "severity": "medium",
+      "title": "Training receipts count photos the optimizer never saw",
+      "evidence": "CPU fit and receipt",
+      "status": "open",
+      "foundIn": {
+        "auditId": "AUD-017",
+        "commit": "dcb643718d641143d311d401170fe6906c9f7043",
+        "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "statusFrom": "AUD-017"
+    },
+    {
+      "id": "AUD-017-API001",
+      "severity": "medium",
+      "title": "A checked main manifest can reuse the screening set",
+      "evidence": "Zero and unequal caps",
+      "status": "open",
+      "foundIn": {
+        "auditId": "AUD-017",
+        "commit": "dcb643718d641143d311d401170fe6906c9f7043",
+        "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "statusFrom": "AUD-017"
+    },
+    {
+      "id": "AUD-017-API002",
+      "severity": "medium",
+      "title": "A checked competition can omit the standard finalist",
+      "evidence": "Missing and reference-only cases",
+      "status": "open",
+      "foundIn": {
+        "auditId": "AUD-017",
+        "commit": "dcb643718d641143d311d401170fe6906c9f7043",
+        "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "statusFrom": "AUD-017"
+    },
+    {
+      "id": "AUD-017-API003",
+      "severity": "medium",
+      "title": "Unregistered subdivisions pass the bracket checks",
+      "evidence": "Extra-rung CLI and bracket",
+      "status": "open",
+      "foundIn": {
+        "auditId": "AUD-017",
+        "commit": "dcb643718d641143d311d401170fe6906c9f7043",
+        "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "statusFrom": "AUD-017"
+    },
+    {
+      "id": "AUD-017-DOC001",
+      "severity": "low",
+      "title": "The screening instructions promise automatic batch splitting",
+      "evidence": "Training call path",
+      "status": "open",
+      "foundIn": {
+        "auditId": "AUD-017",
+        "commit": "dcb643718d641143d311d401170fe6906c9f7043",
+        "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "statusFrom": "AUD-017"
+    },
+    {
+      "id": "AUD-017-DOC002",
+      "severity": "low",
+      "title": "The population counts and external test instructions disagree with the roster",
+      "evidence": "Four manifests, device keys and protocol sections 5 and 9.3",
+      "status": "open",
+      "foundIn": {
+        "auditId": "AUD-017",
+        "commit": "dcb643718d641143d311d401170fe6906c9f7043",
+        "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "statusFrom": "AUD-017"
+    },
+    {
+      "id": "AUD-017-DOC003",
+      "severity": "low",
+      "title": "The decision record describes a different calibration rule",
+      "evidence": "Global B threshold with no in-band calibration photos",
+      "status": "open",
+      "foundIn": {
+        "auditId": "AUD-017",
+        "commit": "dcb643718d641143d311d401170fe6906c9f7043",
+        "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "statusFrom": "AUD-017"
+    },
+    {
+      "id": "AUD-017-ARC001",
+      "severity": "low",
+      "title": "Study readers rely on implicit file cleanup",
+      "evidence": "Python resource warnings",
+      "status": "open",
+      "foundIn": {
+        "auditId": "AUD-017",
+        "commit": "dcb643718d641143d311d401170fe6906c9f7043",
+        "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "statusFrom": "AUD-017"
     }
   ]
 }

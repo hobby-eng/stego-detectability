@@ -11,7 +11,7 @@ Stego Detectability is a research toolkit for training and evaluating steganalys
 > The JPEG protocol is provisional, and the latest prelaunch audit places the full experiment, deletion of its source volume,
 > calibrated model distribution and publication of confirmed results on hold. No trained detector or confirmed payload limit accompanies this snapshot.
 > [JPEG XL research](research/jxl/README.md) records hypotheses, preliminary observations and a review of prior work.
-> See the [JPEG study status](studies/jpeg/README.md#status) and [prelaunch audit](studies/jpeg/audits/0.1.0.md#aud-016).
+> See the [JPEG study status](studies/jpeg/README.md#status) and [prelaunch audit](studies/jpeg/audits/0.1.0.md#aud-017).
 
 [Python study code](studies/jpeg/server/) · [Rust research helpers](studies/jpeg/tools/stego-next/src/) · [Manual run guide](studies/jpeg/RUN.md) · [Documentation index](docs/README.md)
 

@@ -17,6 +17,7 @@ __pycache__/
 /weights/
 /studies/*/weights/
 /studies/*/results/
+/docs/audits/*-evidence/
 .pack-*/
 
 /.local/
