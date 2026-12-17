@@ -2,7 +2,7 @@
 
 The JPEG study keeps its version record and [JSON register](../../studies/jpeg/audits/json/0.1.0.json) together. Rounds 1–16 identify source snapshots rather than reviewed Git commits. Their original verdicts do not describe the status of every later revision.
 
-[AUD-017](../../studies/jpeg/audits/0.1.0.md#aud-017) records 12 findings: 1 high, 7 medium and 4 low. [AUD-018](../../studies/jpeg/audits/0.1.0.md#aud-018) records 18 new findings and leaves the experiment on hold. The [CPU checks](harnesses/0.1.0/AUD-017/README.md) reproduce failures in assignment, training and evaluation without opening the held-out test.
+[AUD-017](../../studies/jpeg/audits/0.1.0.md#aud-017) records 12 findings: 1 high, 7 medium and 4 low. [AUD-018](../../studies/jpeg/audits/0.1.0.md#aud-018) records 18 new findings and leaves the experiment on hold. [AUD-019](../../studies/jpeg/audits/0.1.0.md#aud-019) stopped before its report. [AUD-020](../../studies/jpeg/audits/0.1.0.md#aud-020), the full audit of `aa81b0c`, records 58 findings (1 high, 7 medium, 50 low) and verifies fourteen AUD-018 fixes; its [checks](harnesses/0.1.0/AUD-020/README.md) reproduce the findings it can on synthetic data. The [CPU checks](harnesses/0.1.0/AUD-017/README.md) reproduce failures in assignment, training and evaluation without opening the held-out test.
 
 | Audit | Version | Completed (UTC) | Reviewed commit | Verdict |
 | --- | --- | --- | --- | --- |
@@ -24,3 +24,5 @@ The JPEG study keeps its version record and [JSON register](../../studies/jpeg/a
 | [AUD-016](../../studies/jpeg/audits/0.1.0.md#aud-016) | [0.1.0](../../studies/jpeg/audits/0.1.0.md) | 2026-12-11 | not recorded | FAIL |
 | [AUD-017](../../studies/jpeg/audits/0.1.0.md#aud-017) | [0.1.0](../../studies/jpeg/audits/0.1.0.md) | 2026-12-16 | `dcb6437` | FAIL |
 | [AUD-018](../../studies/jpeg/audits/0.1.0.md#aud-018) | [0.1.0](../../studies/jpeg/audits/0.1.0.md) | 2026-12-17 | `9e01047` | FAIL |
+| [AUD-019](../../studies/jpeg/audits/0.1.0.md#aud-019) | [0.1.0](../../studies/jpeg/audits/0.1.0.md) | 2026-12-17 | `3c00ea4` | STOPPED |
+| [AUD-020](../../studies/jpeg/audits/0.1.0.md#aud-020) | [0.1.0](../../studies/jpeg/audits/0.1.0.md) | 2026-12-17 | `aa81b0c` | FAIL |
