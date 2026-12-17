@@ -278,6 +278,20 @@ class FlickrOriginalTests(unittest.TestCase):
                 self.assertEqual(get(row, directory, []), "new")
                 self.assertEqual(fetch.call_count, 6)
 
+    def test_a_file_of_another_size_is_refused_before_the_full_decode(self):
+        from fetch_photos import Permanent, get
+
+        with TemporaryDirectory() as directory:
+            def downloaded(row, target, resolve, dest):
+                return str(jpeg(target + ".part", (64, 48)))
+
+            with patch("fetch_photos.fetch_http", side_effect=downloaded), \
+                    patch("fetch_photos.decodes", side_effect=AssertionError("full decode reached")), \
+                    patch("fetch_photos.time"):
+                with self.assertRaises(Permanent) as caught:
+                    get(flickr_row("1", width=32, height=24), directory, [])
+            self.assertEqual(caught.exception.reason, "not-original")
+
     def test_rows_without_a_size_are_not_checked_and_exif_is_read_in_both_orders(self):
         from fetch_photos import camera_tags, original_problem
 

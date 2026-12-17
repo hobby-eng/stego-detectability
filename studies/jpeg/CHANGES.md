@@ -317,6 +317,27 @@ AUD-011-FUN002 (σ variants receive a third of a candidate's training pairs in t
 
 The checks use generated data on a CPU. They do not exercise real photos, CUDA training or a provider run.
 
+## Follow-up review of 17 December 2026
+
+An unfinished review of `3c00ea4` left a list of suspected defects and no report. Each was checked on its own; one, about trailing bytes in the probes' fixture reader, does not hold (the reader refuses a trailing byte, and a test shows it), and path aliases do not occur in the frozen lists. The rest are fixed:
+
+| Problem | Change |
+| --- | --- |
+| The finalist check trusted the screening summary's own fields: a summary with no, one, a repeated or three Mode 1 finalists, with keep2 or full, or with a J-MiPOD finalist on another profile, was taken as the decision. | `screened_finalists` refuses a summary whose finalists break the rule of section 4.4: two distinct Mode 1 finalists other than keep2 and full (a σ variant of full competes), the J-MiPOD finalist on one of their base profiles, and a Mode 2 finalist of the binary coder. |
+| Binary STC reported a feasible embedding infeasible when the finite costs summed past `f64::MAX`; `columns` panicked for a count no vector can hold. | When the cheapest path itself sums past `f64::MAX`, the embedding is repeated with every cost divided by a power of two, which is exact for normal costs; otherwise nothing changes. The count is refused as an input error, and an allocation the system refuses as out of memory. |
+| The fetcher fully decoded a Flickr file before refusing it for its size or missing EXIF. | The size and EXIF check comes before the decode. |
+| The fetcher looked at a transfer once a second. | It looks ten times a second; with a curl older than 8.4 a source can still write past the limit what it sends in that time, and the file is removed before anything reads it. |
+| `guard.sh` left the processes its command started running after the command ended. | It stops what remains in the command's process group. |
+| The J-MiPOD comparison's source identity left out the shared fixture reader. | `examples/support/fixture.rs` is part of it. |
+| Photo paths were checked only for being distinct strings. | The roster check refuses a path that is absolute or has an empty, `.`, `..` or backslash part, and a path listed twice. |
+| `two_records.rs` took the absolute value of an `i16` that may be `i16::MIN`; `wikimedia_list.py` named who set its size limit. | `unsigned_abs`; the docstring states the limit and its date. |
+
+### Local verification
+
+- `test_photo_sources.py` 18, `test_study_rules.py` 22 and `test_regressions.py` 28 tests pass; the J-MiPOD validation tests pass 10. The Rust crate passes `fmt`, Clippy with `-D warnings` in both profiles and 74 tests with Rust 1.99.1. The AUD-017 harness passes 16 of 16 and the AUD-018 harness 14 of 15 (AUD-011-FUN002 stays open).
+- An independent review found no Medium or High problem; its one Low, an earlier rescaling that could tie tiny costs, led to the power-of-two retry above.
+- Not covered: a curl older than 8.4, and the guard under real heat.
+
 ## Documentation structure
 
 The prelaunch audits and the December 10 follow-up share one report and one JSON companion. The repository README links directly to the Python pipeline and Rust research helpers. The JPEG third-party notice is now beside the protocol and run guide.

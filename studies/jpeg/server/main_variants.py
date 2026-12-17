@@ -141,8 +141,8 @@ def check_added_rungs(family, loads, requests):
 def screened_finalists(summary):
     """The finalists of a final screening summary (section 4.4), as MODEL|PROFILE: its two Mode 1
     J-UNIWARD finalists, its J-MiPOD finalist, its Mode 2 finalist when that profile's null test passed
-    at both 0.02 and 0.05 (section 8.4), and standard J-UNIWARD. A summary that names Mode 1
-    finalists but no J-MiPOD finalist yet is not final."""
+    at both 0.02 and 0.05 (section 8.4), and standard J-UNIWARD. A summary without its J-MiPOD
+    finalist, or whose finalists break the rule, is not final and raises ValueError."""
     try:
         mode1, third, mode2 = summary["mode1_finalists"], summary["mode1_third_finalist"], summary["mode2_finalist"]
         nulls = summary["null_test"]
@@ -151,14 +151,25 @@ def screened_finalists(summary):
             raise TypeError("unexpected field types")
     except (KeyError, TypeError) as error:
         raise ValueError(f"not a screening summary ({error!r})") from error
-    finalists = {f"juniward|{p}" for p in mode1} | {STANDARD}
-    if mode1 and not third:
+    # The rule's own shape (section 4.4): two Mode 1 finalists among the variants other than keep2 and
+    # full (a σ variant of full competes), the J-MiPOD finalist one of their base profiles, and a Mode 2
+    # finalist of the binary coder. A summary that breaks it is not a final screening decision.
+    if len(mode1) != 2 or len(set(mode1)) != 2:
+        raise ValueError(f"the screening summary names {len(set(mode1))} distinct Mode 1 finalists, not two: "
+                         "it is not the final screening decision")
+    for profile in mode1:
+        base = profile.split(",")[0]
+        if base == "keep2" or (base == "full" and "sigma=" not in profile):
+            raise ValueError(f"Mode 1 finalist {profile!r} is a profile the finalist rule leaves out")
+    if not third:
         raise ValueError("the screening summary names no J-MiPOD finalist yet: finish the J-MiPOD follow-up first")
-    if third:
-        model, _, profile = third.partition(" ")
-        if model != "jmipod" or not profile:
-            raise ValueError(f"unexpected third finalist {third!r}")
-        finalists.add(f"jmipod|{profile}")
+    model, _, jmipod = third.partition(" ")
+    bases = {",".join(x for x in p.split(",") if not x.startswith("sigma=")) for p in mode1}
+    if model != "jmipod" or jmipod not in bases:
+        raise ValueError(f"the third finalist {third!r} is not J-MiPOD on a Mode 1 finalist's profile ({sorted(bases)})")
+    if mode2 is not None and "coder=binary" not in mode2.split(","):
+        raise ValueError(f"the Mode 2 finalist {mode2!r} is not a binary-coder profile")
+    finalists = {f"juniward|{p}" for p in mode1} | {f"jmipod|{jmipod}", STANDARD}
     passed = {r.get("load") for r in nulls if isinstance(r, dict) and r.get("profile") == mode2 and r.get("passes") is True}
     if mode2 and set(NULL_LOADS) <= passed:
         finalists.add(f"juniward|{mode2}")

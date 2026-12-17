@@ -376,7 +376,7 @@ def worker(args, manifest):
 def source_identity():
     paths = [ROOT / "Cargo.toml", ROOT / "src/model.rs",
              ROOT / "src/jmipod.rs",
-             ROOT / "examples/jmipod_probe.rs", Path(__file__).resolve()]
+             ROOT / "examples/jmipod_probe.rs", ROOT / "examples/support/fixture.rs", Path(__file__).resolve()]
     paths += sorted((ROOT / "src/jmipod").rglob("*.rs"))
     paths += [ROOT / "validation/public-cases.json",
               ROOT / "validation/requirements-jmipod.txt"]

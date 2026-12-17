@@ -15,6 +15,13 @@ import numpy as np
 import jmipod_compare as comparison
 
 
+class IdentityTests(unittest.TestCase):
+    def test_the_campaign_identity_covers_every_source_of_the_probe(self):
+        identity = comparison.source_identity()
+        for source in ("examples/jmipod_probe.rs", "examples/support/fixture.rs", "src/model.rs"):
+            self.assertIn(source, identity)
+
+
 class CheckpointTests(unittest.TestCase):
     def setUp(self):
         scratch = comparison.ROOT / "target/jmipod-checkpoint-tests"

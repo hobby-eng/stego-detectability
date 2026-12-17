@@ -94,12 +94,13 @@ GONE_PAGES = ("photo_unavailable",)
 
 def transfer(cmd, out, limit):
     """Run curl, and stop it once `out` holds more than `limit` bytes: a curl older than 8.4 does not
-    stop a response without a length at --max-filesize. Exit code 63, curl's own for that case, when
-    stopped here."""
+    stop a response without a length at --max-filesize. The file is looked at ten times a second, so
+    such a curl can write past the limit what the source sends in that time; curl() removes the file
+    before anything reads it. Exit code 63, curl's own for that case, when stopped here."""
     run = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     while True:
         try:
-            stdout, stderr = run.communicate(timeout=1)
+            stdout, stderr = run.communicate(timeout=0.1)
             return subprocess.CompletedProcess(cmd, run.returncode, stdout, stderr)
         except subprocess.TimeoutExpired:
             if os.path.exists(out) and os.path.getsize(out) > limit:
@@ -383,10 +384,14 @@ def get(row, dest, resolve):
                 raise RuntimeError("SHA-256 mismatch")
             if row.get("sha1") and sha1_of(part) != row["sha1"]:
                 raise RuntimeError("SHA-1 mismatch")
-            if not is_complete_jpeg(part) or not decodes(part):
-                raise RuntimeError("not a complete, decodable JPEG")
+            if not is_complete_jpeg(part):
+                raise RuntimeError("not a complete JPEG")
+            # The frame size and EXIF are read from the header; a file that is not the original is
+            # refused before the full decode.
             if problem := original_problem(row, part):
                 raise Permanent("not-original", problem)
+            if not decodes(part):
+                raise RuntimeError("not a decodable JPEG")
             if unbound:
                 receipt = target + ".download.json"
                 with open(receipt + ".part", "w") as stream:

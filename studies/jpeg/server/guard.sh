@@ -50,5 +50,12 @@ while kill -0 "$pid" 2> /dev/null; do
 done
 wait "$pid"
 status=$?
+# Processes the command left in its group are stopped too, so that nothing keeps running unguarded.
+if kill -0 -- "-$pid" 2> /dev/null; then
+  kill -CONT -- "-$pid" 2> /dev/null
+  kill -TERM -- "-$pid" 2> /dev/null
+  for _ in 1 2 3 4 5; do kill -0 -- "-$pid" 2> /dev/null || break; sleep 1; done
+  kill -KILL -- "-$pid" 2> /dev/null
+fi
 echo "guard: exit $status, peak CPU ${peak} C, acpitz ${apeak} C, $stops pauses" >&2
 exit $status

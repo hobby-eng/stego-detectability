@@ -177,6 +177,37 @@ class StudyRuleTests(unittest.TestCase):
                                   "--scenes", work / f"scenes{distance}.json", "--out", work / "census.csv")
                 self.assertEqual(done.returncode, code, (distance, done.stderr))
 
+    def test_photo_paths_are_canonical_and_listed_once(self):
+        from source_roster import check_paths
+
+        check_paths(b'{"path": "a/p.jpg"}\n{"path": "a/q.jpg"}\n')
+        for paths in (["p.jpg", "./p.jpg"], ["a/../p.jpg"], ["/abs/p.jpg"], ["a//p.jpg"], ["a\\p.jpg"],
+                      ["p.jpg", "p.jpg"], [7]):
+            payload = "".join(json.dumps(dict(path=p)) + "\n" for p in paths).encode()
+            with self.subTest(paths=paths), self.assertRaises(ValueError):
+                check_paths(payload)
+
+    def test_the_guard_stops_what_its_command_leaves_running(self):
+        import os
+        import subprocess
+
+        with TemporaryDirectory() as directory:
+            record = Path(directory, "child.pid")
+            hot = dict(os.environ, CPU_COOL="200", ACPI_COOL="200", CPU_HOT="250", ACPI_HOT="250")
+            done = subprocess.run(["bash", str(Path(__file__).resolve().parent.parent / "guard.sh"), "bash", "-c",
+                                   f"sleep 300 & echo $! > {record}; exit 3"], capture_output=True, text=True,
+                                  timeout=30, env=hot)
+            child = int(record.read_text())
+            try:
+                self.assertEqual(done.returncode, 3, done.stderr)
+                with self.assertRaises(ProcessLookupError):
+                    os.kill(child, 0)
+            finally:
+                try:
+                    os.kill(child, 9)
+                except ProcessLookupError:
+                    pass
+
     def test_two_variants_with_one_name_stop_the_writer(self):
         from make_stego import allowed_photos, planned
 
@@ -392,9 +423,21 @@ class StudyRuleTests(unittest.TestCase):
         self.assertEqual(screened_finalists(failed), set(finalists[:3]) | {"juniward|full"})
         with self.assertRaises(ValueError):  # no J-MiPOD finalist yet: not the final summary
             screened_finalists(dict(summary, mode1_third_finalist=None))
-        for broken in ({}, dict(summary, mode1_finalists="grow1"), dict(summary, mode1_third_finalist="uniward x")):
-            with self.subTest(summary=broken), self.assertRaises(ValueError):
-                screened_finalists(broken)
+        # A summary whose finalists break the rule is not a final decision: two distinct Mode 1 finalists
+        # other than keep2 and full (a σ variant of full competes), J-MiPOD on one of their base profiles,
+        # a binary-coder Mode 2 finalist.
+        broken = [{}, dict(summary, mode1_finalists="grow1"), dict(summary, mode1_third_finalist="uniward x")]
+        broken += [dict(summary, mode1_finalists=f) for f in
+                   ([], ["grow1"], ["grow1", "grow1"], ["grow1", "hfz8", "hfz6"], ["keep2", "grow1"],
+                    ["keep2,loop=8", "grow1"], ["full", "grow1"], ["full,loop=8", "grow1"])]
+        broken += [dict(summary, mode1_third_finalist="jmipod shrink1"), dict(summary, mode2_finalist="grow1")]
+        for summary_case in broken:
+            with self.subTest(summary=summary_case), self.assertRaises(ValueError):
+                screened_finalists(summary_case)
+        sigma = dict(summary, mode1_finalists=["full,sigma=-5", "grow1,loop=8,sigma=-7"],
+                     mode1_third_finalist="jmipod grow1,loop=8")
+        self.assertEqual(screened_finalists(sigma) - {"juniward|full", f"juniward|{mode2}"},
+                         {"juniward|full,sigma=-5", "juniward|grow1,loop=8,sigma=-7", "jmipod|grow1,loop=8"})
         with TemporaryDirectory() as directory:
             work = Path(directory)
             path = work / "summary.json"
@@ -650,10 +693,10 @@ class StudyRuleTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             work = Path(directory)
             summary = work / "summary.json"
-            summary.write_text(json.dumps(dict(mode1_finalists=["grow1"], mode1_third_finalist="jmipod grow1",
+            summary.write_text(json.dumps(dict(mode1_finalists=["grow1", "hfz8"], mode1_third_finalist="jmipod grow1",
                                                mode2_finalist=None, null_test=[])))
-            self.assertEqual(run_server("main_variants.py", "--finalist", "juniward|grow1", "--finalist", "jmipod|grow1",
-                                        "--screening", summary,
+            self.assertEqual(run_server("main_variants.py", "--finalist", "juniward|grow1", "--finalist", "juniward|hfz8",
+                                        "--finalist", "jmipod|grow1", "--screening", summary,
                                         "--variants", work / "v0.json", "--families", work / "f0.json").returncode, 0)
             rounds = ((dict(families={"m1ju-full": dict(add_rungs=[0.0141]), "m1ju-grow1": dict(add_rungs=[])}), "1"),
                       (dict(families={"m1ju-full": dict(add_rungs=[]), "m1ju-grow1": dict(add_rungs=[0.0316])}), "2"))
@@ -673,7 +716,7 @@ class StudyRuleTests(unittest.TestCase):
             self.assertEqual(sorted(load_requests(work)), sorted(digests.values()))
         self.assertEqual(added, {"m1ju-full": [dict(load=0.0141, requested_by=digests["1"])],
                                  "m1ju-grow1": [dict(load=0.0316, requested_by=digests["2"])],
-                                 "m1jm-grow1": None})
+                                 "m1ju-hfz8": None, "m1jm-grow1": None})
 
     def test_training_records_the_use_at_the_chosen_epoch(self):
         import torch

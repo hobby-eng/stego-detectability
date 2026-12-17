@@ -1,5 +1,5 @@
-"""Lists camera-original JPEGs on Wikimedia Commons for the photo list (owner, 2026-11-10: files of
-at least 1 MB). Reads the API only (no images): per "Taken with <camera>" category, pages of 50 files
+"""Lists camera-original JPEGs on Wikimedia Commons for the photo list (files of at least 1 MB, a
+limit set on 2026-11-10). Reads the API only (no images): per "Taken with <camera>" category, pages of 50 files
 with size, SHA-1, uploader and EXIF; keeps a JPEG of >= 1,000,000 bytes whose EXIF Make and Model name
 the category's camera and whose Software is empty or camera firmware (editors such as Lightroom or
 darktable are left out), at most PER_USER files per uploader so that a few people's holidays do not

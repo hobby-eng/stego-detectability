@@ -32,6 +32,22 @@ def verified_manifest(root=ROOT):
     return hashlib.sha256(record).hexdigest(), combined
 
 
+def check_paths(payload):
+    """Every photo path of the lists is relative, canonical (no `.`, `..`, empty or backslash part) and
+    listed once: `p.jpg` and `./p.jpg` would name one file under two keys of the assignment."""
+    seen = set()
+    for line in payload.splitlines():
+        if not line.strip():
+            continue
+        path = json.loads(line)["path"]
+        if (not isinstance(path, str) or path.startswith("/") or "\\" in path
+                or any(part in ("", ".", "..") for part in path.split("/"))):
+            raise ValueError(f"photo path {path!r} is not a canonical relative path")
+        if path in seen:
+            raise ValueError(f"photo path {path!r} is listed twice")
+        seen.add(path)
+
+
 def check_work(work, signature, initialize):
     # Use a unique temporary file and publish by link without replacing another
     # process's identity. Helpers may start at the same time as the coordinator.
@@ -272,6 +288,7 @@ def main():
     if a.external_control:
         require_external_control()
     signature, payload = verified_manifest()
+    check_paths(payload)
     if a.work:
         check_work(a.work, signature, a.initialize)
     if a.stage_recipe:

@@ -53,18 +53,23 @@ pub fn columns(count: usize, height: usize, seed: u64) -> Result<Vec<u32>, StcEr
     if !(1..=16).contains(&height) {
         return Err(StcError::Input);
     }
+    // A count no vector can hold is an input error; one the allocator refuses is out of memory.
+    if count > isize::MAX as usize / std::mem::size_of::<u32>() {
+        return Err(StcError::Input);
+    }
+    let mut out = Vec::new();
+    out.try_reserve_exact(count).map_err(|_| StcError::Memory)?;
     let mut state = seed ^ 0x9e37_79b9_7f4a_7c15;
     let mask = (1_u32 << height) - 1;
-    Ok((0..count)
-        .map(|_| {
-            state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
-            let mut z = state;
-            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-            z ^= z >> 31;
-            ((z as u32) & mask) | 1 | (1 << (height - 1))
-        })
-        .collect())
+    out.extend((0..count).map(|_| {
+        state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^= z >> 31;
+        ((z as u32) & mask) | 1 | (1 << (height - 1))
+    }));
+    Ok(out)
 }
 
 /// One past the last column of message bit `k` when `n` columns carry `m` bits.
@@ -98,6 +103,34 @@ pub fn binary_embed(
     if m > n {
         return Err(StcError::Capacity);
     }
+    match embed_segments(cover, costs, message, columns, height, segment) {
+        // The cheapest path itself summed past f64::MAX: the same embedding with every cost divided
+        // by a power of two, which is exact for normal costs and brings the sum of all finite costs
+        // below f64::MAX, so a feasible embedding is not reported infeasible.
+        Err(StcError::Infeasible) => {
+            let finite = || costs.iter().filter(|c| c.is_finite()).map(|c| c.abs());
+            if finite().sum::<f64>().is_finite() {
+                return Err(StcError::Infeasible);
+            }
+            let count = finite().count() as f64;
+            let scale = 2_f64.powi(-(count.log2().ceil() as i32 + 1));
+            let scaled: Vec<f64> = costs.iter().map(|c| c * scale).collect();
+            embed_segments(cover, &scaled, message, columns, height, segment)
+        }
+        result => result,
+    }
+}
+
+/// The segments of [`binary_embed`], on checked inputs.
+fn embed_segments(
+    cover: &[u8],
+    costs: &[f64],
+    message: &[u8],
+    columns: &[u32],
+    height: usize,
+    segment: usize,
+) -> Result<Vec<u8>, StcError> {
+    let (n, m) = (cover.len(), message.len());
     let mut stego = cover.to_vec();
     let mut first = 0;
     for bits in message.chunks(segment) {
@@ -747,6 +780,35 @@ mod tests {
             );
         }
         assert_eq!(binary_embed(&[0], &[-2.0], &[1], &[1], 1, 1), Ok(vec![1]));
+        // Finite costs whose sum overflows still embed; a column count no vector holds is refused.
+        assert_eq!(
+            binary_embed(&[0, 0], &[f64::MAX, f64::MAX], &[1, 1], &[1, 1], 1, 2),
+            Ok(vec![1, 1])
+        );
+        assert_eq!(
+            binary_embed(
+                &[0, 0, 0],
+                &[f64::MAX, 1.0, f64::MAX],
+                &[1],
+                &[1, 1, 1],
+                1,
+                1
+            ),
+            Ok(vec![0, 1, 0])
+        );
+        // Tiny costs beside huge ones keep their order: the cheapest of them is chosen.
+        assert_eq!(
+            binary_embed(
+                &[0; 4],
+                &[f64::MAX, f64::MAX, 3e-300, 1e-300],
+                &[1],
+                &[1; 4],
+                1,
+                1
+            ),
+            Ok(vec![0, 0, 0, 1])
+        );
+        assert_eq!(columns(usize::MAX, 1, 0), Err(StcError::Input));
         assert_eq!(
             binary_embed(&[0], &[f64::INFINITY], &[1], &[1], 1, 1),
             Err(StcError::Infeasible)

@@ -152,7 +152,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         ternary_extract(&final_region, r.layer_bits, 0x0002, SEGMENT_BITS)? == real_message;
     let decoy_ok =
         ternary_extract(&final_order, d.layer_bits, 0x0001, SEGMENT_BITS)? == decoy_message;
-    let editable_kept = sites.iter().all(|&s| y[s].abs() >= 2);
+    let editable_kept = sites.iter().all(|&s| y[s].unsigned_abs() >= 2);
 
     let mut map = vec![0u8; y.len()];
     for i in 0..y.len() {
