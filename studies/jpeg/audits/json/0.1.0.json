@@ -32821,7 +32821,8 @@
         "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
       },
       "fixCommits": [
-        "5e497067516ae87a6495a6b48f35febea9e144ea"
+        "5e497067516ae87a6495a6b48f35febea9e144ea",
+        "49dd20538d2ebee02779032227ed64f8570a2f8d"
       ],
       "verificationCommit": null,
       "statusFrom": "AUD-017"
@@ -32838,7 +32839,8 @@
         "sourceFingerprint": "31e7cf8172c240b589b65483c2ab9c07248e1b27673310fb7ea88d089f73749b"
       },
       "fixCommits": [
-        "5e497067516ae87a6495a6b48f35febea9e144ea"
+        "5e497067516ae87a6495a6b48f35febea9e144ea",
+        "49dd20538d2ebee02779032227ed64f8570a2f8d"
       ],
       "verificationCommit": null,
       "statusFrom": "AUD-017"
@@ -32914,13 +32916,15 @@
     {
       "id": "AUD-018-FUN001",
       "severity": "high",
-      "status": "open",
+      "status": "fixed",
       "title": "Pinned Flickr originals can be rebound or silently removed",
       "foundIn": {
         "auditId": "AUD-018",
         "commit": "9e01047010cb0216c95efd1b4c573db5689589aa"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "49dd20538d2ebee02779032227ed64f8570a2f8d"
+      ],
       "verificationCommit": null,
       "evidence": "AUD-018 synthetic harness and retained local execution logs",
       "relatedIds": []
@@ -32928,13 +32932,15 @@
     {
       "id": "AUD-018-FUN002",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "Roster regeneration drops all 46 VISION replacements",
       "foundIn": {
         "auditId": "AUD-018",
         "commit": "9e01047010cb0216c95efd1b4c573db5689589aa"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "49dd20538d2ebee02779032227ed64f8570a2f8d"
+      ],
       "verificationCommit": null,
       "evidence": "AUD-018 synthetic harness and retained local execution logs",
       "relatedIds": []
@@ -32942,13 +32948,15 @@
     {
       "id": "AUD-018-SEC001",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "Photo ingestion has unbounded allocation and decompression",
       "foundIn": {
         "auditId": "AUD-018",
         "commit": "9e01047010cb0216c95efd1b4c573db5689589aa"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "49dd20538d2ebee02779032227ed64f8570a2f8d"
+      ],
       "verificationCommit": null,
       "evidence": "AUD-018 synthetic harness and retained local execution logs",
       "relatedIds": [
@@ -32959,13 +32967,15 @@
     {
       "id": "AUD-018-API001",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "A J-CRFW fixture header panics with capacity overflow",
       "foundIn": {
         "auditId": "AUD-018",
         "commit": "9e01047010cb0216c95efd1b4c573db5689589aa"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "49dd20538d2ebee02779032227ed64f8570a2f8d"
+      ],
       "verificationCommit": null,
       "evidence": "AUD-018 synthetic harness and retained local execution logs",
       "relatedIds": []
@@ -32973,13 +32983,15 @@
     {
       "id": "AUD-018-API002",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "Intermediate rungs accept an unverified development-record digest",
       "foundIn": {
         "auditId": "AUD-018",
         "commit": "9e01047010cb0216c95efd1b4c573db5689589aa"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "49dd20538d2ebee02779032227ed64f8570a2f8d"
+      ],
       "verificationCommit": null,
       "evidence": "AUD-018 synthetic harness and retained local execution logs",
       "relatedIds": [
@@ -32989,13 +33001,15 @@
     {
       "id": "AUD-018-API003",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "Checked finalists are not bound to the screening decision",
       "foundIn": {
         "auditId": "AUD-018",
         "commit": "9e01047010cb0216c95efd1b4c573db5689589aa"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "49dd20538d2ebee02779032227ed64f8570a2f8d"
+      ],
       "verificationCommit": null,
       "evidence": "AUD-018 synthetic harness and retained local execution logs",
       "relatedIds": [
@@ -33005,13 +33019,15 @@
     {
       "id": "AUD-018-API004",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "Concurrent IMAGINE downloads race on one CA-bundle temporary file",
       "foundIn": {
         "auditId": "AUD-018",
         "commit": "9e01047010cb0216c95efd1b4c573db5689589aa"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "49dd20538d2ebee02779032227ed64f8570a2f8d"
+      ],
       "verificationCommit": null,
       "evidence": "AUD-018 synthetic harness and retained local execution logs",
       "relatedIds": []
@@ -33019,13 +33035,15 @@
     {
       "id": "AUD-018-API005",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "Negative scene distance disables recognized-scene quarantine",
       "foundIn": {
         "auditId": "AUD-018",
         "commit": "9e01047010cb0216c95efd1b4c573db5689589aa"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "49dd20538d2ebee02779032227ed64f8570a2f8d"
+      ],
       "verificationCommit": null,
       "evidence": "AUD-018 synthetic harness and retained local execution logs",
       "relatedIds": []
@@ -33033,13 +33051,15 @@
     {
       "id": "AUD-018-API006",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "Direct writer accepts duplicate variant names and merges their plans",
       "foundIn": {
         "auditId": "AUD-018",
         "commit": "9e01047010cb0216c95efd1b4c573db5689589aa"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "49dd20538d2ebee02779032227ed64f8570a2f8d"
+      ],
       "verificationCommit": null,
       "evidence": "AUD-018 synthetic harness and retained local execution logs",
       "relatedIds": []
@@ -33047,13 +33067,15 @@
     {
       "id": "AUD-018-API007",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "Probe position arithmetic overflows on 32-bit targets",
       "foundIn": {
         "auditId": "AUD-018",
         "commit": "9e01047010cb0216c95efd1b4c573db5689589aa"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "49dd20538d2ebee02779032227ed64f8570a2f8d"
+      ],
       "verificationCommit": null,
       "evidence": "AUD-018 synthetic harness and retained local execution logs",
       "relatedIds": []
@@ -33061,13 +33083,15 @@
     {
       "id": "AUD-018-API008",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "NEG_INFINITY in binary STC falsely reports Infeasible",
       "foundIn": {
         "auditId": "AUD-018",
         "commit": "9e01047010cb0216c95efd1b4c573db5689589aa"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "49dd20538d2ebee02779032227ed64f8570a2f8d"
+      ],
       "verificationCommit": null,
       "evidence": "AUD-018 synthetic harness and retained local execution logs",
       "relatedIds": []
@@ -33075,13 +33099,15 @@
     {
       "id": "AUD-018-BLD001",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "Hard-linked staging can succeed with bytes different from the pin",
       "foundIn": {
         "auditId": "AUD-018",
         "commit": "9e01047010cb0216c95efd1b4c573db5689589aa"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "49dd20538d2ebee02779032227ed64f8570a2f8d"
+      ],
       "verificationCommit": null,
       "evidence": "AUD-018 synthetic harness and retained local execution logs",
       "relatedIds": []
@@ -33089,13 +33115,15 @@
     {
       "id": "AUD-018-BLD002",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "Same-file staging leaves a stale .part file",
       "foundIn": {
         "auditId": "AUD-018",
         "commit": "9e01047010cb0216c95efd1b4c573db5689589aa"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "49dd20538d2ebee02779032227ed64f8570a2f8d"
+      ],
       "verificationCommit": null,
       "evidence": "AUD-018 synthetic harness and retained local execution logs",
       "relatedIds": []
@@ -33103,13 +33131,15 @@
     {
       "id": "AUD-018-BLD003",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "Fuzzing omits binary fixture readers and has no release gate",
       "foundIn": {
         "auditId": "AUD-018",
         "commit": "9e01047010cb0216c95efd1b4c573db5689589aa"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "49dd20538d2ebee02779032227ed64f8570a2f8d"
+      ],
       "verificationCommit": null,
       "evidence": "AUD-018 synthetic harness and retained local execution logs",
       "relatedIds": [
@@ -33120,13 +33150,15 @@
     {
       "id": "AUD-018-BLD004",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "Fuzz manifest violates dependency and lint requirements",
       "foundIn": {
         "auditId": "AUD-018",
         "commit": "9e01047010cb0216c95efd1b4c573db5689589aa"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "49dd20538d2ebee02779032227ed64f8570a2f8d"
+      ],
       "verificationCommit": null,
       "evidence": "AUD-018 synthetic harness and retained local execution logs",
       "relatedIds": []
@@ -33134,13 +33166,15 @@
     {
       "id": "AUD-018-ARC001",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "Scene-isolation regression skips when the production default changes",
       "foundIn": {
         "auditId": "AUD-018",
         "commit": "9e01047010cb0216c95efd1b4c573db5689589aa"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "49dd20538d2ebee02779032227ed64f8570a2f8d"
+      ],
       "verificationCommit": null,
       "evidence": "AUD-018 synthetic harness and retained local execution logs",
       "relatedIds": []
@@ -33148,13 +33182,15 @@
     {
       "id": "AUD-018-ARC002",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "Comments attribute implementation choices to people and agent sessions",
       "foundIn": {
         "auditId": "AUD-018",
         "commit": "9e01047010cb0216c95efd1b4c573db5689589aa"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "49dd20538d2ebee02779032227ed64f8570a2f8d"
+      ],
       "verificationCommit": null,
       "evidence": "AUD-018 synthetic harness and retained local execution logs",
       "relatedIds": []
@@ -33162,13 +33198,15 @@
     {
       "id": "AUD-018-DOC001",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The manual run omits mandatory Flickr pin/upload steps",
       "foundIn": {
         "auditId": "AUD-018",
         "commit": "9e01047010cb0216c95efd1b4c573db5689589aa"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "49dd20538d2ebee02779032227ed64f8570a2f8d"
+      ],
       "verificationCommit": null,
       "evidence": "AUD-018 synthetic harness and retained local execution logs",
       "relatedIds": []
