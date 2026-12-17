@@ -6,7 +6,7 @@
 //! 5-point DCT-II vectors of frequencies `a + b ≤ 2`; the other 19 span the residual of the fit.
 //! The pixel variance is the residual energy over 19, and the noise `ξ` of a pixel is the
 //! residual at the window centre (its value minus the fitted one), both summed directly from the
-//! 19 residual coefficients (the arithmetic of the Codex version, 2026-11-10). The block correlation is
+//! 19 residual coefficients (the arithmetic of implementation B in the module documentation of `jcrfw`, 2026-11-10). The block correlation is
 //! Pearson's coefficient between the 64 noises of two blocks, shared by all 64 modes (eq. 32).
 //! Coefficient variance: `Σ D[u,x]² ζ²_x / Δ_u²` (eq. 31), floored at 1e-10, with no smoothing
 //! across blocks (the pairwise terms take that role).

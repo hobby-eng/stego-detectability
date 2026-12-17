@@ -48,8 +48,10 @@ class PhotoSourceChecks(unittest.TestCase):
             source.write_bytes(b"current source bytes")
             target = Path(directory) / "stage/photo.jpg"
             expected = "0" * 64
-            flickr_originals.stage(source, target, expected)
-            self.assertEqual(hashlib.sha256(target.read_bytes()).hexdigest(), expected)
+            # No file has this digest: staging must stop rather than succeed with other bytes.
+            with self.assertRaises(SystemExit):
+                flickr_originals.stage(source, target, expected)
+            self.assertFalse(target.exists())
 
     def test_rerun_of_an_already_linked_original_removes_a_stale_part(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -119,14 +121,16 @@ class PinnedOriginalChecks(unittest.TestCase):
             row["bytes"] = source.stat().st_size
             lines[0] = json.dumps(row, sort_keys=True).encode()
             (server / "photos-flickr.jsonl").write_bytes(b"\n".join(lines) + b"\n")
+            edited = ((server / "photos-flickr.jsonl").read_bytes(), before[1])
             done = subprocess.run(
                 [sys.executable, "-I", str(SERVER / "flickr_originals.py"),
                  "--server", server, "--originals", disk, "--stage", stage],
                 capture_output=True, text=True,
             )
             self.assertNotEqual(done.returncode, 0)
+            # The tool writes nothing: the edited list stays as edited and the roster as approved.
             self.assertEqual(((server / "photos-flickr.jsonl").read_bytes(),
-                              (server / "source-roster.json").read_bytes()), before)
+                              (server / "source-roster.json").read_bytes()), edited)
 
     def test_an_existing_pin_cannot_be_silently_removed(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -138,6 +142,7 @@ class PinnedOriginalChecks(unittest.TestCase):
             row.update(kind="http", bytes=None)
             lines[0] = json.dumps(row, sort_keys=True).encode()
             (server / "photos-flickr.jsonl").write_bytes(b"\n".join(lines) + b"\n")
+            edited = ((server / "photos-flickr.jsonl").read_bytes(), before[1])
             (disk / "a/10.jpg").unlink()
             done = subprocess.run(
                 [sys.executable, "-I", str(SERVER / "flickr_originals.py"),
@@ -146,7 +151,7 @@ class PinnedOriginalChecks(unittest.TestCase):
             )
             self.assertNotEqual(done.returncode, 0)
             self.assertEqual(((server / "photos-flickr.jsonl").read_bytes(),
-                              (server / "source-roster.json").read_bytes()), before)
+                              (server / "source-roster.json").read_bytes()), edited)
 
 
 class DeclarationChecks(unittest.TestCase):
@@ -180,11 +185,22 @@ class DeclarationChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)
             variants, families = work / "variants.json", work / "families.json"
+            summary = work / "summary.json"
+            summary.write_text(json.dumps(dict(
+                mode1_finalists=["grow1", "hfz8"], mode1_third_finalist="jmipod grow1",
+                mode2_finalist=None, null_test=[],
+            )))
             generated = self.run_main(
                 "--finalist", "juniward|keep2", "--variants", variants, "--families", families,
             )
             self.assertEqual(generated.returncode, 0, generated.stderr)
-            checked = self.run_main("--check", "--variants", variants, "--families", families)
+            # Name the summary in every family, so that only the finalists themselves can differ.
+            digest = hashlib.sha256(summary.read_bytes()).hexdigest()
+            families.write_text(json.dumps([dict(f, screening=digest) for f in json.loads(families.read_text())]))
+            checked = self.run_main("--check", "--variants", variants, "--families", families,
+                                    "--screening", summary)
+            self.assertNotIn("unrecognized arguments", checked.stderr,
+                             "the declaration check cannot compare the finalists with a screening summary")
             self.assertNotEqual(checked.returncode, 0,
                                 "keep2 is excluded from finalist ranking but passed declaration validation")
 
@@ -239,27 +255,32 @@ class BoundaryChecks(unittest.TestCase):
         self.assertNotEqual(done.returncode, 0)
 
     def test_writer_plan_refuses_duplicate_variant_names(self):
-        with tempfile.TemporaryDirectory() as directory:
-            work = Path(directory)
+        import make_stego
+
+        def plan_check(work, names):
             rows = [dict(path=f"p{n}", split="test", device="camera") for n in range(3)]
             (work / "census.csv").write_text(
                 "path,split,device\n" + "".join(f"{r['path']},test,{r['device']}\n" for r in rows)
             )
-            variants = [dict(name="v", splits=["test"], max_photos={"test": cap}) for cap in (1, 2)]
+            variants = [dict(name=name, splits=["test"], max_photos={"test": cap})
+                        for name, cap in zip(names, (1, 2))]
             (work / "variants.json").write_text(json.dumps(variants))
-            import make_stego
-
             allowed = make_stego.allowed_photos(rows, variants)
             records = [dict(path=path, variant=name, status="error")
                        for path, name in sorted(make_stego.planned(rows, variants, allowed))]
             (work / "stego.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records))
-            done = subprocess.run(
+            return subprocess.run(
                 [sys.executable, "-I", str(SERVER / "make_stego.py"), "--check-plan",
                  "--census", work / "census.csv", "--variants", work / "variants.json", "--work", work],
                 capture_output=True, text=True,
-            )
-        self.assertEqual(done.returncode, 0,
-                         f"the duplicate fixture must otherwise complete its plan: {done.stdout!r} {done.stderr!r}")
+            ), records
+
+        with tempfile.TemporaryDirectory() as directory:
+            control, _ = plan_check(Path(directory), ("v", "w"))
+        self.assertEqual(control.returncode, 0,
+                         f"the fixture with distinct names must complete its plan: {control.stdout!r} {control.stderr!r}")
+        with tempfile.TemporaryDirectory() as directory:
+            done, records = plan_check(Path(directory), ("v", "v"))
         self.assertNotEqual(done.returncode, 0,
                             f"stdout={done.stdout!r} stderr={done.stderr!r} records={records!r}")
 

@@ -1,7 +1,7 @@
 # Running the JPEG study on Vast.ai
 
 
-A result archive is checked against the `PACK-FILES.sha256` from the specific deployment that produced it. Set `EXPECTED_PACK_MANIFEST` to the local `*.tar.zst.files.sha256` sidecar and `EXPECTED_PACK_IDENTITY` to the separately recorded package identity. For a finalist or bracket deployment, build a complete new package with `MAIN_VARIANT_DIR` and `SCREEN_JMIPOD` set. Keep the producer's manifest for each deployment, including a rebuild for an extended bracket.
+A result archive is checked against the `PACK-FILES.sha256` from the specific deployment that produced it. Set `EXPECTED_PACK_MANIFEST` to the local `*.tar.zst.files.sha256` sidecar and `EXPECTED_PACK_IDENTITY` to the separately recorded package identity. For a finalist or bracket deployment, build a complete new package with `MAIN_VARIANT_DIR`, `SCREEN_JMIPOD` and `SCREEN_SUMMARY` set. Keep the producer's manifest for each deployment, including a rebuild for an extended bracket.
 
 Keep source disks and receipts during the study hold. The stage runner and transfer script reject managed execution before starting work. A compute deadline leaves storage and transfer charges open. The historical instructions below record the previous procedure. They require a verified whole-lifetime spending limit before use.
 
@@ -195,7 +195,7 @@ The current fetcher verifies the archive before acknowledging it. Set `EXPECTED_
    The completion marker is `TRAINING, WHOLE-PHOTO SCORING AND THE DEVELOPMENT ANALYSIS DONE`.
    Fetch the `full` archive.
 
-5. If the bracket needs more rungs (RunPod guide, step 12), rebuild with `MAIN_VARIANT_DIR` and `SCREEN_JMIPOD` set. Use the newly recorded package identity and unpack into an empty deployment directory. Run its scripts on the same data volume:
+5. If the bracket needs more rungs (RunPod guide, step 12), rebuild with `MAIN_VARIANT_DIR`, `SCREEN_JMIPOD` and `SCREEN_SUMMARY` set; `MAIN_VARIANT_DIR` holds the `requests/` folder that `bracket.py` writes. Use the newly recorded package identity and unpack into an empty deployment directory. Run its scripts on the same data volume:
 
    ```bash
    mkdir /workspace/bracket-deploy

@@ -34,4 +34,15 @@ Leave all `REHEARSAL_*` variables unset. The Python checks create temporary JPEG
 
 `rust-checks` runs two tests and exits 101: the finite positive control passes, while `NEG_INFINITY` produces `Err(Infeasible)` instead of the required `Err(Input)` for a non-finite cost.
 
+## Corrections
+
+The SHA-256 values in the report are those of the harness as audited, which the commit that records AUD-018 holds. Five checks were corrected afterwards: four could not pass whatever the fix, and the finalist check could pass only by refusing every declaration that names no screening summary. Each still fails on the reviewed snapshot:
+
+- `test_successful_hardlink_staging_matches_the_pin` asked a staged file to have a digest that no file has. It now requires staging to stop and leave no target.
+- `test_an_existing_pin_cannot_be_rebound_to_other_bytes` and `test_an_existing_pin_cannot_be_silently_removed` compared the files after the run with those before the check's own edit of the list. They now require the tool to write nothing: the edited list and the approved roster stay as they are.
+- `test_a_profile_excluded_from_screening_cannot_become_a_finalist` generated and checked the declaration without the screening summary it must be compared with. It now names a synthetic final summary in the declaration, checks the declaration against that summary, so that only the finalists can differ, and refuses an exit caused by an unknown argument.
+- `test_writer_plan_refuses_duplicate_variant_names` required the same plan check to succeed and to fail. It now runs the plan check with distinct names as a control and requires the duplicate names to be refused.
+
+On the remediated code, 14 of the 15 checks pass; the remaining one reproduces AUD-011-FUN002, which stays open. Both Rust checks pass.
+
 The full audit report separately records the passing project suites, native builds, numerical oracles, fuzz campaign and integration smoke. Those results do not make the failing expectations above pass.

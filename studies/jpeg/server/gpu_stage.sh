@@ -80,6 +80,8 @@ exec 9> /tmp/gpu_stage.lock
 flock -n 9 || { say "gpu_stage.sh is already running on this pod; watch its log instead"; exit 2; }
 rm -f "$VOLUME/DOWNLOADED-full"
 [ -f "$WORK/families.json" ] || cp families.json "$WORK/" 2> /dev/null
+# The development records of added rungs enter $WORK/requests only through the CPU stage, which checks
+# that they come from this work folder; the seal refuses an added rung whose record is not there.
 [ -f "$WORK/families.json" ] || { say "no families.json: run main_variants.py and cpu_stage.sh first"; exit 2; }
 
 # ALLOW_CPU=1: a rehearsal in a container without a GPU (tiny data, CPU torch); never on a paid pod.
@@ -294,12 +296,12 @@ null_net() { # family gpu
 for f in ${FAMILIES//,/ }; do [ -n "$(fam "$f" null_twin)" ] && extra+=("NULL:$f"); done
 both() { case $1 in NULL:*) null_net "${1#NULL:}" "$2" ;; *) chain "$1" "$2" ;; esac; }
 [ ${#extra[@]} -gt 0 ] && { deal both "${extra[@]}" || say "SOME LEARNING-CURVE OR NULL-TEST JOBS FAILED: see runs/*.failed"; }
-# The learning-curve margin (curve.json); the owner decides on 20,000 photos from it.
+# The learning-curve margin (curve.json); the decision on 20,000 photos rests on it.
 rm -f "$WORK/curve.json"
 if [ -n "$CURVE_FAMILY" ]; then
   :  # an older result must not stand in for a failed run
   python3 -I curve.py --work "$WORK" --family "$CURVE_FAMILY" > "$WORK/curve.log" 2>&1 &&
-    say "curve: $(python3 -I -c "import json,sys;c=json.load(open(sys.argv[1]));print('gain per doubling', round(c['gain_per_doubling'],4), 'margin', round(c['margin'],4), 'owner decides 20000:', c['owner_decides_20000'])" "$WORK/curve.json")" ||
+    say "curve: $(python3 -I -c "import json,sys;c=json.load(open(sys.argv[1]));print('gain per doubling', round(c['gain_per_doubling'],4), 'margin', round(c['margin'],4), 'decide on 20000:', c['decide_20000'])" "$WORK/curve.json")" ||
     say "CURVE FAILED: see $WORK/curve.log"
 fi
 

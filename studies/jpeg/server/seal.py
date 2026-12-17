@@ -15,7 +15,7 @@ while the recorded hash still matched. The seal lists them all:
   plan     what the confirmation scores: "gpu|RUN|VARIANTS" and "cpu|FAMILY|LOADS" lines, from
            admit-dev.json and families.json.
 
-The owner records the SHA-256 of dev-seal.json (not of admit-dev.json) and writes it to
+The SHA-256 of dev-seal.json (not of admit-dev.json) is recorded and written to
 /workspace/RECORDED-dev. confirm_stage.sh checks the seal on every start, before anything of the test
 is read, and admit.py --stage confirm checks it again.
 
@@ -87,7 +87,7 @@ def development_inputs(work, *, allow_test=False, allow_torn_tail=False):
         "screening/screen/pair_scores.npz",
     )
     extra = ("null-net-*.json", "scores/*.jsonl.recipe", "scores/*.jsonl.model",
-             "runs/*/results.json", "runs/*-null/best.pt")
+             "runs/*/results.json", "runs/*-null/best.pt", "requests/*.json")
     files = {name: digest_of(folder / name) if (folder / name).is_file() else None for name in paths}
     for pattern in extra:
         files.update({str(p.relative_to(folder)): digest_of(p) for p in folder.glob(pattern) if p.is_file()})
@@ -273,10 +273,13 @@ def build(work, version=3, allow_torn_tail=False):
         else:
             seal["files"][rel] = digest_of(at(rel))
     if lines:
-        from main_variants import check_manifests
+        from main_variants import check_manifests, load_requests
 
-        with open(at("variants.json")) as stream:
-            check_manifests(families, json.load(stream))
+        # The finalists must be the screening's and every added rung its request's (AUD-018-API002/API003).
+        if not os.path.isfile(at("screening/screen/summary.json")):
+            raise ValueError("the screening summary the finalists come from is missing (screening/screen/summary.json)")
+        with open(at("variants.json")) as stream, open(at("screening/screen/summary.json"), "rb") as summary:
+            check_manifests(families, json.load(stream), load_requests(work), summary.read())
         check_targeted_calibration(work, allow_torn_tail)
         seal["files"]["photo-digests.json"] = digest_of(at("photo-digests.json"))
     for identity in ("source-roster.sha256", "photo-digests.json"):

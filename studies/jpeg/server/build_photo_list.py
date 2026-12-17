@@ -20,7 +20,9 @@ SKIP_DIRS = {"duplicates", "failures", "candidates", "partial", "records", "page
              "review-excluded", "sources"}
 SETS = ["alaska", "camera-originals-500", "csafe-2026-11-09", "floreview-nat-2026-11-09",
         "jpeg-expanded-2000", "jpeg-extra-training-1000", "progressive-published-100", "vision",
-        "vision-nat-rest-2026-11-09"]
+        "vision-nat-rest-2026-11-09", "vision-nat-replacements-2026-11-15"]
+# The list this rebuilds: a regenerated list must keep every one of its photos.
+FROZEN = Path(__file__).resolve().parent / "photos.jsonl"
 
 
 def sha256(path):
@@ -56,7 +58,8 @@ def url_sources():
         for url in urls:
             by_path[os.path.join(top, url.rsplit("/", 1)[1])] = (url, None)
     host = "https://lesc.dinfo.unifi.it/"
-    for top, inner in [("vision-nat-rest-2026-11-09", "VISION/"), ("floreview-nat-2026-11-09", "FloreView/")]:
+    for top, inner in [("vision-nat-rest-2026-11-09", "VISION/"), ("vision-nat-replacements-2026-11-15", "VISION/"),
+                       ("floreview-nat-2026-11-09", "FloreView/")]:
         for dirpath, _, files in os.walk(os.path.join(ROOT, top)):
             for f in files:
                 rel = os.path.relpath(os.path.join(dirpath, f), os.path.join(ROOT, top))
@@ -131,6 +134,13 @@ def main():
         for rel in missing[:20]:
             print("no source:", rel, file=sys.stderr)
         sys.exit(f"{len(missing)} photos have no source; roster was not written")
+    with open(FROZEN) as stream:
+        frozen = {json.loads(line)["path"] for line in stream if line.strip()}
+    dropped = sorted(frozen - {row["path"] for row in rows + new})
+    if dropped:
+        for rel in dropped[:20]:
+            print("dropped:", rel, file=sys.stderr)
+        sys.exit(f"{len(dropped)} photos of the frozen {FROZEN.name} would be left out; roster was not written")
     with open(a.out, "w") as f:
         for row in rows + new:
             f.write(json.dumps(row, sort_keys=True) + "\n")

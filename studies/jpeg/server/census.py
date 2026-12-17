@@ -281,6 +281,10 @@ def main():
         if a.scenes:
             with open(a.scenes) as source:
                 scenes = json.load(source)
+            from scenes import SCENE_DISTANCE
+            if scenes.get("distance") != SCENE_DISTANCE:
+                ap.error(f"--scenes {a.scenes} was made with distance {scenes.get('distance')!r}, not the "
+                         f"study's {SCENE_DISTANCE}: run scenes.py again")
             hashes = scenes["hashes"]
             for row in found:
                 if row["split"] != "excluded" and not re.fullmatch(r"[0-9a-fA-F]{16}", str(hashes.get(row["path"], ""))):

@@ -129,6 +129,25 @@ together. This receipt is required even if a matching filename already exists
 locally. Place an unrelated photo collection in a separate volume and give it
 a prospective roster, device grouping and exposure assessment.
 
+Flickr no longer serves originals to a script, so the Flickr originals held
+locally are pinned before the screening package is built. On the computer with
+the originals, run [flickr_originals.py](server/flickr_originals.py) with
+`--check` first and then without it, with the stage folder on the same disk.
+Review and commit the rewritten `photos-flickr.jsonl` and `source-roster.json`.
+Then copy the staged `flickr/` tree onto the photo volume; for a remote volume,
+see step 5 of the [RunPod guide](server/RUNPOD.md). The fetcher never downloads
+a pinned row and fails it as `not-uploaded` when its file is missing or differs.
+
+~~~bash
+originals=/absolute/path/to/flickr-originals
+flickr_stage=/absolute/path/to/flickr-stage
+"$study_python" -I "$study/studies/jpeg/server/flickr_originals.py" \
+  --originals "$originals" --stage "$flickr_stage" --check
+"$study_python" -I "$study/studies/jpeg/server/flickr_originals.py" \
+  --originals "$originals" --stage "$flickr_stage"
+tar -C "$flickr_stage" -cf - flickr | tar -C "$PHOTOS" -xf -
+~~~
+
 The CPU stage runs the roster verification, downloader, scene grouping and
 census in that order. Watch `$WORK/fetch.log`, `$PHOTOS/fetch-report.json`,
 `$WORK/scenes.log` and `$WORK/census.log`. Before proceeding, check the photo
@@ -200,24 +219,32 @@ STAGE=screen bash run_stage.sh screen_cpu - cpu_stage.sh \
    directory. Rerun the screening CPU stage on the same volume with the
    fresh package. Check the finalized summary before choosing the main
    finalists.
-4. **Main declarations.** Use the eligible finalists from the final screening
-   summary, one `--finalist 'MODEL|PROFILE'` per candidate. The generator also
-   includes standard J-UNIWARD. Run the following on the source machine, with
-   the actual selected values in place of the placeholders. Before
-   including a Mode 2 finalist, check that its classical null result passed
-   at both 0.02 and 0.05 in the screening summary. Review the matched support,
-   device count and four-fold coverage for each load.
+4. **Main declarations.** Declare the finalists of the final screening
+   summary, one `--finalist 'MODEL|PROFILE'` per candidate: its two Mode 1
+   J-UNIWARD finalists, its J-MiPOD finalist and, only when its classical null
+   test passed at both 0.02 and 0.05, its Mode 2 finalist. The generator adds
+   standard J-UNIWARD, names the summary's SHA-256 in every family and refuses
+   any other set. Use a copy of `$WORK/screening/screen/summary.json` from the
+   verified screening archive. Run the following on the source machine, with
+   the actual selected values in place of the placeholders. Review the matched
+   support, device count and four-fold coverage for each load.
 
    ~~~bash
    mkdir -p "$study/.local/main-variants"
+   screening_summary=/absolute/path/to/screening/screen/summary.json
    "$study_python" -I "$study/studies/jpeg/server/main_variants.py" \
-     --finalist 'MODEL|PROFILE' \
+     --finalist 'MODEL|PROFILE' --screening "$screening_summary" \
      --variants "$study/.local/main-variants/variants.json" \
      --families "$study/.local/main-variants/families.json"
    MAIN_VARIANT_DIR="$study/.local/main-variants" \
      SCREEN_JMIPOD=/absolute/path/to/screen-jmipod.json \
+     SCREEN_SUMMARY="$screening_summary" \
      bash "$study/studies/jpeg/server/pack.sh" "$study/.local/jpeg-main.tar.zst"
    ~~~
+
+   The main CPU stage checks the declarations again against
+   `$WORK/screening/screen/summary.json` on the volume, and the development
+   seal does so before a confirmation.
 
    Verify and unpack the main archive into a fresh directory using the same
    checks as for the screening package. Keep the same data volume and update
@@ -268,7 +295,12 @@ STAGE=screen bash run_stage.sh screen_cpu - cpu_stage.sh \
    [bracket.py](server/bracket.py) with the existing variants and families.
    Write the extended declarations to a new directory, rebuild the full
    package and repeat the main CPU/GPU steps for the added rungs. A pending
-   rung for any eligible finalist blocks confirmation.
+   rung for any eligible finalist blocks confirmation. The development record
+   that requests each added rung is copied into `requests/` beside the new
+   declarations and named by its SHA-256, together with the earlier records
+   from `requests/` beside `--families-in`. `pack.sh` packs that folder; the
+   manifest check, the CPU stage and the seal resolve every `requested_by` to
+   its record. The families keep the screening summary they name.
 
    ~~~bash
    mkdir -p "$study/.local/bracket-variants"
@@ -282,7 +314,7 @@ STAGE=screen bash run_stage.sh screen_cpu - cpu_stage.sh \
 7. **Held-out confirmation.** If the whole-photo gain (`margin.gain` in
    `admit-dev.json`) exceeds one percentage point, record the decision on
    expanding training before authorizing the development seal. The same
-   signal appears as `margin.owner_decides_20000` in the record. Check `dev-seal.json` with `seal.py check
+   signal appears as `margin.decide_20000` in the record. Check `dev-seal.json` with `seal.py check
    --work "$WORK"`. Record the exact seal digest independently of the compute
    machine. After authorizing that seal, put its SHA-256 in
    `$VOLUME/RECORDED-dev`. Run the last command from the package that

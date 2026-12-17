@@ -13,9 +13,11 @@ moved aside (`.not-original`) and its receipt removed before the photo is fetche
 Rerunning skips verified files, so an interrupted download continues where it stopped. Each host
 gets a few parallel connections at most. Network errors, HTTP 408, 429 and 5xx, and a file that
 fails its check (size, digest, a truncated or undecodable JPEG) are tried again; a 404 or 410 or
-Flickr's "photo unavailable" image (the source removed the photo), another 4xx, a file that is not
-the original and a missing upload are not, and fetch-report.json names the reason of every
-failure. Needs Python 3.8+ and curl.
+Flickr's "photo unavailable" image (the source removed the photo), another 4xx, a response larger
+than the row allows, a file that is not the original and a missing upload are not, and
+fetch-report.json names the reason of every failure. No response is read past its limit: the
+listed size, the requested ZIP range, or MAX_PHOTO_BYTES for a row without a size; a ZIP member
+is inflated no further than its listed size. Needs Python 3.8+ and curl.
 
   python3 -I fetch_photos.py photos.jsonl --dest /workspace/photos
   options: --sets SET,... --limit N (per set, for a test) --resolve HOST:443:IP (as curl's)
@@ -30,6 +32,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import zlib
@@ -46,6 +49,9 @@ PER_HOST = {"lesc.dinfo.unifi.it": 4, "ndownloader.figshare.com": 8, "upload.wik
             "kisi.pcz.pl": 2}
 # Room for the ZIP local header after the member's offset: 30 bytes, the name and the extra field.
 LOCAL_HEADER_ROOM = 30 + 1024
+# The largest response taken for a row without a listed size, and the largest file read whole: above
+# Flickr's 200 MB upload limit and five times the largest listed photo (48 MB).
+MAX_PHOTO_BYTES = 256 << 20
 
 
 class Permanent(RuntimeError):
@@ -69,9 +75,16 @@ def ca_bundle(dest, extra):
         system = next(p for p in ("/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt")
                       if os.path.exists(p))
         here = os.path.dirname(os.path.abspath(__file__))
-        with open(out + ".part", "w") as f:
-            f.write(read_text(system) + "\n" + read_text(os.path.join(here, extra)))
-        os.replace(out + ".part", out)
+        # Workers of one host can get here together: each writes its own file and publishes it whole.
+        fd, part = tempfile.mkstemp(dir=os.path.dirname(out), prefix=".bundle-")
+        try:
+            with os.fdopen(fd, "w") as f:
+                f.write(read_text(system) + "\n" + read_text(os.path.join(here, extra)))
+            os.replace(part, out)
+        except BaseException:
+            if os.path.exists(part):
+                os.remove(part)
+            raise
     return out
 
 
@@ -79,13 +92,34 @@ def ca_bundle(dest, extra):
 GONE_PAGES = ("photo_unavailable",)
 
 
-def curl(url, out, resolve, byte_range=None, cacert=None):
+def transfer(cmd, out, limit):
+    """Run curl, and stop it once `out` holds more than `limit` bytes: a curl older than 8.4 does not
+    stop a response without a length at --max-filesize. Exit code 63, curl's own for that case, when
+    stopped here."""
+    run = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    while True:
+        try:
+            stdout, stderr = run.communicate(timeout=1)
+            return subprocess.CompletedProcess(cmd, run.returncode, stdout, stderr)
+        except subprocess.TimeoutExpired:
+            if os.path.exists(out) and os.path.getsize(out) > limit:
+                run.kill()
+                stdout, stderr = run.communicate()
+                return subprocess.CompletedProcess(cmd, 63, stdout, stderr + "stopped above the size limit")
+
+
+def curl(url, out, resolve, byte_range=None, cacert=None, max_bytes=None):
     """curl itself tries timeouts, refused connections and HTTP 408, 429, 500, 502, 503 and 504
     again (after Retry-After when the server sends one); get() tries other network errors and 5xx
     again. A 404 or 410 and any other 4xx raise Permanent: another attempt would get the same
-    answer; so does a redirect to Flickr's "photo unavailable" image."""
+    answer; so does a redirect to Flickr's "photo unavailable" image, and a response longer than
+    the range, `max_bytes` or MAX_PHOTO_BYTES (curl stops it, or transfer() does when curl cannot;
+    a larger file is removed before anything reads it)."""
+    limit = byte_range[1] - byte_range[0] + 1 if byte_range else max_bytes or MAX_PHOTO_BYTES
+    if os.path.exists(out):  # a file left by a stopped run would look like this response to transfer()
+        os.remove(out)
     cmd = ["curl", "-fsSL", "--retry", "5", "--retry-delay", "10", "--retry-connrefused",
-           "--connect-timeout", "30", "--max-time", "1800", "-A", UA, "-o", out,
+           "--connect-timeout", "30", "--max-time", "1800", "--max-filesize", str(limit), "-A", UA, "-o", out,
            "-w", "%{http_code} %{url_effective}"]
     if cacert:
         cmd += ["--cacert", cacert]
@@ -93,8 +127,12 @@ def curl(url, out, resolve, byte_range=None, cacert=None):
         cmd += ["--resolve", r]
     if byte_range:
         cmd += ["-r", f"{byte_range[0]}-{byte_range[1]}"]
-    run = subprocess.run(cmd + [url], capture_output=True, text=True)
+    run = transfer(cmd + [url], out, limit)
     status, _, final = run.stdout.strip().partition(" ")
+    if run.returncode == 63 or (run.returncode == 0 and os.path.exists(out) and os.path.getsize(out) > limit):
+        if os.path.exists(out):
+            os.remove(out)
+        raise Permanent("too-large", f"HTTP {status or 'none'}: the response exceeds {limit} bytes")
     if run.returncode == 0 and any(page in final for page in GONE_PAGES):
         raise Permanent("gone", f"redirected to {final[:200]}")
     if run.returncode != 0:
@@ -131,7 +169,10 @@ def jpeg_header(path):
     ends (the markers are walked to the first scan, and an end-of-image marker must follow it; inside
     the entropy-coded data every 0xFF is stuffed, so FF D9 is a real marker). A truncated download
     fails this. Size: (width, height) from the first frame header before the scan, or None. Exif:
-    the payload of the first APP1 segment that starts with "Exif\\0\\0", or b""."""
+    the payload of the first APP1 segment that starts with "Exif\\0\\0", or b"". A file larger than
+    MAX_PHOTO_BYTES is not read and fails."""
+    if os.path.getsize(path) > MAX_PHOTO_BYTES:
+        return False, None, b""
     with open(path, "rb") as f:
         data = f.read()
     if data[:3] != b"\xff\xd8\xff":
@@ -255,8 +296,11 @@ def verified(row, path):
     if row.get("sha1"):
         return sha1_of(path) == row["sha1"]
     if row.get("crc") is not None:
+        crc = 0
         with open(path, "rb") as f:
-            return zlib.crc32(f.read()) == row["crc"]
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                crc = zlib.crc32(chunk, crc)
+        return crc == row["crc"]
     return is_complete_jpeg(path) and decodes(path)
 
 
@@ -277,7 +321,7 @@ def download_receipt_holds(row, path, digest=None):
 def fetch_http(row, target, resolve, dest):
     part = target + ".part"
     cacert = ca_bundle(dest, row["ca_extra"]) if row.get("ca_extra") else None
-    curl(row["url"], part, resolve, cacert=cacert)
+    curl(row["url"], part, resolve, cacert=cacert, max_bytes=row.get("bytes"))
     return part
 
 
@@ -285,7 +329,10 @@ def fetch_zip(row, target, resolve, dest):
     part = target + ".part"
     raw_path = target + ".zipraw"
     start = row["offset"]
-    curl(row["url"], raw_path, resolve, (start, start + LOCAL_HEADER_ROOM + row["csize"] - 1))
+    room = LOCAL_HEADER_ROOM + row["csize"]
+    curl(row["url"], raw_path, resolve, (start, start + room - 1))
+    if os.path.getsize(raw_path) > room:
+        raise Permanent("too-large", f"the range response exceeds the {room} bytes requested")
     with open(raw_path, "rb") as f:
         raw = f.read()
     os.remove(raw_path)
@@ -296,7 +343,11 @@ def fetch_zip(row, target, resolve, dest):
     if len(data) != row["csize"]:
         raise RuntimeError("short range response")
     if row["method"] == 8:
-        data = zlib.decompress(data, -15)
+        # One byte past the listed size is enough to refuse a member that inflates further.
+        inflater = zlib.decompressobj(-15)
+        data = inflater.decompress(data, row["bytes"] + 1)
+        if len(data) <= row["bytes"] and not inflater.eof:
+            raise RuntimeError("truncated deflate stream")
     elif row["method"] != 0:
         raise RuntimeError(f"compression method {row['method']}")
     if len(data) != row["bytes"] or zlib.crc32(data) != row["crc"]:

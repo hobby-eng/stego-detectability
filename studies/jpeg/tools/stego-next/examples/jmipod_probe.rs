@@ -8,7 +8,7 @@
 use std::{
     error::Error,
     fs::File,
-    io::{BufReader, BufWriter, Read, Write},
+    io::{BufReader, BufWriter, Write},
     time::Instant,
 };
 use stego_next::{
@@ -16,46 +16,18 @@ use stego_next::{
     model::{BLOCK, CostModel, DctPlane, Permitted},
 };
 
+mod support {
+    pub mod fixture;
+}
+use support::fixture::{read_fixture, spread};
+
 fn read_plane(path: &str) -> Result<DctPlane, Box<dyn Error>> {
-    let mut reader = BufReader::new(File::open(path)?);
-    let mut header = [0u8; 16];
-    reader.read_exact(&mut header)?;
-    let wide = usize::try_from(u64::from_le_bytes(header[..8].try_into()?))?;
-    let high = usize::try_from(u64::from_le_bytes(header[8..].try_into()?))?;
-    let count = wide
-        .checked_mul(high)
-        .and_then(|n| n.checked_mul(BLOCK))
-        .ok_or("invalid fixture shape")?;
-    if count == 0 || count > 200_000_000 {
-        return Err("fixture exceeds the 200 MP research bound".into());
-    }
-    let mut quant = [0; BLOCK];
-    for value in &mut quant {
-        let mut bytes = [0; 2];
-        reader.read_exact(&mut bytes)?;
-        *value = u16::from_le_bytes(bytes);
-    }
-    let mut coefficients = Vec::with_capacity(count);
-    let mut bytes = [0u8; 8192];
-    while coefficients.len() < count {
-        let take = (count - coefficients.len()).min(bytes.len() / 2);
-        reader.read_exact(&mut bytes[..take * 2])?;
-        coefficients.extend(
-            bytes[..take * 2]
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .map(|b| i16::from_le_bytes([b[0], b[1]])),
-        );
-    }
-    if reader.read(&mut [0u8; 1])? != 0 {
-        return Err("fixture has trailing bytes".into());
-    }
+    let fixture = read_fixture(&mut BufReader::new(File::open(path)?))?;
     Ok(DctPlane {
-        blocks_wide: wide,
-        blocks_high: high,
-        coefficients,
-        quant,
+        blocks_wide: fixture.blocks_wide,
+        blocks_high: fixture.blocks_high,
+        coefficients: fixture.coefficients,
+        quant: fixture.quant,
     })
 }
 
@@ -90,9 +62,9 @@ fn run() -> Result<(), Box<dyn Error>> {
     } else {
         selected.min(plane.coefficients.len())
     };
-    let positions: Vec<_> = (0..count)
-        .map(|i| i * plane.coefficients.len() / count)
-        .collect();
+    let positions = (0..count)
+        .map(|i| spread(i, plane.coefficients.len(), count))
+        .collect::<Result<Vec<_>, _>>()?;
     let permitted: Vec<_> = positions
         .iter()
         .map(|p| {

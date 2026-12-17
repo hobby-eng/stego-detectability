@@ -32,8 +32,11 @@ run plan is `studies/jpeg/RUN.md` in the source repository.
 Protocol 3.9 records 29,271 candidate paths in
 four manifests, documented in `studies/jpeg/data/README.md` in the repository. The roster records digests for the lists.
 The fetch stage checks an upstream hash or ZIP member CRC where provided.
-IMAGINE and Flickr use first-download receipts. These checks establish
-file identity for replay; eligibility depends on the census and provenance.
+IMAGINE rows and unpinned Flickr rows use first-download receipts. A pinned
+Flickr original (kind `upload`, written by `flickr_originals.py`) is staged on
+the photo volume beforehand and accepted only with its pinned SHA-256 and size.
+These checks establish file identity for replay; eligibility depends on the
+census and provenance.
 
 The census records the device key, source, quantization quality estimate,
 `exact` table-match flag, dimensions, coding mode, partition, group and
@@ -46,7 +49,7 @@ analysis selects one representative per scene and partition before scoring.
 
 ## Writers and representations
 
-The pinned `stego-lab` writes each research JPEG. The pipeline closes and reopens the saved file, checks bit-exact extraction, and independently decodes the recorded coefficient planes. The main stage accepts the `variants.json` and `families.json` generated from the finalized screening decisions. Set `MAIN_VARIANT_DIR` when packaging those manifests.
+The pinned `stego-lab` writes each research JPEG. The pipeline closes and reopens the saved file, checks bit-exact extraction, and independently decodes the recorded coefficient planes. The main stage accepts the `variants.json` and `families.json` generated from the finalized screening decisions: they name the screening summary's SHA-256 and hold exactly its finalists, and every added rung's development record is kept in `requests/` beside them. Set `MAIN_VARIANT_DIR` and `SCREEN_SUMMARY` when packaging those manifests.
 
 Writer records contain outcome, payload size, capacity and input/output SHA-256 digests. The retained NumPy change list stores a luminance coefficient index and its signed delta. Training and scoring use the luminance and chroma of the saved JPEG.
 

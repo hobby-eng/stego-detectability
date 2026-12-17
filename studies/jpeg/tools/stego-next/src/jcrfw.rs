@@ -21,10 +21,10 @@
 //! costs, each edge by the mean of its two blocks and the last zigzag modes by 5 (`weights.rs`).
 //! Costs are `ρ = ln(1/β − 2)` (eq. 30), as in J-MiPOD.
 //!
-//! Merged on 2026-11-10 from two independent implementations written from the paper. The
-//! Claude version gives the structure: tiles and sparse decoding shared with J-MiPOD, the
+//! Merged on 2026-11-10 from two independent implementations written from the paper, here A
+//! and B. A gives the structure: tiles and sparse decoding shared with J-MiPOD, the
 //! S-UNIWARD weights in the convention of the reference code and conseal, the frozen-ratio
-//! updates with J-MiPOD's payload solver. The Codex version gives the window arithmetic that
+//! updates with J-MiPOD's payload solver. B gives the window arithmetic that
 //! sums the residual directly, costs kept finite and exact where `β` underflows, the explicit
 //! frequency profiles, and the diagnostics of [`Solution`] (energy, the residual of the
 //! original optimality condition). Its exact coordinate solver was not carried over: with the
@@ -452,7 +452,7 @@ impl<'a> Coupling<'a> {
     /// search kept `β` at the floor 1e-300 and `FI` divided the coupled sum by that floor, so
     /// the cost solves the optimality condition with the neighbours' final `β` instead:
     /// `λρ/ln 2 = w_u (A β(ρ) + C)`, i.e. `ρ = s + a β(ρ)` with `s = ln 2 · w_u C/λ` and
-    /// `a = ln 2 · w_u A/λ` (the Codex version's coordinate solve). Its root lies between
+    /// `a = ln 2 · w_u A/λ` (the coordinate solve of implementation B). Its root lies between
     /// `max(s, ρ_A)` and `s + ρ_A`, where `ρ_A` is the cost without the coupled sum.
     fn final_cost(&self, index: usize, ln_fi: f64, beta: &[f64], ln_lambda: f64) -> f64 {
         let rho = probability::uncapped_cost(ln_fi, ln_lambda);

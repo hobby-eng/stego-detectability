@@ -5,11 +5,11 @@
 //! and Fridrich, DOI 10.1109/TIFS.2015.2486744. See `docs/J-MIPOD-REPORT.md` for
 //! mathematical corrections and boundary conventions. No embedding or JPEG I/O is done.
 //!
-//! The code merges two independent implementations written from the papers (2026-11-10):
-//! the tiled statistics pass, the input checks and the memory reuse of the ChatGPT/Codex
-//! version, and the payload solver of the Claude version (Hermite table of the ternary
-//! entropy, Newton's method on `ln λ` with a bisection fallback), finished by exact passes
-//! that hold the payload to `1e-9` relative.
+//! The code merges two independent implementations written from the papers (2026-11-10),
+//! here A and B: the tiled statistics pass, the input checks and the memory reuse of A, and
+//! the payload solver of B (Hermite table of the ternary entropy, Newton's method on `ln λ`
+//! with a bisection fallback), finished by exact passes that hold the payload to `1e-9`
+//! relative.
 //!
 //! Corrections to the printed TIFS formulas:
 //! - Eq. (24): `P_perp = I - H (H^T H)^-1 H^T`.

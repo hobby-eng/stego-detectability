@@ -1,6 +1,7 @@
-"""Regressions for the rules fixed after the AUD-017 audit: the writer plan of sharded pods, scene-aware
-assignment, main manifests and bracket rungs, the positive control, the learning curve, one batch for the
-networks, training records, the merge of writer logs, the final report and closed files. Synthetic inputs."""
+"""Regressions for the rules fixed after the AUD-017 and AUD-018 audits: the writer plan of sharded pods,
+unique variant names, scene-aware assignment and its distance, main manifests and bracket rungs, the
+positive control, the learning curve, one batch for the networks, training records, the merge of writer
+logs, the final report, closed files and roster regeneration. Synthetic inputs."""
 import hashlib
 import json
 from pathlib import Path
@@ -102,8 +103,8 @@ class StudyRuleTests(unittest.TestCase):
 
     def test_screening_and_expanded_training_lists_keep_scenes_apart(self):
         import base
-        if base.TRAIN_PHOTOS != 10000:
-            self.skipTest("needs the production list size")
+        # The protocol's common training list. A changed constant must fail here, not skip the test.
+        self.assertEqual(base.TRAIN_PHOTOS, 10000)
         device = "csafe:iPhone14_3"
         rows = [dict(path=f"p{i}", split="train", device=device) for i in range(13000)]
         ordered = base.training_list(rows)
@@ -157,9 +158,96 @@ class StudyRuleTests(unittest.TestCase):
                                                      key=lambda p: hashlib.sha256(p.encode()).hexdigest()))
         self.assertEqual(rows["iPhone14_6/c.jpg"]["scene"], "")
 
+    def test_scene_distance_is_bounded_and_the_census_takes_the_studys_only(self):
+        import scenes
+
+        self.assertEqual(scenes.groups_of(["a", "b"], [0, 0], 0), [["a", "b"]])
+        with TemporaryDirectory() as directory:
+            work = Path(directory)
+            (work / "list.jsonl").write_text("")
+            common = ("--list", work / "list.jsonl", "--photos", work, "--jobs", "1")
+            for distance, code in (("-1", 2), ("65", 2), ("0", 0), ("64", 0), (str(scenes.SCENE_DISTANCE), 0)):
+                out = work / f"scenes{distance}.json"
+                done = run_server("scenes.py", *common, "--out", out, "--distance", distance)
+                self.assertEqual(done.returncode, code, (distance, done.stderr))
+            inventory = json.loads((work / f"scenes{scenes.SCENE_DISTANCE}.json").read_text())
+            (work / "scenesnone.json").write_text(json.dumps({k: v for k, v in inventory.items() if k != "distance"}))
+            for distance, code in (("0", 2), ("64", 2), ("none", 2), (str(scenes.SCENE_DISTANCE), 0)):
+                done = run_server("census.py", "--list", work / "list.jsonl", "--photos", work,
+                                  "--scenes", work / f"scenes{distance}.json", "--out", work / "census.csv")
+                self.assertEqual(done.returncode, code, (distance, done.stderr))
+
+    def test_two_variants_with_one_name_stop_the_writer(self):
+        from make_stego import allowed_photos, planned
+
+        with TemporaryDirectory() as directory:
+            work = Path(directory)
+            rows = [dict(path=f"p{n}", split="test", device="camera") for n in range(3)]
+            (work / "census.csv").write_text("path,split,device\n" + "".join(f"{r['path']},test,camera\n" for r in rows))
+
+            def check(*manifests):
+                files = []
+                for n, variants in enumerate(manifests):
+                    files.append(work / f"variants{n}.json")
+                    files[-1].write_text(json.dumps(variants))
+                every = [v for variants in manifests for v in variants]
+                if len({v["name"] for v in every}) == len(every):
+                    records = [dict(path=path, variant=name, status="error")
+                               for path, name in sorted(planned(rows, every, allowed_photos(rows, every)))]
+                    (work / "stego.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records))
+                return run_server("make_stego.py", "--check-plan", "--census", work / "census.csv",
+                                  "--variants", ",".join(map(str, files)), "--work", work)
+
+            def variant(name, cap):
+                return dict(name=name, splits=["test"], max_photos={"test": cap})
+
+            self.assertEqual(check([variant("v", 1), variant("w", 2)]).returncode, 0)
+            for manifests in ([[variant("v", 1), variant("v", 2)]], [[variant("v", 1)], [variant("v", 1)]]):
+                done = check(*manifests)
+                self.assertEqual(done.returncode, 1, done.stdout)
+                self.assertIn("more than one variant", done.stderr)
+
+    def test_a_regenerated_roster_keeps_the_vision_replacements_and_every_frozen_photo(self):
+        import build_photo_list
+
+        frozen = [json.loads(line) for line in build_photo_list.FROZEN.read_text().splitlines()]
+        replacements = [r for r in frozen if r["set"] == "vision-nat-replacements-2026-11-15"]
+        self.assertEqual(len(replacements), 46)
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            relative = replacements[0]["path"]
+            (root / relative).parent.mkdir(parents=True)
+            (root / relative).write_bytes(b"JPEG fixture")
+            for name in ("camera-originals-500", "jpeg-expanded-2000", "jpeg-extra-training-1000",
+                         "progressive-published-100"):
+                (root / name).mkdir()
+                (root / name / "manifest.json").write_text("[]")
+            for name in ("vision", "alaska"):
+                (root / name).mkdir()
+                (root / name / "urls.txt").write_text("")
+            with patch.object(build_photo_list, "ROOT", directory):
+                local = {rel for _top, rel in build_photo_list.local_photos()}
+                sources = build_photo_list.url_sources()
+            self.assertIn(relative, local)
+            self.assertEqual(sources[relative], (replacements[0]["url"], None))
+            listed = root / "photos.jsonl"
+            listed.write_text(json.dumps(dict(path="kept.jpg")) + "\n" + json.dumps(dict(path="gone.jpg")) + "\n")
+            out = root / "out.jsonl"
+            with patch.object(build_photo_list, "FROZEN", listed), \
+                    patch.object(build_photo_list, "local_photos", return_value=[("vision", "kept.jpg")]), \
+                    patch.object(build_photo_list, "url_sources", return_value={"kept.jpg": ("https://h.invalid/k", None)}), \
+                    patch.object(build_photo_list, "csafe", return_value=({}, {})), \
+                    patch.object(build_photo_list, "sha256", return_value="0" * 64), \
+                    patch.object(build_photo_list.os.path, "getsize", return_value=1), \
+                    patch.object(sys, "argv", ["build_photo_list.py", str(out)]):
+                with self.assertRaises(SystemExit) as caught:
+                    build_photo_list.main()
+            self.assertIn("1 photos of the frozen", str(caught.exception))
+            self.assertFalse(out.exists())
+
     def test_main_manifests_require_one_cap_the_standard_finalist_and_registered_rungs(self):
         from bracket import unchanged
-        from main_variants import SUBDIVISIONS, check_manifests, requested_rungs
+        from main_variants import SUBDIVISIONS, check_manifests, check_request_origin, load_requests, requested_rungs
         self.assertEqual(sorted(SUBDIVISIONS), [0.0141, 0.0316, 0.0707, 0.141])
 
         def generate(work, *extra):
@@ -214,15 +302,52 @@ class StudyRuleTests(unittest.TestCase):
             standard = next(f for f in families if f["name"] == "m1ju-full")
             self.assertEqual(standard["added_rungs"], [dict(load=0.0141, requested_by=digest),
                                                        dict(load=0.0707, requested_by=digest)])
-            check_manifests(families, variants)
-            # The check refuses an intermediate rung without its entry, or with an entry of the wrong form;
-            # it cannot tell a made-up digest, which the archived record of that round shows.
+            # The record is kept beside the declarations, named by its digest, and every check reads it.
+            self.assertEqual((work / "requests" / f"{digest}.json").read_bytes(), dev_path.read_bytes())
+            requests = load_requests(work)
+            check_manifests(families, variants, requests)
+            self.assertRaises(ValueError, check_manifests, families, variants)  # no records given
+            self.assertRaises(ValueError, check_manifests, families, variants, {})
+            # The check refuses an intermediate rung without its entry, with an entry of the wrong form, or
+            # naming a record that is not kept or that does not request that load for that family.
             first, second = standard["added_rungs"]
+            other = dict(families={"m1ju-full": dict(add_rungs=[0.0316])}, band_results={})
+            other_digest = hashlib.sha256(json.dumps(other).encode()).hexdigest()
             for entries in ([first], [dict(e, requested_by="x") for e in standard["added_rungs"]],
                             [dict(e, load=str(e["load"])) for e in standard["added_rungs"]],
-                            [dict(first, load=str(first["load"])), second]):
+                            [dict(first, load=str(first["load"])), second],
+                            [dict(first, requested_by="0" * 64), second],
+                            [dict(first, requested_by=other_digest), second]):
                 with self.subTest(entries=entries), self.assertRaises(ValueError):
-                    check_manifests([dict(f, added_rungs=entries) if f is standard else f for f in families], variants)
+                    check_manifests([dict(f, added_rungs=entries) if f is standard else f for f in families], variants,
+                                    dict(requests, **{other_digest: other}))
+            tampered = [dict(f, added_rungs=[dict(first, requested_by="0" * 64), second]) if f is standard else f
+                        for f in families]
+            (work / "families.json").write_text(json.dumps(tampered))
+            checked = run_server("main_variants.py", "--check", "--variants", work / "variants.json",
+                                 "--families", work / "families.json")
+            self.assertEqual(checked.returncode, 2)
+            self.assertIn("not among the kept requests", checked.stderr)
+            (work / "requests" / "renamed.json").write_bytes(dev_path.read_bytes())
+            self.assertRaises(ValueError, load_requests, work)
+            (work / "requests" / "renamed.json").unlink()
+            (work / "families.json").write_text(json.dumps(families))
+            # A kept record must come from the run's work folder: its current development record, or one
+            # an earlier round kept there. A record from elsewhere, real or made up, is refused.
+            run = work / "run"
+            run.mkdir()
+            self.assertRaises(ValueError, check_request_origin, requests, run)
+            (run / "admit-dev.json").write_bytes(dev_path.read_bytes())
+            check_request_origin(requests, run)
+            paths = ("--variants", work / "variants.json", "--families", work / "families.json")
+            self.assertEqual(run_server("main_variants.py", "--check", *paths, "--work", run).returncode, 0)
+            (run / "admit-dev.json").write_text("{}")  # the next round's analysis replaced it
+            done = run_server("main_variants.py", "--check", *paths, "--work", run)
+            self.assertEqual(done.returncode, 2)
+            self.assertIn("come from no development analysis", done.stderr)
+            (run / "requests").mkdir()
+            (run / "requests" / f"{digest}.json").write_bytes(dev_path.read_bytes())
+            check_request_origin(requests, run)
             # A record that analysed 0.0141 without passing it closes that interval: its bracket requests
             # nothing, yet an earlier record's request carries over through --families-in.
             (work / "families-in.json").write_text(json.dumps(families))
@@ -237,6 +362,7 @@ class StudyRuleTests(unittest.TestCase):
             self.assertEqual(generate(work, "--extra", "m1ju-full=0.0141,0.0707", "--dev", later), 2)
             self.assertEqual(generate(work, "--extra", "m1ju-full=0.0141,0.0707", "--dev", later,
                                       "--families-in", work / "families-in.json"), 0)
+            check_manifests(*load(work), load_requests(work))
             # An earlier record carries over for its own family only.
             self.assertEqual(generate(work, "--extra", "m1ju-full=0.0141,0.0707", "--extra", "m1ju-grow1=0.0141",
                                       "--dev", later, "--families-in", work / "families-in.json"), 2)
@@ -252,6 +378,62 @@ class StudyRuleTests(unittest.TestCase):
             rewritten = [dict(f, added_rungs=[dict(first, requested_by="0" * 64), second]) if f is standard else f
                          for f in families]
             self.assertEqual(unchanged(variants, families, variants, rewritten), ["family m1ju-full"])
+
+    def test_main_manifests_hold_exactly_the_finalists_of_the_screening_they_name(self):
+        from main_variants import check_manifests, screened_finalists
+
+        mode2 = "grow1,coder=binary"
+        summary = dict(mode1_finalists=["grow1", "hfz8"], mode1_third_finalist="jmipod grow1", mode2_finalist=mode2,
+                       null_test=[dict(profile=mode2, load=load, passes=True) for load in (0.02, 0.05)])
+        finalists = ["juniward|grow1", "juniward|hfz8", "jmipod|grow1", f"juniward|{mode2}"]
+        self.assertEqual(screened_finalists(summary), set(finalists) | {"juniward|full"})
+        failed = dict(summary, null_test=[dict(profile=mode2, load=0.02, passes=True),
+                                          dict(profile=mode2, load=0.05, passes=False)])
+        self.assertEqual(screened_finalists(failed), set(finalists[:3]) | {"juniward|full"})
+        with self.assertRaises(ValueError):  # no J-MiPOD finalist yet: not the final summary
+            screened_finalists(dict(summary, mode1_third_finalist=None))
+        for broken in ({}, dict(summary, mode1_finalists="grow1"), dict(summary, mode1_third_finalist="uniward x")):
+            with self.subTest(summary=broken), self.assertRaises(ValueError):
+                screened_finalists(broken)
+        with TemporaryDirectory() as directory:
+            work = Path(directory)
+            path = work / "summary.json"
+            path.write_text(json.dumps(summary))
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            out = ("--variants", work / "variants.json", "--families", work / "families.json")
+
+            def generate(*chosen, screening=path):
+                spec = [x for f in chosen for x in ("--finalist", f)]
+                return run_server("main_variants.py", *spec, *out, *(("--screening", screening) if screening else ()))
+
+            for chosen in (finalists[:3],                              # a winner left out
+                           finalists + ["juniward|keep2"],             # a profile the rule excludes
+                           ["juniward|keep2", *finalists[1:]]):        # in place of a winner
+                done = generate(*chosen)
+                self.assertEqual(done.returncode, 1, chosen)
+                self.assertIn("differ from the screening decision", done.stderr)
+            self.assertEqual(generate(*finalists).returncode, 0)
+            families, variants = (json.loads((work / n).read_text()) for n in ("families.json", "variants.json"))
+            self.assertEqual({f["screening"] for f in families}, {digest})
+            check_manifests(families, variants, {}, path.read_bytes())
+            altered = json.dumps(summary, indent=1).encode()  # the same decision, other bytes
+            self.assertRaises(ValueError, check_manifests, families, variants, {}, altered)
+            for screening, code in ((path, 0), (None, 0)):
+                done = run_server("main_variants.py", "--check", *out, *(("--screening", screening) if screening else ()))
+                self.assertEqual(done.returncode, code, done.stderr)
+            # A declaration made without the summary binds to none: a check against the summary refuses it.
+            self.assertEqual(generate("juniward|keep2", screening=None).returncode, 0)
+            done = run_server("main_variants.py", "--check", *out, "--screening", path)
+            self.assertEqual(done.returncode, 2)
+            self.assertIn("do not name the screening summary", done.stderr)
+            # Mode 2 without a passing null test at both loads is left out, and declaring it is refused.
+            path.write_text(json.dumps(failed))
+            self.assertEqual(generate(*finalists).returncode, 1)
+            self.assertEqual(generate(*finalists[:3]).returncode, 0)
+            # Every family names the same summary.
+            families = json.loads((work / "families.json").read_text())
+            mixed = [dict(f, screening="0" * 64) if n == 0 else f for n, f in enumerate(families)]
+            self.assertRaises(ValueError, check_manifests, mixed, json.loads((work / "variants.json").read_text()), {})
 
     def test_positive_control_and_curve_points_need_full_support_and_finished_runs(self):
         from admit import MIN_STEGO_DEVICES, STEGO_MIN_SHARE, control_judge, curve_run_problem
@@ -463,9 +645,15 @@ class StudyRuleTests(unittest.TestCase):
                     self.assertIn("cannot be read", out["error"])
 
     def test_bracket_rounds_keep_each_rung_with_the_record_that_requested_it(self):
+        from main_variants import check_manifests, load_requests
+
         with TemporaryDirectory() as directory:
             work = Path(directory)
-            self.assertEqual(run_server("main_variants.py", "--finalist", "juniward|grow1",
+            summary = work / "summary.json"
+            summary.write_text(json.dumps(dict(mode1_finalists=["grow1"], mode1_third_finalist="jmipod grow1",
+                                               mode2_finalist=None, null_test=[])))
+            self.assertEqual(run_server("main_variants.py", "--finalist", "juniward|grow1", "--finalist", "jmipod|grow1",
+                                        "--screening", summary,
                                         "--variants", work / "v0.json", "--families", work / "f0.json").returncode, 0)
             rounds = ((dict(families={"m1ju-full": dict(add_rungs=[0.0141]), "m1ju-grow1": dict(add_rungs=[])}), "1"),
                       (dict(families={"m1ju-full": dict(add_rungs=[]), "m1ju-grow1": dict(add_rungs=[0.0316])}), "2"))
@@ -478,9 +666,14 @@ class StudyRuleTests(unittest.TestCase):
                                   "--variants-in", work / f"v{before}.json", "--families-in", work / f"f{before}.json",
                                   "--variants", work / f"v{n}.json", "--families", work / f"f{n}.json")
                 self.assertEqual(done.returncode, 0, done.stderr)
-            added = {f["name"]: f.get("added_rungs") for f in json.loads((work / "f2.json").read_text())}
+            families = json.loads((work / "f2.json").read_text())
+            added = {f["name"]: f.get("added_rungs") for f in families}
+            # Both rounds' records are kept beside the declarations, and the screening binding stays.
+            check_manifests(families, json.loads((work / "v2.json").read_text()), load_requests(work), summary.read_bytes())
+            self.assertEqual(sorted(load_requests(work)), sorted(digests.values()))
         self.assertEqual(added, {"m1ju-full": [dict(load=0.0141, requested_by=digests["1"])],
-                                 "m1ju-grow1": [dict(load=0.0316, requested_by=digests["2"])]})
+                                 "m1ju-grow1": [dict(load=0.0316, requested_by=digests["2"])],
+                                 "m1jm-grow1": None})
 
     def test_training_records_the_use_at_the_chosen_epoch(self):
         import torch

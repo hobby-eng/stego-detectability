@@ -40,7 +40,7 @@ machine_id() {
   esac
 }
 
-# console: where the owner stops a machine by hand.
+# console: where a machine is stopped by hand.
 console() {
   case $(provider) in
     vast) echo "the Vast.ai console (cloud.vast.ai/instances)" ;;

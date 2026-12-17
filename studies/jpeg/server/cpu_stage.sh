@@ -51,7 +51,10 @@ case "$STAGE" in
     VARIANTS=variants.json SWORK=$WORK
     # The finalists' lists (main_variants.py, written after the screening). A pack built for the
     # screening holds none of them, and a day of writing by an earlier design's lists would be lost.
-    python3 -I main_variants.py --check --variants "$VARIANTS" --families families.json ||
+    # They must hold exactly the finalists of this volume's final screening summary, and every added
+    # rung the development record (requests/) that asked for it, a record of this work folder.
+    python3 -I main_variants.py --check --variants "$VARIANTS" --families families.json \
+      --screening "$WORK/screening/screen/summary.json" --work "$WORK" ||
       { say "Invalid main-stage manifests. Generate them from the finalized screening decisions."; exit 2; }
     MARK=$WORK/stego-$(sha256sum variants.json | cut -c1-8)-shard ;;
   screen)
@@ -365,7 +368,7 @@ if [ ! -f "$WORK/census.csv" ]; then
   # Scene twins first (protocol, section 5.2): perceptual hashes of every photo; the census quarantines
   # every group of near-identical photos that would fall into different parts, or onto different
   # devices of the training part.
-  if ! python3 -I -c 'import json,sys; sys.path.insert(0, "."); from scenes import HASH_VERSION; from seal import digest_of; cached=json.load(open(sys.argv[1])); sys.exit((cached.get("version"), cached.get("distance"), cached.get("corpus_sha256")) != (HASH_VERSION, 8, digest_of(sys.argv[2])))' "$WORK/scenes.json" "$WORK/photo-digests.json" 2>/dev/null; then
+  if ! python3 -I -c 'import json,sys; sys.path.insert(0, "."); from scenes import HASH_VERSION, SCENE_DISTANCE; from seal import digest_of; cached=json.load(open(sys.argv[1])); sys.exit((cached.get("version"), cached.get("distance"), cached.get("corpus_sha256")) != (HASH_VERSION, SCENE_DISTANCE, digest_of(sys.argv[2])))' "$WORK/scenes.json" "$WORK/photo-digests.json" 2>/dev/null; then
     supervised "$WORK/scenes.log" "$WORK/progress/scenes.json" "${IDLE_MINUTES:-60}" "$((${SCENES_HOURS:-12} * 60))" \
       python3 -I scenes.py --list "$WORK/photos-used.jsonl" --photos "$PHOTOS" --out "$WORK/scenes.json" \
       --photo-digests "$WORK/photo-digests.json" --jobs "$JOBS" || { say "scene hashes failed or stopped, see $WORK/scenes.log; rerun this script"; exit 4; }
@@ -381,19 +384,19 @@ fi
 [ -f "$WORK/census.csv" ] || { say "no census"; exit 2; }
 # A census made with another exclusion list, or none, is not this pack's: it is never used in silence.
 [ "$(cat "$WORK/census.exposed" 2> /dev/null)" = "$(census_recipe)" ] || {
-  say "THE CENSUS DOES NOT MATCH THIS PACK'S EXCLUSION LIST AND CENSUS RULES: the census is made once, so stop here; remove $WORK/census.csv and everything built on it only on the owner's decision"
+  say "THE CENSUS DOES NOT MATCH THIS PACK'S EXCLUSION LIST AND CENSUS RULES: the census is made once, so stop here; remove $WORK/census.csv and everything built on it only by a recorded decision"
   exit 2
 }
 # The sizes of the parts (protocol 3.4, section 9.2). The admission is decided at 1 % false alarms,
 # which needs half B to hold at least 1,000 clean photos and 30 device groups: the screening only
-# warns (the owner learns it a day early); the main stage stops here, before any stego, unless
+# warns (the shortfall shows a day early); the main stage stops here, before any stego, unless
 # ALLOW_SMALL_B=1 (every admission conclusion is then "inconclusive").
 python3 -I parts.py "$WORK/census.csv" > "$WORK/parts.log" 2>&1
 parts=$?
 say "parts: $(head -1 "$WORK/parts.log")"
 if [ "$parts" = 3 ]; then
   if [ "$STAGE" = main ] && [ "${ALLOW_SMALL_B:-0}" != 1 ]; then
-    say "$(tail -1 "$WORK/parts.log"); the owner decides (RUNPOD.md), then rerun, with ALLOW_SMALL_B=1 to go on"
+    say "$(tail -1 "$WORK/parts.log"); decide as RUNPOD.md says, then rerun, with ALLOW_SMALL_B=1 to go on"
     exit 2
   fi
   say "WARNING: $(tail -1 "$WORK/parts.log")"
@@ -403,6 +406,10 @@ elif [ "$parts" != 0 ]; then
 fi
 if [ "$STAGE" = main ]; then
   cp variants.json families.json "$WORK/" || { say "cannot copy the registered main manifests"; exit 2; }
+  if [ -d requests ]; then
+    mkdir -p "$WORK/requests" && cp requests/*.json "$WORK/requests/" ||
+      { say "cannot copy the development records of the added rungs"; exit 2; }
+  fi
 fi
 
 # 3. Stego: the current program by its real CLI, the planned +-1 profile by its reference writer

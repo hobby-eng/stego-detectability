@@ -3,7 +3,7 @@
 For every photo with at least one valid stego result, cuts 512 x 512 windows (64 x 64 whole blocks)
 of the original's luminance coefficients and, for every variant, the codes of the program's changes
 inside each window. Three kinds of window:
-- oracle: the windows with the most actual changes of that variant (the owner's choice for training:
+- oracle: the windows with the most actual changes of that variant (the choice for training:
   where this method really wrote; a privileged diagnostic at evaluation);
 - estimated: the windows an analyst picks from the photo alone, the highest expected number of the
   program's changes. For the current program (CLI variants) from J-UNIWARD costs on |q| >= 2 sites

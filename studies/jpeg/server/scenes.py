@@ -26,6 +26,9 @@ from workdone import tick  # noqa: E402
 Image.MAX_IMAGE_PIXELS = None
 N = 32
 HASH_VERSION = 2
+# The largest Hamming distance between the hashes of two photos of one scene. The census accepts an
+# inventory made with this distance only; cpu_stage.sh remakes any other.
+SCENE_DISTANCE = 8
 
 
 def dct_matrix(n):
@@ -92,9 +95,14 @@ def main():
     ap.add_argument("--photos", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--photo-digests", help="verified photo inventory used for a resumable census")
-    ap.add_argument("--distance", type=int, default=8)
+    ap.add_argument("--distance", type=int, default=SCENE_DISTANCE,
+                    help="largest Hamming distance of one scene's hashes, 0 to 64")
     ap.add_argument("--jobs", type=int, default=os.cpu_count())
     a = ap.parse_args()
+    if not 0 <= a.distance <= 64:
+        ap.error("--distance must be between 0 and 64: a negative one groups no photos, not even identical ones")
+    if a.jobs < 1:
+        ap.error("--jobs must be positive")
     from seal import digest_of
     corpus = digest_of(a.photo_digests) if a.photo_digests else None
     with open(a.list) as stream:

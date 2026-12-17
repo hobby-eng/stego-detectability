@@ -6,7 +6,7 @@ The [audit record](audits/0.1.0.md) contains the original findings and verdicts.
 
 ## December 10 audit cross-check
 
-This cross-check uses the 20 findings in the attached external report labelled AUD-012 and the 41 baseline findings and one follow-up regression in Kimi's completed AUD-013. The two reports overlap and use identifiers that also occur in older audits. The initial checkout inventory is recorded in `checkout-before.sha256`. All executions reported here used generated fixtures or existing public input manifests.
+This cross-check uses the 20 findings in the attached external report labelled AUD-012 and the 41 baseline findings and one follow-up regression in the completed AUD-013. The two reports overlap and use identifiers that also occur in older audits. The initial checkout inventory is recorded in `checkout-before.sha256`. All executions reported here used generated fixtures or existing public input manifests.
 
 ### External AUD-012
 
@@ -33,7 +33,7 @@ This cross-check uses the 20 findings in the attached external report labelled A
 | ARC002 | Added strict failure propagation in the relevant standalone checks. Recovery scripts with explicit status handling still require a separate shell-behaviour review. |
 | DOC003 | The public summary accepts verified confirmation archives and writes only aggregate fields. Whole evidence archives remain private. |
 
-### Kimi AUD-013
+### AUD-013
 
 | Finding | Disposition |
 | --- | --- |
@@ -114,7 +114,7 @@ The deployment package manifest has SHA-256 `93d6c8d2c89a13730022c557e08777df520
 - Four checked-in Python regressions passed on the packaged source. Additional fixtures verified reference reuse, atomic opening of a synthetic test marker, retry after a torn shard append, rejection of unlisted report inputs, required classical null results at both loads, the increasing-gain curve case and coverage at odd block boundaries.
 - The local export used the packaged exporter, ONNX 1.23.2 and ONNX Runtime 1.32.0. The maximum absolute score difference was `1.4901161193847656e-07` over the synthetic probes and two JPEG fixtures. The test wheels were verified against PyPI hashes and isolated from the research environment. [ONNX release](https://pypi.org/project/onnx/1.23.2/) · [ONNX Runtime release](https://pypi.org/project/onnxruntime/1.32.0/)
 - The exact package completed a CPU smoke on five synthetic JPEGs. It passed seven write and extraction checks, CNN and D/E training and scoring, SRNet inference and seal verification. The seal opened no test plan. The score logs contained 12 A/B rows and the run wrote 13 figures with their CSV inputs. The B1 checkpoint and A/B rows matched the pre-refactor local run byte for byte.
-- Kimi’s synthetic JPEG with trailing data was replayed on the exact package. The recovered message matched, file length remained equal, and two changed chroma coefficients were independently verified and recorded. This exercises the declared full product path.
+- The AUD-013 synthetic JPEG with trailing data was replayed on the exact package. The recovered message matched, file length remained equal, and two changed chroma coefficients were independently verified and recorded. This exercises the declared full product path.
 - The independent review prompted fixes for the prematurely opened test marker, missing selection-map receipts, open-bracket archive publication, shard restart and report input checks. The final package build also caught and removed a stale import of the retired reference constant.
 
 The Linux laptop's thermal guard paused the smoke as needed. The scientific corpus, CUDA training, provider lifecycle, held-out test, calibrated ONNX decision parity and independent completeness of the production archive remain unverified. Local validation provides evidence for the exact cases above. The primary scientific run and calibrated model distribution remain on hold.
@@ -278,6 +278,44 @@ Two launch blockers found on 8 December 2026 in the working notes and not covere
 1. On the computer with the originals, run `python3 -I studies/jpeg/server/flickr_originals.py --originals DIR --stage STAGE --check`, then without `--check`, with STAGE on the same disk so that the files are linked, not copied. Review and commit the rewritten `photos-flickr.jsonl` and `source-roster.json`.
 2. Decide what happens to the Flickr rows without a held original (about 2,585). As they are, they fail as `not-original` or `gone` and stop the CPU stage at the 1 % limit unless `ALLOW_PARTIAL=1` is set.
 3. Measure the photos the AUD-017 scene rule removes from FloreView (`scenes.py` and the census on its photos) before the census is frozen.
+
+## AUD-018 remediation
+
+Work on the 0.1.0 JPEG study following the [17 December 2026 audit](audits/0.1.0.md#aud-018) of `9e01047`. The protocol changes are the [amendments of 17 December 2026](PROTOCOL.md#amendments-of-17-december-2026), which wait for the freeze of protocol 3.10.
+
+### Changes by finding
+
+| Finding | Change |
+| --- | --- |
+| FUN001 | `flickr_originals.py` no longer approves a Flickr list by its pin-free projection. Before it writes a list, the roster announces that list's SHA-256 (`flickr_pending_sha256`), and the last write removes the announcement. A rerun accepts a list that differs from the roster only when it is byte for byte the announced one, so an edited, rebound or removed pin, or a roster with a wrong combined digest, stops the run before it writes anything. A pinned original missing from the disk or changed there stops it as before. |
+| FUN002 | `build_photo_list.py` lists the 46 VISION replacements (`vision-nat-replacements-2026-11-15`) with their source URLs and refuses to write a list that leaves out any photo of the frozen `photos.jsonl`. |
+| SEC001 | No response is read past its limit: curl gets `--max-filesize` (the listed size, the requested ZIP range, or `MAX_PHOTO_BYTES`, 256 MiB, for a row without a size); the fetcher also stops curl once its file passes the limit, which a curl older than 8.4 does not do for a response without a length, and a file left larger is removed. Such a response fails as `too-large`, which is not tried again. A ZIP member is inflated at most one byte past its listed size, a truncated deflate stream fails, the CRC is computed in chunks and `jpeg_header` does not read a file larger than the limit. |
+| API001 | The probes read their fixtures through one reader (`examples/support/fixture.rs`): a shape outside 1 to 200 million coefficients is an error before any allocation, and memory grows with the coefficients actually read. The 144-byte fixture of the audit now ends in an ordinary error. |
+| API002 | The development record that requests an added rung is kept beside the declarations as `requests/SHA-256.json`. `main_variants.py` writes it, and carries the earlier records from beside `--families-in`; the manifest check resolves every `requested_by` to a kept record that requests that load for that family, overall or in a band. `pack.sh` packs the folder. The main CPU stage accepts a kept record only when it is the work folder's current `admit-dev.json` or a record an earlier round already kept there, so a record from another run or a made-up one is refused; it then copies the folder into the work folder, the only way records enter it, and the seal fingerprints it and checks the declarations with it. |
+| API003 | `main_variants.py --screening SUMMARY` names the summary's SHA-256 in every family and accepts exactly its finalists: the two Mode 1 J-UNIWARD finalists, the J-MiPOD finalist, the Mode 2 finalist when its null test passed at 0.02 and 0.05, and standard J-UNIWARD. A summary without its J-MiPOD finalist is not final. `pack.sh` requires `SCREEN_SUMMARY` for a main package, the main CPU stage checks the declarations against `$WORK/screening/screen/summary.json`, and the seal does so before a confirmation. Bracket rounds keep the families' summary. |
+| API004 | Each worker writes the CA bundle to a file of its own and publishes it whole, so workers that create it together all get it. |
+| API005 | `scenes.py` keeps the distance 8 (`SCENE_DISTANCE`) and refuses one outside 0 to 64; the census refuses an inventory made with another distance or naming none, and the CPU stage's reuse check reads the same constant. |
+| API006 | The writer refuses variants that share a name, in one manifest or across the comma-joined ones, before it plans or writes. |
+| API007 | The probes spread their positions with 128-bit arithmetic (`spread`), which gives the same positions on every pointer width. |
+| API008 | Binary STC refuses a NaN or negative infinite cost as an input error; positive infinity still marks a wet element. |
+| BLD001 | Staging verifies the pinned SHA-256 of the staged file whether it was linked or copied, and of an existing link to the same file, before any list is written. |
+| BLD002 | Staging removes a leftover `.part` file before anything else, also when the target is already a link to the original. |
+| BLD003 | The fuzz target also reads the probes' fixtures and spreads positions. [TARGETS.md](../../docs/audits/TARGETS.md) records the crate's targets, runners and fuzz budgets. |
+| BLD004 | The fuzz manifest pins `libfuzzer-sys = "=0.4.13"` and carries the crate's lint tables; its lockfile is unchanged. |
+| ARC001 | The scene-isolation test asserts the protocol's training list of 10,000 photos instead of skipping when it differs. |
+| ARC002 | The Rust comments describe the two merged implementations as A and B, the server scripts, messages and the curve record (`decide_20000`) state the decisions to record without naming who makes them, and the older notes of this file name no reviewing agent. |
+| DOC001 | The run guide pins and stages the Flickr originals before the screening package, and the pipeline reference separates pinned Flickr originals from first-download receipts. The provider guides and READMEs package main and bracket deployments with `SCREEN_SUMMARY` and upload the `requests/` folder of a bracket. |
+
+AUD-011-FUN002 (σ variants receive a third of a candidate's training pairs in the screening network) reproduces and stays open: equal exposure changes what the screening network trains on and its GPU time, a decision of its own.
+
+### Local verification
+
+- The AUD-018 harness passes 14 of its 15 tests; the one left is AUD-011-FUN002. Five of its checks were corrected so that a fix can pass them, as its README records; each still fails on `9e01047`. Its Rust checks pass 2 of 2.
+- The AUD-017 harness, unchanged, still passes all 16 tests.
+- `test_photo_sources.py` passes 17 tests, `test_study_rules.py` 20 and `test_regressions.py` 28. The synthetic end-to-end smoke (`local_smoke.py` with the pinned `stego-lab`) passed. The Rust crate passes `fmt`, Clippy with `-D warnings` in both profiles on all targets and the fuzz crate, and 74 tests with Rust 1.99.1; the fuzz target ran 6,052,244 inputs in 301 seconds without a crash.
+- Not covered: the stage scripts' shell paths that copy `requests/` and pass the screening summary and the work folder, a packaged main stage end to end (the package needs the SRNet weights, which are not on the computer where this was written), and the real Flickr originals.
+
+The checks use generated data on a CPU. They do not exercise real photos, CUDA training or a provider run.
 
 ## Documentation structure
 

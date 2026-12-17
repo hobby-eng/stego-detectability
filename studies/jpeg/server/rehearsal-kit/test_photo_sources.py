@@ -1,6 +1,6 @@
-"""Regressions for photo retrieval: which failures are tried again, the reduced copies Flickr serves in
-place of an original, and the Flickr originals held locally (flickr_originals.py). Synthetic JPEGs; no
-network."""
+"""Regressions for photo retrieval: which failures are tried again, the bounds on what a source can
+make the fetcher read, the reduced copies Flickr serves in place of an original, and the Flickr
+originals held locally (flickr_originals.py). Synthetic JPEGs; no network."""
 import hashlib
 import json
 import os
@@ -9,8 +9,11 @@ import struct
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+import threading
+import tracemalloc
 import unittest
 from unittest.mock import patch
+import zlib
 
 from PIL import Image
 
@@ -57,7 +60,7 @@ class CurlTests(unittest.TestCase):
     def test_only_transient_failures_are_tried_again(self):
         from fetch_photos import Permanent, curl
 
-        with patch("fetch_photos.subprocess.run", return_value=self.answer("404")) as run:
+        with patch("fetch_photos.transfer", return_value=self.answer("404")) as run:
             with self.assertRaises(Permanent) as caught:
                 curl("https://flickr.invalid/a.jpg", "out", [])
         command = run.call_args.args[0]
@@ -66,22 +69,153 @@ class CurlTests(unittest.TestCase):
         self.assertIn("%{http_code}", command[command.index("-w") + 1])
         self.assertEqual(caught.exception.reason, "gone")
         for status, reason in (("410", "gone"), ("403", "http-403"), ("400", "http-400")):
-            with patch("fetch_photos.subprocess.run", return_value=self.answer(status)):
+            with patch("fetch_photos.transfer", return_value=self.answer(status)):
                 with self.assertRaises(Permanent) as caught:
                     curl("https://flickr.invalid/a.jpg", "out", [])
                 self.assertEqual(caught.exception.reason, reason)
         for status, exit_code in (("429", 22), ("503", 22), ("408", 22), ("000", 28), ("", 6)):
-            with patch("fetch_photos.subprocess.run", return_value=self.answer(status, exit_code, final="")):
+            with patch("fetch_photos.transfer", return_value=self.answer(status, exit_code, final="")):
                 with self.assertRaises(RuntimeError) as caught:
                     curl("https://flickr.invalid/a.jpg", "out", [])
                 self.assertNotIsInstance(caught.exception, Permanent, status)
         unavailable = self.answer("200", 0, final="https://s.invalid/images/en-us/photo_unavailable.png")
-        with patch("fetch_photos.subprocess.run", return_value=unavailable):
+        with patch("fetch_photos.transfer", return_value=unavailable):
             with self.assertRaises(Permanent) as caught:
                 curl("https://flickr.invalid/a.jpg", "out", [])
             self.assertEqual(caught.exception.reason, "gone")
-        with patch("fetch_photos.subprocess.run", return_value=self.answer("200", 0)):
+        with patch("fetch_photos.transfer", return_value=self.answer("200", 0)):
             curl("https://flickr.invalid/a.jpg", "out", [])
+
+    def test_no_response_is_taken_past_its_limit(self):
+        from fetch_photos import MAX_PHOTO_BYTES, Permanent, curl
+
+        def limit(**options):
+            with patch("fetch_photos.transfer", return_value=self.answer("200", 0)) as run:
+                curl("https://flickr.invalid/a.jpg", "absent", [], **options)
+            command = run.call_args.args[0]
+            return int(command[command.index("--max-filesize") + 1])
+
+        self.assertEqual(limit(), MAX_PHOTO_BYTES)
+        self.assertEqual(limit(max_bytes=500), 500)
+        self.assertEqual(limit(byte_range=(100, 1153)), 1054)
+        with patch("fetch_photos.transfer", return_value=self.answer("200", 63)):
+            with self.assertRaises(Permanent) as caught:
+                curl("https://flickr.invalid/a.jpg", "absent", [], max_bytes=10)
+        self.assertEqual(caught.exception.reason, "too-large")
+        with TemporaryDirectory() as directory:  # a curl that could not stop a response without a length
+            out = Path(directory, "a.jpg.part")
+
+            def oversized(cmd, path, limit):
+                Path(path).write_bytes(b"x" * 11)
+                return self.answer("200", 0)
+
+            with patch("fetch_photos.transfer", side_effect=oversized):
+                with self.assertRaises(Permanent) as caught:
+                    curl("https://flickr.invalid/a.jpg", str(out), [], max_bytes=10)
+            self.assertEqual(caught.exception.reason, "too-large")
+            self.assertFalse(out.exists())
+            out.write_bytes(b"x" * 11)  # left by a stopped run: removed before the transfer starts
+
+            def fresh(cmd, path, limit):
+                self.assertFalse(os.path.exists(path))
+                Path(path).write_bytes(b"x" * 10)
+                return self.answer("200", 0)
+
+            with patch("fetch_photos.transfer", side_effect=fresh):
+                curl("https://flickr.invalid/a.jpg", str(out), [], max_bytes=10)
+            self.assertEqual(out.stat().st_size, 10)
+            big = jpeg(Path(directory, "big.jpg"), (64, 48))
+            from fetch_photos import jpeg_header
+            self.assertTrue(jpeg_header(big)[0])
+            with patch("fetch_photos.MAX_PHOTO_BYTES", big.stat().st_size - 1), \
+                    patch("builtins.open", side_effect=AssertionError("read")):
+                self.assertEqual(jpeg_header(big), (False, None, b""))
+
+    def test_a_transfer_is_stopped_once_its_file_passes_the_limit(self):
+        from fetch_photos import transfer
+
+        with TemporaryDirectory() as directory:
+            out = Path(directory, "a.jpg.part")
+            endless = ("import sys, time\nwith open(sys.argv[1], 'wb') as f:\n"
+                       "    while True:\n        f.write(b'x' * 4096); f.flush(); time.sleep(0.01)\n")
+            done = transfer([sys.executable, "-c", endless, str(out)], str(out), 10_000)
+            self.assertEqual(done.returncode, 63)
+            self.assertIn("size limit", done.stderr)
+            small = transfer([sys.executable, "-c", "import sys; open(sys.argv[1], 'wb').write(b'x' * 10)", str(out)],
+                             str(out), 10_000)
+            self.assertEqual((small.returncode, out.stat().st_size), (0, 10))
+
+    def test_a_zip_member_is_inflated_no_further_than_its_listed_size(self):
+        from fetch_photos import Permanent, fetch_zip
+
+        def member(payload, declared=None, cut=0, method=8, extra=b""):
+            if method == 8:
+                packer = zlib.compressobj(level=9, wbits=-15)
+                stored = packer.compress(payload) + packer.flush()
+            else:
+                stored = payload
+            stored = stored[:len(stored) - cut] if cut else stored
+            row = dict(url="https://zip.invalid/a.zip", offset=0, csize=len(stored), method=method,
+                       bytes=len(payload) if declared is None else declared, crc=zlib.crc32(payload))
+            return row, b"PK\x03\x04" + b"\0" * 26 + stored + extra
+
+        def fetch(row, raw):
+            with TemporaryDirectory() as directory:
+                target = os.path.join(directory, "photo.jpg")
+
+                def answer(url, out, resolve, byte_range):
+                    self.assertEqual(byte_range, (0, 30 + 1024 + row["csize"] - 1))
+                    Path(out).write_bytes(raw)
+                with patch("fetch_photos.curl", side_effect=answer):
+                    return Path(fetch_zip(row, target, [], directory)).read_bytes()
+
+        payload = bytes(range(256)) * 40
+        for method in (8, 0):
+            self.assertEqual(fetch(*member(payload, method=method)), payload)
+            with self.assertRaises(RuntimeError):  # one byte more than listed
+                fetch(*member(payload + b"!", declared=len(payload), method=method))
+        with self.assertRaises(RuntimeError) as caught:
+            fetch(*member(payload, cut=40))
+        self.assertIn("truncated", str(caught.exception))
+        with self.assertRaises(Permanent) as caught:  # a server that sends more than the range
+            fetch(*member(payload, extra=b"\0" * 1025))
+        self.assertEqual(caught.exception.reason, "too-large")
+        bomb = member(b"0" * (8 << 20), declared=64)  # 8 MiB that claims to be 64 bytes
+        tracemalloc.start()
+        with self.assertRaises(RuntimeError):
+            fetch(*bomb)
+        peak = tracemalloc.get_traced_memory()[1]
+        tracemalloc.stop()
+        self.assertLess(peak, 1 << 20)
+
+    def test_workers_that_create_the_ca_bundle_together_all_get_it(self):
+        import fetch_photos
+
+        barrier, real = threading.Barrier(2), os.replace
+
+        def together(source, destination):
+            barrier.wait(timeout=5)
+            return real(source, destination)
+
+        with TemporaryDirectory() as directory:
+            results, errors = [], []
+
+            def create():
+                try:
+                    results.append(fetch_photos.ca_bundle(directory, "harica-geant-tls-r1.pem"))
+                except Exception as error:  # noqa: BLE001 - recorded for the assertion
+                    errors.append(error)
+
+            with patch("fetch_photos.os.replace", side_effect=together):
+                threads = [threading.Thread(target=create) for _ in range(2)]
+                for thread in threads:
+                    thread.start()
+                for thread in threads:
+                    thread.join(timeout=10)
+            self.assertEqual(errors, [])
+            self.assertEqual(len(set(results)), 1)
+            self.assertIn(b"BEGIN CERTIFICATE", Path(results[0]).read_bytes())
+            self.assertEqual(os.listdir(os.path.dirname(results[0])), [os.path.basename(results[0])])
 
     def test_a_permanent_failure_is_not_retried_and_a_transient_one_is(self):
         from fetch_photos import Permanent, get
@@ -271,20 +405,22 @@ class OriginalsTests(unittest.TestCase):
             self.assertEqual(sorted(str(p.relative_to(stage)) for p in stage.rglob("*") if p.is_file()),
                              ["flickr-originals-report.json"] + [f"flickr/Model/{n}.jpg" for n in (10, 11, 14)])
             policy = json.loads(pinned[1])  # a roster whose combined digest no longer matches
-            (server / "source-roster.json").write_text(
-                json.dumps(dict(policy, combined_sha256="0" * 64), indent=1, sort_keys=True) + "\n")
-            self.assertEqual(self.run_tool(server, disk, stage).returncode, 0)
-            self.assertEqual(self.lists(server), pinned)
+            broken = (json.dumps(dict(policy, combined_sha256="0" * 64), indent=1, sort_keys=True) + "\n").encode()
+            (server / "source-roster.json").write_bytes(broken)
+            self.assertNotEqual(self.run_tool(server, disk, stage).returncode, 0)
+            self.assertEqual(self.lists(server), (pinned[0], broken))
+            (server / "source-roster.json").write_bytes(pinned[1])
             jpeg(disk / "a/10.jpg", (64, 48), shade=60)  # a pinned original that changed
             self.assertNotEqual(self.run_tool(server, disk, stage).returncode, 0)
             self.assertEqual(self.lists(server), pinned)
 
     def check_roster(self, server, frozen):
-        from flickr_originals import NOTE, UNPINNED
+        from flickr_originals import NOTE, PENDING, UNPINNED
         from source_roster import MANIFESTS, verified_manifest
 
         verified_manifest(server)
         policy = json.loads((server / "source-roster.json").read_text())
+        self.assertNotIn(PENDING, policy)
         self.assertEqual(policy["note"], "Earlier note. " + NOTE)
         self.assertEqual(policy[UNPINNED], hashlib.sha256(frozen).hexdigest())
         self.assertEqual(policy["first_download_sets"], ["flickr"])
@@ -307,6 +443,41 @@ class OriginalsTests(unittest.TestCase):
             (server / "photos.jsonl").write_bytes(b'{"path": "other"}\n')
             self.assertNotEqual(self.run_tool(server, disk, stage).returncode, 0)
             self.assertEqual(self.lists(server), frozen)
+
+    def test_a_pin_cannot_be_changed_or_removed(self):
+        with TemporaryDirectory() as directory:
+            server, rows = self.server(directory)
+            disk, stage = self.originals(directory), Path(directory, "stage")
+            self.assertEqual(self.run_tool(server, disk, stage).returncode, 0)
+            pinned = self.lists(server)
+            lines = pinned[0].splitlines(keepends=True)
+            first = json.loads(lines[0])
+            other = disk / "b/11.jpg"
+
+            def edited(**fields):
+                row = {k: v for k, v in dict(first, **fields).items() if v is not ...}
+                return b"".join([json.dumps(row, sort_keys=True).encode() + b"\n"] + lines[1:])
+
+            for name, data in (
+                    ("rebound to another photo", edited(sha256=digest(other), bytes=other.stat().st_size)),
+                    ("another size", edited(bytes=first["bytes"] + 1)),
+                    ("removed", edited(kind="http", sha256=..., bytes=None))):
+                with self.subTest(name):
+                    (server / "photos-flickr.jsonl").write_bytes(data)
+                    self.assertNotEqual(self.run_tool(server, disk, stage).returncode, 0)
+                    self.assertEqual(self.lists(server), (data, pinned[1]))
+            (server / "photos-flickr.jsonl").write_bytes(pinned[0])
+            original = disk / "a/10.jpg"
+            kept = original.read_bytes()
+            original.unlink()  # a pinned original missing from the disk
+            self.assertNotEqual(self.run_tool(server, disk, stage).returncode, 0)
+            self.assertEqual(self.lists(server), pinned)
+            original.write_bytes(other.read_bytes())  # or replaced by another photo
+            self.assertNotEqual(self.run_tool(server, disk, stage).returncode, 0)
+            self.assertEqual(self.lists(server), pinned)
+            original.write_bytes(kept)
+            self.assertEqual(self.run_tool(server, disk, stage).returncode, 0)
+            self.assertEqual(self.lists(server), pinned)
 
     def test_only_pins_may_change_a_row(self):
         import flickr_originals
@@ -353,9 +524,39 @@ class OriginalsTests(unittest.TestCase):
             self.assertEqual(writes, ["source-roster.json", "photos-flickr.jsonl", "source-roster.json"])
             self.assertEqual((server / "photos-flickr.jsonl").read_bytes(), pinned[0])
             self.assertRaises(ValueError, verified_manifest, server)
+            stopped = self.lists(server)
+            self.assertEqual(json.loads(stopped[1])[flickr_originals.PENDING], digest(server / "photos-flickr.jsonl"))
+            # Only the announced list passes: here the stopped run's list with one pin taken back.
+            lines = stopped[0].splitlines(keepends=True)
+            row = {k: v for k, v in json.loads(lines[0]).items() if k != "sha256"}
+            edited = b"".join([json.dumps(dict(row, kind="http", bytes=None), sort_keys=True).encode() + b"\n"]
+                              + lines[1:])
+            (server / "photos-flickr.jsonl").write_bytes(edited)
+            self.assertNotEqual(self.run_tool(server, disk, stage).returncode, 0)
+            self.assertEqual(self.lists(server), (edited, stopped[1]))
+            (server / "photos-flickr.jsonl").write_bytes(stopped[0])
             self.assertEqual(self.run_tool(server, disk, stage).returncode, 0)
             self.assertEqual(self.lists(server), pinned)
             verified_manifest(server)
+            # Stopped after announcing the list and before writing it: the roster still verifies.
+            for name, content in zip(("photos-flickr.jsonl", "source-roster.json"), frozen):
+                (server / name).write_bytes(content)
+            writes.clear()
+
+            def stop_before_the_list(path, data):
+                writes.append(path.name)
+                if path.name == "photos-flickr.jsonl":
+                    raise SystemExit("stopped")
+                Path(f"{path}.part").write_bytes(data)
+                os.replace(f"{path}.part", path)
+
+            with patch("flickr_originals.write_atomic", side_effect=stop_before_the_list):
+                with self.assertRaises(SystemExit):
+                    flickr_originals.write_lists(server, frozen[0].splitlines(keepends=True), out)
+            self.assertEqual((server / "photos-flickr.jsonl").read_bytes(), frozen[0])
+            verified_manifest(server)
+            self.assertEqual(self.run_tool(server, disk, stage).returncode, 0)
+            self.assertEqual(self.lists(server), pinned)
 
     def test_a_copy_on_another_file_system_must_match(self):
         from flickr_originals import stage
@@ -371,6 +572,28 @@ class OriginalsTests(unittest.TestCase):
                     stage(source, Path(directory, "stage/flickr/2.jpg"), "0" * 64)
             self.assertFalse(Path(directory, "stage/flickr/2.jpg").exists())
             self.assertFalse(Path(directory, "stage/flickr/2.jpg.part").exists())
+
+    def test_a_link_must_match_and_a_rerun_cleans_up(self):
+        from flickr_originals import stage
+
+        with TemporaryDirectory() as directory:
+            source = jpeg(Path(directory, "1.jpg"), (64, 48))
+            target = Path(directory, "stage/flickr/1.jpg")
+            part = Path(f"{target}.part")
+            with self.assertRaises(SystemExit):  # the original changed after the survey
+                stage(source, target, "0" * 64)
+            self.assertEqual((target.exists(), part.exists()), (False, False))
+            stage(source, target, digest(source))
+            self.assertTrue(os.path.samefile(source, target))
+            part.write_bytes(b"left by a stopped run")
+            stage(source, target, digest(source))
+            self.assertEqual((os.path.samefile(source, target), part.exists()), (True, False))
+            pinned = digest(source)
+            jpeg(Path(directory, "other.jpg"), (64, 48), shade=9)
+            with open(source, "r+b") as stream:  # changed in place: the staged link changes with it
+                stream.write(Path(directory, "other.jpg").read_bytes())
+            with self.assertRaises(SystemExit):
+                stage(source, target, pinned)
 
 
 if __name__ == "__main__":

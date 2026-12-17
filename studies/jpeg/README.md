@@ -9,7 +9,7 @@ photos, and a held-out confirmation plan.
 
 Version 0.1.0 contains the development implementation of [protocol 3.9](PROTOCOL.md).
 The main study, deletion of the source volume, calibrated model distribution and
-release of confirmed findings remain on hold. The [prelaunch audit AUD-017](audits/0.1.0.md#aud-017) found where sharded preparation lost assignments and where a known scene could enter both sides of a screening split. The [AUD-017 remediation](CHANGES.md#aud-017-remediation) records the fixes; they await an independent re-audit. The Flickr photos need a [separate fix](CHANGES.md#flickr-originals-and-download-retries): Flickr now serves reduced copies in place of originals, so the fetcher refuses them and locally held originals are pinned and uploaded instead. See the [consolidated audit report](audits/0.1.0.md) for the current evidence and the [JPEG protocol](PROTOCOL.md) for the experimental design.
+release of confirmed findings remain on hold. The [prelaunch audit AUD-017](audits/0.1.0.md#aud-017) found where sharded preparation lost assignments and where a known scene could enter both sides of a screening split. The [AUD-017 remediation](CHANGES.md#aud-017-remediation) records the fixes; they await an independent re-audit. The Flickr photos need a [separate fix](CHANGES.md#flickr-originals-and-download-retries): Flickr now serves reduced copies in place of originals, so the fetcher refuses them and locally held originals are pinned and uploaded instead. The [audit AUD-018](audits/0.1.0.md#aud-018) found that a pin could be rebound, that the finalists and added rungs were not bound to the records they come from, and smaller defects; the [AUD-018 remediation](CHANGES.md#aud-018-remediation) records the fixes, which also await an independent re-audit. See the [consolidated audit report](audits/0.1.0.md) for the current evidence and the [JPEG protocol](PROTOCOL.md) for the experimental design.
 
 ## Study resources
 
@@ -57,7 +57,7 @@ and all of its wheels for the runner's Python ABI and CPU or CUDA environment.
 The lock must pin and hash every dependency, including transitive dependencies.
 Use the same recorded wheel set whenever the same stage is resumed. EfficientNet pretraining uses a verified local checkpoint. Provide its path in `STEGO_IMAGENET_WEIGHTS` and its recorded digest in `STEGO_IMAGENET_SHA256`.
 
-To package the primary comparison, generate the finalized manifests with `server/main_variants.py` and point `MAIN_VARIANT_DIR` to their directory. A package without this directory supports screening and local checks.
+To package the primary comparison, generate the finalized manifests with `server/main_variants.py --screening` from the final screening summary, point `MAIN_VARIANT_DIR` to their directory and `SCREEN_SUMMARY` to that summary. A package without this directory supports screening and local checks.
 
 For a small local integration check, use the study's Python environment,
 the pinned `stego-lab` binary and an empty output location. The study Python

@@ -74,7 +74,8 @@ fn bit_end(k: usize, n: usize, m: usize) -> usize {
 
 /// Embeds `message` into the parities `cover` (0 or 1 each) at minimum total `costs`.
 ///
-/// `f64::INFINITY` marks an element that must keep its parity; negative costs are allowed.
+/// `f64::INFINITY` marks an element that must keep its parity; every other cost is finite, and
+/// negative costs are allowed. A NaN or `f64::NEG_INFINITY` cost is an input error.
 /// Returns the stego parities.
 pub fn binary_embed(
     cover: &[u8],
@@ -89,7 +90,7 @@ pub fn binary_embed(
         || columns.len() < n
         || !(1..=16).contains(&height)
         || segment == 0
-        || costs.iter().any(|c| c.is_nan())
+        || costs.iter().any(|c| c.is_nan() || *c == f64::NEG_INFINITY)
         || cover.iter().chain(message).any(|&bit| bit > 1)
     {
         return Err(StcError::Input);
@@ -739,6 +740,17 @@ mod tests {
                 Err(StcError::Input)
             );
         }
+        for cost in [f64::NEG_INFINITY, f64::NAN] {
+            assert_eq!(
+                binary_embed(&[0], &[cost], &[1], &[1], 1, 1),
+                Err(StcError::Input)
+            );
+        }
+        assert_eq!(binary_embed(&[0], &[-2.0], &[1], &[1], 1, 1), Ok(vec![1]));
+        assert_eq!(
+            binary_embed(&[0], &[f64::INFINITY], &[1], &[1], 1, 1),
+            Err(StcError::Infeasible)
+        );
         assert_eq!(columns(0, 0, 77), Err(StcError::Input));
         assert_eq!(ternary_extract(&[0], [0, 0], 77, 0), Err(StcError::Input));
         assert_eq!(

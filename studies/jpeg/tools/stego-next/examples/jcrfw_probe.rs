@@ -1,52 +1,25 @@
 //! Public-data numerical/benchmark harness for the independent J-CRFW model.
-//! Input: u64 LE block width/height, 64 u16 LE quantizers, block-major i16 LE DCTs.
-use std::{
-    env,
-    error::Error,
-    fs::File,
-    io::{BufReader, Read},
-    time::Instant,
-};
+//! Input: a raw DCT fixture (`support/fixture.rs`): u64 LE block width/height, 64 u16 LE
+//! quantizers, block-major i16 LE DCTs.
+use std::{env, error::Error, fs::File, io::BufReader, time::Instant};
 use stego_next::{
     jcrfw::{FrequencyProfile, JCrfw},
     model::{DctPlane, Permitted},
 };
 
-type Failure = Box<dyn Error>;
-fn word<const N: usize>(reader: &mut impl Read) -> Result<[u8; N], Failure> {
-    let mut bytes = [0; N];
-    reader.read_exact(&mut bytes)?;
-    Ok(bytes)
+mod support {
+    pub mod fixture;
 }
+use support::fixture::{read_fixture, spread};
+
+type Failure = Box<dyn Error>;
 fn read_plane(path: &str) -> Result<DctPlane, Failure> {
-    let mut reader = BufReader::new(File::open(path)?);
-    let blocks_wide = usize::try_from(u64::from_le_bytes(word(&mut reader)?))?;
-    let blocks_high = usize::try_from(u64::from_le_bytes(word(&mut reader)?))?;
-    let count = blocks_wide
-        .checked_mul(blocks_high)
-        .and_then(|n| n.checked_mul(64))
-        .ok_or("dimension overflow")?;
-    let mut quant = [0; 64];
-    for q in &mut quant {
-        *q = u16::from_le_bytes(word(&mut reader)?);
-    }
-    let mut coefficients = Vec::with_capacity(count);
-    let mut chunk = [0; 16_384];
-    while coefficients.len() < count {
-        let size = (count - coefficients.len()).min(chunk.len() / 2) * 2;
-        reader.read_exact(&mut chunk[..size])?;
-        for pair in chunk[..size].as_chunks::<2>().0 {
-            coefficients.push(i16::from_le_bytes([pair[0], pair[1]]));
-        }
-    }
-    if reader.read(&mut [0])? != 0 {
-        return Err("trailing input".into());
-    }
+    let fixture = read_fixture(&mut BufReader::new(File::open(path)?))?;
     Ok(DctPlane {
-        blocks_wide,
-        blocks_high,
-        coefficients,
-        quant,
+        blocks_wide: fixture.blocks_wide,
+        blocks_high: fixture.blocks_high,
+        coefficients: fixture.coefficients,
+        quant: fixture.quant,
     })
 }
 fn main() -> Result<(), Failure> {
@@ -74,12 +47,9 @@ fn main() -> Result<(), Failure> {
     if count == 0 {
         return Err("empty selection".into());
     }
-    let positions: Vec<_> = (0..count)
-        .map(|i| {
-            let ac = i * eligible / count;
-            ac / 63 * 64 + ac % 63 + 1
-        })
-        .collect();
+    let positions = (0..count)
+        .map(|i| spread(i, eligible, count).map(|ac| ac / 63 * 64 + ac % 63 + 1))
+        .collect::<Result<Vec<_>, _>>()?;
     let permitted: Vec<_> = positions
         .iter()
         .map(|&i| {

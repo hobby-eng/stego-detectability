@@ -1,7 +1,7 @@
 # Running the whole-photo JPEG study on RunPod
 
 
-A result archive is checked against the `PACK-FILES.sha256` from the specific deployment that produced it. Set `EXPECTED_PACK_MANIFEST` to the local `*.tar.zst.files.sha256` sidecar and `EXPECTED_PACK_IDENTITY` to the separately recorded package identity. For a finalist or bracket deployment, build a complete new package with `MAIN_VARIANT_DIR` and `SCREEN_JMIPOD` set. The historical command examples below include mutable file overlays and do not describe the current package-verified launch path.
+A result archive is checked against the `PACK-FILES.sha256` from the specific deployment that produced it. Set `EXPECTED_PACK_MANIFEST` to the local `*.tar.zst.files.sha256` sidecar and `EXPECTED_PACK_IDENTITY` to the separately recorded package identity. For a finalist or bracket deployment, build a complete new package with `MAIN_VARIANT_DIR`, `SCREEN_JMIPOD` and `SCREEN_SUMMARY` set. The historical command examples below include mutable file overlays and do not describe the current package-verified launch path.
 
 > [!IMPORTANT]
 > This runbook records the RunPod procedure for protocol 3.9.
@@ -212,12 +212,16 @@ the end of the run.
     script. Completed work is reused.
 
 12. **Bracket extension.** When development calls for intermediate rungs,
-    use `bracket.py` to produce `variants.json` and `families.json`.
-    Use the main-stage scripts. Save both files for the current run under
-    `.local/run-config/bracket/` and upload them to the unpacked directory:
+    use `bracket.py` to produce `variants.json` and `families.json`, with the
+    `requests/` folder it writes beside them (the development records that
+    asked for each added rung, named by their SHA-256). Use the main-stage
+    scripts. Save all three for the current run under
+    `.local/run-config/bracket/` and upload them to the unpacked directory;
+    the CPU stage refuses an added rung whose record is missing or was not
+    written on this volume:
 
     ```bash
-    scp -P PORT -i ~/.ssh/runpod -o IdentitiesOnly=yes .local/run-config/bracket/variants.json .local/run-config/bracket/families.json root@IP:/workspace/real-stego-pack/
+    scp -r -P PORT -i ~/.ssh/runpod -o IdentitiesOnly=yes .local/run-config/bracket/variants.json .local/run-config/bracket/families.json .local/run-config/bracket/requests root@IP:/workspace/real-stego-pack/
     ```
 
     Use one CPU pod sized like the first pod in step 10, because D and E
@@ -387,8 +391,10 @@ pods may be running scripts from that directory.
   host is down (`error`, after its retries). `gone` means the source no longer
   has the photo, `http-4xx` that it refused the request, `not-original` that
   it sent a file that is not the listed original (another size, or no EXIF
-  camera tags; Flickr), and `not-uploaded` that a pinned Flickr original is
-  missing from `/workspace/photos` or differs from its SHA-256 (step 5).
+  camera tags; Flickr), `too-large` that the response exceeded the listed
+  size, the requested ZIP range or 256 MiB for a row without a size, and
+  `not-uploaded` that a pinned Flickr original is missing from
+  `/workspace/photos` or differs from its SHA-256 (step 5).
   Retrying does not change these; when every failure is one of them, the
   stage makes no further pass. `ALLOW_PARTIAL=1` permits continuing under the protocol's
   partial-data rule. A message `photos: N of M could not be downloaded, going on without them`

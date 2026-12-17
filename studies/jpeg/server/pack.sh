@@ -32,8 +32,19 @@ cp "$here"/{cpu_stage.sh,gpu_stage.sh,screen_gpu.sh,confirm_stage.sh,watch.sh,pr
 cp "$here/../PROTOCOL.md" "$P/"
 cp "$repo/LICENSE-MIT" "$repo/LICENSE-APACHE" "$here/../LICENSING.md" "$P/"
 if [ -n "${MAIN_VARIANT_DIR:-}" ]; then
-  python3 -I "$here/main_variants.py" --check --variants "$MAIN_VARIANT_DIR/variants.json"     --families "$MAIN_VARIANT_DIR/families.json"
+  # The declarations must hold exactly the finalists of the final screening summary they name.
+  [ -s "${SCREEN_SUMMARY:-}" ] || {
+    echo "the main package requires SCREEN_SUMMARY, the final screening summary (screening/screen/summary.json)" >&2
+    exit 2
+  }
+  python3 -I "$here/main_variants.py" --check --variants "$MAIN_VARIANT_DIR/variants.json" \
+    --families "$MAIN_VARIANT_DIR/families.json" --screening "$SCREEN_SUMMARY"
   cp "$MAIN_VARIANT_DIR/variants.json" "$MAIN_VARIANT_DIR/families.json" "$P/"
+  # The development records that requested the declared intermediate rungs.
+  if [ -d "$MAIN_VARIANT_DIR/requests" ]; then
+    mkdir "$P/requests"
+    cp "$MAIN_VARIANT_DIR"/requests/*.json "$P/requests/"
+  fi
 fi
 # The J-MiPOD follow-up of the screening, once screen.py has named the two best mode-1 profiles.
 followup=${SCREEN_JMIPOD:-$here/screen-jmipod.json}

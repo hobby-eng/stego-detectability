@@ -1,4 +1,10 @@
-"""Declare the study finalists, including standard J-UNIWARD, and their training rungs."""
+"""Declare the study finalists, including standard J-UNIWARD, and their training rungs.
+
+The finalists are those of the final screening summary (section 4.4): with --screening, the declaration
+names the summary's SHA-256 in every family ("screening") and must hold exactly its finalists; the CPU
+stage and the seal check that binding against the summary on the volume. An intermediate rung names
+the development record that requested it ("added_rungs"); a copy of each such record is kept beside
+the declarations as requests/SHA-256.json, so that every check can read the request it names."""
 import argparse
 import hashlib
 import json
@@ -19,6 +25,9 @@ TRAIN_PHOTOS = 10000
 # reference only) and "judges" (a reduced set of networks for it) are retired roles (AUD-017-API002).
 STANDARD = "juniward|full"
 RETIRED_KEYS = ("reference", "judges")
+# The null test of a Mode 2 finalist must pass at both loads (section 8.4) before it is declared.
+NULL_LOADS = (0.02, 0.05)
+REQUESTS = "requests"
 
 
 def subdivide(lo, hi):
@@ -66,12 +75,47 @@ def requested_rungs(dev, name):
     return requested & SUBDIVISIONS
 
 
-def check_added_rungs(family, loads):
+def load_requests(folder):
+    """The development records kept in `folder`/requests, by SHA-256: each file is named by the digest
+    of its bytes. {} when the folder has none."""
+    records = {}
+    directory = os.path.join(folder, REQUESTS)
+    if not os.path.isdir(directory):
+        return records
+    for name in sorted(os.listdir(directory)):
+        with open(os.path.join(directory, name), "rb") as stream:
+            raw = stream.read()
+        digest = hashlib.sha256(raw).hexdigest()
+        if name != f"{digest}.json":
+            raise ValueError(f"{REQUESTS}/{name} is not named by the SHA-256 of its bytes ({digest})")
+        record = json.loads(raw)
+        if not isinstance(record, dict):
+            raise ValueError(f"{REQUESTS}/{name} is not a development record")
+        records[digest] = record
+    return records
+
+
+def check_request_origin(requests, work):
+    """Every kept development record comes from this work folder (AUD-018-API002): it is the
+    folder's current admit-dev.json, which the development stage before a bracket round wrote, or a
+    record that an earlier round's CPU stage already accepted and kept in WORK/requests. A record
+    from another run, or one made up, is refused before anything is written for its rung."""
+    known = set(load_requests(work))
+    current = os.path.join(work, "admit-dev.json")
+    if os.path.isfile(current):
+        with open(current, "rb") as stream:
+            known.add(hashlib.sha256(stream.read()).hexdigest())
+    foreign = sorted(set(requests) - known)
+    if foreign:
+        raise ValueError(f"the development records {', '.join(foreign)} come from no development analysis of {work}")
+
+
+def check_added_rungs(family, loads, requests):
     """Every intermediate rung of a family names the development record that requested it: "added_rungs"
     holds one {"load", "requested_by": SHA-256 of that admit-dev.json} per rung beyond the ladder, and
-    nothing else (AUD-017-API003). bracket.py writes them. This checks their form; the record itself is
-    in the results archive of the round that requested the rung (science_index.py lists admit-dev.json),
-    where a reader can compare the digest and the record's "add_rungs"."""
+    nothing else (AUD-017-API003). bracket.py writes them. The record must be among `requests` (the
+    records kept beside the declarations, load_requests) and must request that load for that family,
+    for the whole cohort or in a band (AUD-018-API002)."""
     added = family.get("added_rungs", [])
     extra = sorted(set(loads) - set(LADDER))
     if (not isinstance(added, list)
@@ -80,9 +124,70 @@ def check_added_rungs(family, loads):
             or sorted(e["load"] for e in added) != extra):
         raise ValueError(f"{family.get('name')}: every intermediate rung {extra} needs one added_rungs entry naming "
                          f"the development record that requested it")
+    for entry in added:
+        record = requests.get(entry["requested_by"])
+        if record is None:
+            raise ValueError(f"{family['name']}: rung {entry['load']} names the development record "
+                             f"{entry['requested_by']}, which is not among the kept requests")
+        try:
+            requested = requested_rungs(record, family["name"])
+        except (AttributeError, TypeError, ValueError) as error:
+            raise ValueError(f"{family['name']}: unreadable record {entry['requested_by']} ({error!r})") from error
+        if entry["load"] not in requested:
+            raise ValueError(f"{family['name']}: the development record {entry['requested_by']} requests no rung "
+                             f"{entry['load']}")
 
 
-def check_manifests(families, variants):
+def screened_finalists(summary):
+    """The finalists of a final screening summary (section 4.4), as MODEL|PROFILE: its two Mode 1
+    J-UNIWARD finalists, its J-MiPOD finalist, its Mode 2 finalist when that profile's null test passed
+    at both 0.02 and 0.05 (section 8.4), and standard J-UNIWARD. A summary that names Mode 1
+    finalists but no J-MiPOD finalist yet is not final."""
+    try:
+        mode1, third, mode2 = summary["mode1_finalists"], summary["mode1_third_finalist"], summary["mode2_finalist"]
+        nulls = summary["null_test"]
+        if not (isinstance(mode1, list) and all(isinstance(p, str) and p for p in mode1) and isinstance(nulls, list)
+                and all(isinstance(x, (str, type(None))) for x in (third, mode2))):
+            raise TypeError("unexpected field types")
+    except (KeyError, TypeError) as error:
+        raise ValueError(f"not a screening summary ({error!r})") from error
+    finalists = {f"juniward|{p}" for p in mode1} | {STANDARD}
+    if mode1 and not third:
+        raise ValueError("the screening summary names no J-MiPOD finalist yet: finish the J-MiPOD follow-up first")
+    if third:
+        model, _, profile = third.partition(" ")
+        if model != "jmipod" or not profile:
+            raise ValueError(f"unexpected third finalist {third!r}")
+        finalists.add(f"jmipod|{profile}")
+    passed = {r.get("load") for r in nulls if isinstance(r, dict) and r.get("profile") == mode2 and r.get("passes") is True}
+    if mode2 and set(NULL_LOADS) <= passed:
+        finalists.add(f"juniward|{mode2}")
+    return finalists
+
+
+def check_screening(families, screening):
+    """Every family names the SHA-256 of the screening summary `screening` (its bytes), and the
+    families are exactly its finalists (AUD-018-API003)."""
+    digest = hashlib.sha256(screening).hexdigest()
+    unbound = sorted(f["name"] for f in families if f.get("screening") != digest)
+    if unbound:
+        raise ValueError(f"families {', '.join(unbound)} do not name the screening summary {digest}: "
+                         f"generate them with --screening from that summary")
+    try:
+        expected = screened_finalists(json.loads(screening))
+    except json.JSONDecodeError as error:
+        raise ValueError(f"the screening summary is not JSON ({error})") from error
+    declared = {f"{f['model']}|{f['profile']}" for f in families}
+    if declared != expected:
+        raise ValueError(f"the finalists differ from the screening decision: declared without being chosen "
+                         f"{sorted(declared - expected)}, chosen without being declared {sorted(expected - declared)}")
+
+
+def check_manifests(families, variants, requests=None, screening=None):
+    """The finalist declarations and their variants. `requests`: the kept development records
+    (load_requests), required when a family has intermediate rungs. `screening`: the bytes of the final
+    screening summary, when the caller holds it (check_screening): the CPU stage and the seal always
+    do, and every family must then name it."""
     names = {v["name"]: v for v in variants}
     if not families or len(names) != len(variants) or len({f["name"] for f in families}) != len(families):
         raise ValueError("expected finalists and distinct variant names")
@@ -122,7 +227,11 @@ def check_manifests(families, variants):
         if not set(loads) - set(LADDER) <= SUBDIVISIONS:
             raise ValueError(f"{name}: rungs {sorted(set(loads) - set(LADDER) - SUBDIVISIONS)} are not registered "
                              f"subdivisions of the ladder")
-        check_added_rungs(family, loads)
+        if family.get("added_rungs") and requests is None:
+            raise ValueError(f"{name}: intermediate rungs need the development records that requested them")
+        check_added_rungs(family, loads, requests or {})
+        if "screening" in family and not re.fullmatch(r"[0-9a-f]{64}", str(family["screening"])):
+            raise ValueError(f"{name}: the screening digest must be a SHA-256")
         for key, load in zip(rungs, loads, strict=True):
             record = names[key]
             if (key != f"{name}-{load}" or record["family"] != name or record["model"] != model
@@ -146,6 +255,10 @@ def check_manifests(families, variants):
             raise ValueError(f"{name}: Mode 1 cannot declare a Mode 2 null twin")
     if used != names.keys():
         raise ValueError("variant manifest contains cases outside the finalist declarations")
+    if len({f.get("screening") for f in families}) != 1:
+        raise ValueError("the families name different screening summaries, or only some name one")
+    if screening is not None:
+        check_screening(families, screening)
 
 
 def curve_family(work, families):
@@ -179,7 +292,7 @@ def family_name(model, profile):
     return f"m{mode}{model[:2]}-{tag(profile)}"
 
 
-def main():
+def arguments():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="validate existing finalist manifests")
     ap.add_argument("--finalist", action="append", help="MODEL|PROFILE, repeated")
@@ -191,23 +304,36 @@ def main():
     ap.add_argument("--dev", default="", help="the development record (admit-dev.json) that requests the "
                     "intermediate rungs; required with --extra and --extra-rungs (bracket.py passes it)")
     ap.add_argument("--families-in", default="", help="the run's families.json: intermediate rungs that an "
-                    "earlier record requested keep its digest from there (bracket.py passes it)")
+                    "earlier record requested keep its digest from there, with that record from the requests/ "
+                    "folder beside it, and the families keep their screening digest (bracket.py passes it)")
+    ap.add_argument("--work", default="", help="with --check: the run's work folder, whose development analyses "
+                    "(admit-dev.json and the kept requests/) must include every kept request (the CPU stage passes it)")
+    ap.add_argument("--screening", default="", help="the final screening summary (screening/screen/summary.json): "
+                    "the declaration must hold exactly its finalists and names its SHA-256; with --check, the "
+                    "summary to check the declaration against")
     ap.add_argument("--train-photos", type=int, default=TRAIN_PHOTOS,
                     help="size of the common training list")
     ap.add_argument("--reference", default="", choices=("", "juniward|full"),
                     help="compare the standard finalist with the others on A, using B1, D and E at 0.05 and 0.1")
     ap.add_argument("--variants", required=True)
     ap.add_argument("--families", required=True)
-    a = ap.parse_args()
-    if a.check:
-        try:
-            with open(a.families) as families, open(a.variants) as variants:
-                check_manifests(json.load(families), json.load(variants))
-        except (OSError, ValueError, KeyError, TypeError) as error:
-            ap.error(str(error))
-        return
-    if not a.finalist or a.train_photos <= 0:
-        ap.error("provide at least one finalist and a positive training count")
+    return ap, ap.parse_args()
+
+
+def check_files(ap, a, screening):
+    """--check: the declaration files, their kept requests, the summary and the work folder given."""
+    try:
+        requests = load_requests(os.path.dirname(os.path.abspath(a.families)))
+        with open(a.families) as families, open(a.variants) as variants:
+            check_manifests(json.load(families), json.load(variants), requests, screening)
+        if a.work:
+            check_request_origin(requests, a.work)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        ap.error(str(error))
+
+
+def rung_inputs(ap, a):
+    """(rungs of every finalist, rungs by family, development record or None, its digest, its bytes)."""
     try:
         common = set(LADDER) | {parse_extra(x) for x in a.extra_rungs.split(",") if x}
         own = {}
@@ -216,24 +342,45 @@ def main():
             own.setdefault(fam, set()).update(parse_extra(x) for x in loads.split(",") if x)
     except ValueError as error:
         ap.error(str(error))
-    dev, dev_sha256, earlier = None, None, {}
-    if common != set(LADDER) or own:
-        if not a.dev:
-            ap.error("intermediate rungs need the development record that requests them (--dev)")
-        try:
-            with open(a.dev, "rb") as stream:
-                raw = stream.read()
-            dev, dev_sha256 = json.loads(raw), hashlib.sha256(raw).hexdigest()
-            if not isinstance(dev, dict):
-                raise ValueError("expected a development record (a JSON object)")
-        except (OSError, ValueError) as error:
-            ap.error(f"--dev {a.dev}: {error}")
-        try:
-            if a.families_in:
-                with open(a.families_in) as stream:
-                    earlier = {f["name"]: {e["load"]: e for e in f.get("added_rungs", [])} for f in json.load(stream)}
-        except (OSError, ValueError, KeyError, TypeError) as error:
-            ap.error(f"--families-in {a.families_in}: {error!r}")
+    if common == set(LADDER) and not own:
+        return common, own, None, None, b""
+    if not a.dev:
+        ap.error("intermediate rungs need the development record that requests them (--dev)")
+    try:
+        with open(a.dev, "rb") as stream:
+            raw = stream.read()
+        dev = json.loads(raw)
+        if not isinstance(dev, dict):
+            raise ValueError("expected a development record (a JSON object)")
+    except (OSError, ValueError) as error:
+        ap.error(f"--dev {a.dev}: {error}")
+    return common, own, dev, hashlib.sha256(raw).hexdigest(), raw
+
+
+def earlier_round(ap, a, screening):
+    """(added rungs of the run's families by load, their kept requests, the screening digest to name)."""
+    earlier, kept, inherited = {}, {}, set()
+    try:
+        if a.families_in:
+            with open(a.families_in) as stream:
+                previous = json.load(stream)
+            earlier = {f["name"]: {e["load"]: e for e in f.get("added_rungs", [])} for f in previous}
+            inherited = {f.get("screening") for f in previous}
+            kept = load_requests(os.path.dirname(os.path.abspath(a.families_in)))
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        ap.error(f"--families-in {a.families_in}: {error!r}")
+    if len(inherited) > 1:
+        ap.error(f"--families-in {a.families_in}: the families name different screening summaries")
+    named = next(iter(inherited), None)  # the summary the run's families name, if any
+    bound = hashlib.sha256(screening).hexdigest() if screening is not None else named
+    if named not in (None, bound):
+        ap.error(f"--screening {a.screening} is not the summary that {a.families_in} names")
+    return earlier, kept, bound
+
+
+def declare(ap, a, rungs_in, earlier, bound):
+    """The variants and families of the finalists, standard J-UNIWARD included."""
+    common, own, dev, dev_sha256, _ = rungs_in
     variants, families = [], []
     for spec in dict.fromkeys([*a.finalist, "juniward|full"]):
         model, profile = spec.split("|", 1)
@@ -261,6 +408,8 @@ def main():
         family = dict(name=name, model=model, profile=profile, mode=mode,
                       stage1=[vname(x) for x in STAGE1], stage2=[vname(x) for x in STAGE2],
                       rungs=[vname(x) for x in rungs], test=[vname(x) for x in rungs])
+        if bound:
+            family["screening"] = bound
         if added:
             family["added_rungs"] = added
         if mode == 2:
@@ -274,7 +423,50 @@ def main():
         next(f for f in families if f["name"] == "m1ju-full")["compare_reference"] = True
     if own:
         sys.exit(f"--extra names no finalist: {', '.join(sorted(own))}")
-    check_manifests(families, variants)
+    return variants, families
+
+
+def keep_requests(a, families, dev_sha256, raw):
+    """Copy every record the families name beside them, as requests/SHA-256.json: the new record from
+    --dev, the earlier ones from beside --families-in."""
+    folder = os.path.join(os.path.dirname(os.path.abspath(a.families)), REQUESTS)
+    for digest in sorted({e["requested_by"] for f in families for e in f.get("added_rungs", [])}):
+        os.makedirs(folder, exist_ok=True)
+        if digest == dev_sha256:
+            data = raw
+        else:
+            with open(os.path.join(os.path.dirname(os.path.abspath(a.families_in)), REQUESTS, f"{digest}.json"), "rb") as stream:
+                data = stream.read()
+        with open(os.path.join(folder, f"{digest}.json.part"), "wb") as stream:
+            stream.write(data)
+        os.replace(os.path.join(folder, f"{digest}.json.part"), os.path.join(folder, f"{digest}.json"))
+
+
+def main():
+    ap, a = arguments()
+    screening = None
+    if a.screening:
+        try:
+            with open(a.screening, "rb") as stream:
+                screening = stream.read()
+        except OSError as error:
+            ap.error(f"--screening {a.screening}: {error}")
+    if a.check:
+        check_files(ap, a, screening)
+        return
+    if not a.finalist or a.train_photos <= 0:
+        ap.error("provide at least one finalist and a positive training count")
+    rungs_in = rung_inputs(ap, a)
+    earlier, kept, bound = earlier_round(ap, a, screening)
+    variants, families = declare(ap, a, rungs_in, earlier, bound)
+    # The records that requested the declared rungs: the new one and those the earlier families name.
+    _, _, dev, dev_sha256, raw = rungs_in
+    requests = dict(kept, **({dev_sha256: dev} if dev_sha256 else {}))
+    try:
+        check_manifests(families, variants, requests, screening)
+    except ValueError as error:
+        sys.exit(str(error))
+    keep_requests(a, families, dev_sha256, raw)
     with open(a.variants, "w") as stream:
         json.dump(variants, stream, indent=1)
     with open(a.families, "w") as stream:

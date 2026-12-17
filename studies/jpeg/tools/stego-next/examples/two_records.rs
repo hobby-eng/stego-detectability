@@ -1,4 +1,4 @@
-//! Demonstration for the owner (2026-11-11): two records in one photo by the proposed decoy layout.
+//! Demonstration (2026-11-11): two records in one photo by the proposed decoy layout.
 //! The real record is written first, ternary STC in a password-keyed region sized in proportion to
 //! its payload; the decoy is written last, ternary STC over every editable site with that region
 //! wet. Both are then read back. Public photos and synthetic messages only.

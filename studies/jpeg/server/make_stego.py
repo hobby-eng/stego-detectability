@@ -14,6 +14,7 @@ import uuid
 import time
 import tempfile
 import warnings
+from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 
@@ -637,11 +638,16 @@ def is_lost(error):
 
 
 def load_variants(files):
-    """The variants of one or more comma-separated manifest files, in order."""
+    """The variants of one or more comma-separated manifest files, in order. Every name is a
+    variant's identity in the plan, the log and the claims, so two variants, in one file or in two,
+    may not share one: the run stops before it plans or writes anything."""
     variants = []
     for name in files.split(","):
         with open(name) as stream:
             variants.extend(json.load(stream))
+    repeated = sorted(name for name, count in Counter(v["name"] for v in variants).items() if count > 1)
+    if repeated:
+        raise SystemExit(f"--variants {files}: the names {', '.join(repeated)} are given to more than one variant")
     return variants
 
 

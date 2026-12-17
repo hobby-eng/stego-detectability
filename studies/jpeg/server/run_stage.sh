@@ -6,7 +6,7 @@
 # STOP_WHEN_DONE=0; this runner holds the pod for the download and stops it, as the script would. A
 # failed stage stops the machine too, also with STOP_WHEN_DONE=0, unless STOP_IF_FAILED=0.
 # Exit codes of a stage script: 0 (and any of DONE_CODES; for a confirmation half 8: its part done, the
-# other half decides) done; 2 the owner must look (a seal or record that does not hold, a
+# other half decides) done; 2 needs a look by hand (a seal or record that does not hold, a
 # census or code that changed, packages that do not install): no retry; a code in WAIT_CODES (7: another
 # pod is deciding) waits RETRY_MINUTES
 # and runs again, for at most PENDING_HOURS (12) in all; anything else (a step stopped by its watchdog,
@@ -224,7 +224,7 @@ while [ "$state" != done ]; do
     rm -f "$budget" || exit 2
     break
   elif [ "$code" = 2 ]; then
-    reason="exit 2: the owner must look at the end of $VOLUME/$NAME.log"
+    reason="exit 2: look at the end of $VOLUME/$NAME.log by hand"
     break
   elif [[ " $WAIT_CODES " == *" $code "* ]]; then
     attempt=$((attempt - 1))

@@ -2,7 +2,7 @@
 //! independent of the tiled code: textbook inverse DCT, Matlab-style Wiener statistics
 //! (`E[x²] − m²`), MiPOD's projector `P⊥ = I − G(GᵀG)⁻¹Gᵀ` built by Gauss–Jordan inversion
 //! and used as a 9×9 quadratic form, the 64×64 DCT matrix, and explicit smoothing.
-//! (Ported from the Claude implementation's `reference.rs`.)
+//! (Ported from the `reference.rs` of implementation B; see the module documentation of `jmipod`.)
 
 use std::f64::consts::{FRAC_1_SQRT_2, PI};
 

@@ -13,7 +13,7 @@ both is there at 0.05 and at 0.1. A setting with anything missing is not judged 
 (AUD-003: a missing P_E used to count as passing). Among the judged settings whose mean P_E at 0.05
 and 0.1 is not lower than the screening setting's by more than 1 pp for every swept profile, and
 whose mean embedding time is at most --max-time-factor (3) times the screening setting's on the same
-photos (the main stage writes about 500,000 payloads; a larger factor is the owner's decision, by its
+photos (the main stage writes about 500,000 payloads; a larger factor needs a decision of its own, by its
 cost), the one with the largest mean gain in distortion loss over the screening setting is chosen,
 when that gain is more than 0.5 pp; otherwise the screening setting stays (fewer changes do not by
 themselves mean less detectable, and the program's present format uses it). When no setting could be

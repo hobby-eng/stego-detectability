@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # The confirmation of protocol 3.5 (section 9.3): the test is opened once, for the winners frozen on
 # development only. Runs after gpu_stage.sh has written admit-dev.json and its seal (dev-seal.json: the
-# hashes of everything the confirmation reads, seal.py) and the owner has recorded it: on the laptop,
+# hashes of everything the confirmation reads, seal.py) and that seal has been recorded: on the laptop,
 # after fetch_results.sh, `sha256sum dev-seal.json` goes into the protocol record and the same hash
-# into /workspace/RECORDED-dev (the owner's go). Without that file, with another hash, or with any
+# into /workspace/RECORDED-dev (the go-ahead). Without that file, with another hash, or with any
 # sealed input changed since, nothing here reads the test.
 #   cd /workspace/real-stego-pack && nohup bash confirm_stage.sh > /workspace/confirm_stage.log 2>&1 &
 # Steps:
@@ -203,7 +203,7 @@ archive_complete() {
     [ "$(sha256sum "$v/results-confirm.tar" | cut -d' ' -f1)" = "${rec#* }" ]
 }
 
-# 0-1. The owner's record of the sealed development analysis, every sealed input as it was (seal.py;
+# 0-1. The recorded seal of the development analysis, every sealed input as it was (seal.py;
 #      AUD-003), the same code as the GPU stage, and the sealed plan. Lines: "gpu|RUN|VARIANTS",
 #      "cpu|FAMILY|LOADS"; a winner without the power target is not confirmed (admit.py marks it
 #      inconclusive) and needs no test scores.

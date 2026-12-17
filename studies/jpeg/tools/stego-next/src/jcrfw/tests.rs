@@ -457,7 +457,8 @@ fn statistics_and_weights_match_the_dense_python_oracle() {
     // `validation/jcrfw_reference.py`, 2026-11-10: dense 25×25 projector, Wiener filter written
     // out, S-UNIWARD as full convolutions checked against conseal's golden values (2e-9).
     // The global noise, the mode-1 variances and the first correlation equal the values the
-    // Codex version's oracle produced with its own boundary convention, which they do not use.
+    // oracle of implementation B (module documentation) produced with its own boundary convention,
+    // which they do not use.
     let plane = oracle_plane();
     let permitted = [Permitted::Both; 8];
     let selection = Selection::new(&plane, &ORACLE_POSITIONS, &permitted).unwrap();
@@ -642,7 +643,7 @@ fn fixed_update_counts_are_exact_and_reported() {
 #[test]
 fn costs_beyond_the_floor_solve_the_condition_with_final_neighbours() {
     // Where the payload search keeps β at the floor 1e-300, the cost is solved from
-    // `λρ/ln 2 = w_u (A β(ρ) + C)` with the neighbours fixed (the Codex version's coordinate
+    // `λρ/ln 2 = w_u (A β(ρ) + C)` with the neighbours fixed (implementation B's coordinate
     // step). Here each position in turn sits at the floor, as the search leaves it, and λ is
     // lowered until the coupled sum alone asks for a cost `s` of 800 or 10⁴.
     let plane = sample_plane(9, 7, 21);

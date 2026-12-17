@@ -16,7 +16,7 @@ the mean over the two seeds and the two rungs.
   (y(10,000) - y(5,000)) (r + r^2). The diagnostic retains the same extrapolation for r >= 1. The admission uses its own whole-photo estimate described in section 9.3.
 - The margin m is the larger of 2 max(d, 0) and that extrapolation (the law does not fit: 2 max(d, 0)).
   It is a product heuristic outside the 95 % statement.
-- If d > 1 pp, the owner decides whether the training list grows to 20,000 photos before the test.
+- If d > 1 pp, a decision recorded before the test says whether the training list grows to 20,000 photos.
 Writes WORK/curve.json; also the gain d with a 95 % interval from a bootstrap over devices.
 
   python3 -I curve.py --work /workspace/real-stego --family m1ju-grow1_loop8
@@ -36,7 +36,7 @@ SIZES = (2500, 5000, 10000)
 RUNGS = ("0.05", "0.1")
 SEEDS = ("B1", "B2")
 FALSE_ALARM = 0.01
-DECIDE_PP = 0.01  # a gain of more than 1 pp per doubling goes to the owner (20,000 photos?)
+DECIDE_PP = 0.01  # a gain of more than 1 pp per doubling calls for that decision (20,000 photos?)
 
 
 def run_name(work, seed, family, size, rung):
@@ -108,7 +108,7 @@ def main():
     d_ci = bootstrap(d_of, groups, rounds=1000)
     out = dict(family=a.family, sizes=list(SIZES), caught_at_1pct=dict(zip(map(str, SIZES), y)),
                gain_per_doubling=d, gain_95=list(d_ci), ratio=r, exponent=(-np.log2(r) if r else None),
-               extrapolated_gain_to_40000=gain, margin=m, owner_decides_20000=bool(d > DECIDE_PP),
+               extrapolated_gain_to_40000=gain, margin=m, decide_20000=bool(d > DECIDE_PP),
                pairs={rung: len(keys[rung]) for rung in RUNGS},
                devices=len(set(groups)))
     write_json(os.path.join(a.work, "curve.json"), out, indent=1)

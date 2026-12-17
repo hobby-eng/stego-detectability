@@ -27,7 +27,7 @@ other photos of a scene are scored like any other and stay in the descriptive ta
       power: the interval's half-width projected to the test. A mode-2 finalist is proposed only when
       both the CNN and classical null tests were judged and passed (section 8.4): a
       missing, failed or incoherent judgement leaves every rung inconclusive. Writes admit-dev.json
-      and admit-dev.md. The owner records them before the test is opened.
+      and admit-dev.md. Both are recorded before the test is opened.
   python3 -I admit.py --work /workspace/real-stego --stage confirm --open-test
       The confirmation, once: the winners frozen in admit-dev.json, rungs from the bottom up to L* on
       the test, every judge's U at 0.05 / (k + 1) for k separate decisions of the mode, stopping at the first
@@ -528,7 +528,7 @@ def margin(sc, families, pools):
             m, r, note = 2 * d, None, "no gain from 2,500 to 5,000: the shape is unclear"
         return dict(family=name, pooling=pool, photos=len(common), eligible_photos=eligible, trained_photos=usable,
                     caught=dict(zip(map(str, CURVE_SIZES), ys)),
-                    gain=d, ratio=r, margin=m, note=note, owner_decides_20000=bool(d > DECIDE_PP))
+                    gain=d, ratio=r, margin=m, note=note, decide_20000=bool(d > DECIDE_PP))
     return dict(error="no learning-curve scores")
 
 
@@ -1020,7 +1020,7 @@ def confirmation(a, sc, families, dev, rng):
                 continue
             if not fam.get("power", {}).get("reached", False):
                 # Section 9.3, power: without the target half-width the conclusion is "inconclusive",
-                # not "admitted", unless the owner first extends the test cohort (an external source).
+                # not "admitted", unless the test cohort is first extended (an external source).
                 out["decisions"][key] = dict(winner=winner, admitted=None, power=fam.get("power"),
                                              note="power target not reached on development: inconclusive")
                 continue
@@ -1071,7 +1071,7 @@ def markdown(res):
                                for n, v in (ch.get('families') or {}).items()) or "no mode-1 family") + "."
                   + ("" if ch.get("least_caught_on_whole_photos") in (None, ch.get("curve_family")) else
                      " WHOLE PHOTOS NAME ANOTHER FAMILY than the one the curve was measured on: the margin is that of "
-                     f"{ch.get('curve_family')}; a curve on {ch.get('least_caught_on_whole_photos')} is the owner's decision."), "",
+                     f"{ch.get('curve_family')}; a curve on {ch.get('least_caught_on_whole_photos')} needs a decision of its own."), "",
                   f"Coverage of the upper bound on development data (double bootstrap, {cv['studies']} studies per cell): "
                   + (", ".join(f"{c['family']} {c['judge']} {c['load']}: {c['coverage']:.3f}" for c in cv["cells"]) or "no cells")
                   + f"; widening factor {cv['factor']:.3f}.", ""]

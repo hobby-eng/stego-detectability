@@ -1,6 +1,6 @@
 # JPEG detectability protocol 3.9
 
-This protocol records the November 24, 2026 study design with the December 10 prelaunch amendments, the [December 16 amendments](#amendments-of-16-december-2026) after AUD-017 and the [Flickr originals](#flickr-originals-16-december-2026) amendment of the same day. The amended design remains under review. It covers
+This protocol records the November 24, 2026 study design with the December 10 prelaunch amendments, the [December 16 amendments](#amendments-of-16-december-2026) after AUD-017, the [Flickr originals](#flickr-originals-16-december-2026) amendment of the same day and the [December 17 amendments](#amendments-of-17-december-2026) after AUD-018. The amended design remains under review. It covers
 paired evaluation of research JPEG profiles using whole-photo
 scores, separate training and calibration groups, and a prespecified confirmation
 decision.
@@ -374,7 +374,7 @@ progressive coding, size, make and model, Software, quality band (`<90`, `90-94`
   `rehearsal/qa-exposure`, the list `exposed.json`) leaves the test, with every test photo of its scene
   group. Photos of other parts stay: training on them does the test no harm. The previous inventory flagged 175 test paths and included 131 replacements before the source review. Recompute the net effect on the accepted roster, including byte and scene overlaps under other paths. Publish the final denominator and exclusions by reason and device.
 
-Refinement uses at most one subdivision of each original adjacent load interval. The registered subdivisions are 0.0141, 0.0316, 0.0707 and 0.141. A rung is added only when a development record's own bracket requests it, and the finalist declaration names the SHA-256 of that record, which the results archive of its round keeps (amended on 16 December 2026, AUD-017-API003). A tested intermediate point closes that interval for further subdivision. The last passing tested load remains the reported lower endpoint. The learning margin uses the family named by the current curve result; projected precision counts devices represented in the decision cohort.
+Refinement uses at most one subdivision of each original adjacent load interval. The registered subdivisions are 0.0141, 0.0316, 0.0707 and 0.141. A rung is added only when a development record's own bracket requests it, and the finalist declaration names the SHA-256 of that record. A copy of the record is kept beside the declarations, in the package and in the work folder, and every check resolves the digest to it (amended on 16 and 17 December 2026, AUD-017-API003, AUD-018-API002). A tested intermediate point closes that interval for further subdivision. The last passing tested load remains the reported lower endpoint. The learning margin uses the family named by the current curve result; projected precision counts devices represented in the decision cohort.
 
 ### 5.3. Split
 
@@ -890,6 +890,16 @@ test (version 3.8, section 5.1). The three-channel judge B remains provisional u
 ## Appendix A. Protocol revision history
 
 This appendix appeared as section 0 in earlier copies of protocol 3.9.
+
+### Amendments of 17 December 2026
+
+These amendments follow the [AUD-018 audit](audits/0.1.0.md#aud-018) and await the freeze of version 3.10, like those below. No screening or confirmation result was seen before them. They bind the declarations to the evidence they rest on and bound what a photo source can make the pipeline read; the finalist rule, the admission rule, the thresholds and the judges do not change.
+
+- **Finalists (section 4.4).** The main declaration names the SHA-256 of the final screening summary and holds exactly its finalists: the two Mode 1 J-UNIWARD finalists, the J-MiPOD finalist, the Mode 2 finalist when its null test passed at 0.02 and 0.05 (section 8.4), and standard J-UNIWARD. The main package, the main CPU stage and the development seal refuse another set or another summary.
+- **Intermediate rungs (section 9.3).** The development record that requests an added rung is kept beside the declarations, named by its SHA-256, and travels with the package and the work folder. Every check resolves each `requested_by` to its record and requires the record to request that load for that family, for the whole cohort or in a band. The main CPU stage accepts a record only when it is the work folder's current development record or one an earlier round kept there.
+- **Pinned Flickr originals (section 5.1).** `flickr_originals.py` accepts a Flickr list that differs from the roster only when it is byte for byte the list that a stopped run announced in the roster (`flickr_pending_sha256`); an edited, rebound or removed pin stops it before it writes anything. Every staged original must have its pinned SHA-256, whether linked or copied.
+- **Download bounds (section 5.1).** No response is read beyond the listed size, the requested ZIP range, or 256 MiB for a row without a size, and a ZIP member is inflated no further than its listed size. A larger response fails as `too-large` and is not tried again.
+- **Scene distance (section 5.2).** Scene grouping keeps the Hamming distance 8. The census refuses an inventory made with another distance or naming none, and `scenes.py` refuses a distance outside 0 to 64.
 
 ### Flickr originals, 16 December 2026
 
