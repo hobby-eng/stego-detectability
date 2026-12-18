@@ -1,0 +1,28 @@
+[package]
+name = "aud021-reference"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "AUD-021 independent references for the binary and ternary syndrome-trellis coders and the wet-paper solver of stego-next."
+
+[dependencies]
+stego-next = { path = "../../../../../../studies/jpeg/tools/stego-next" }
+
+[profile.release]
+debug-assertions = true
+overflow-checks = true
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+too_many_lines = "deny"
+mod_module_files = "deny"
+undocumented_unsafe_blocks = "deny"
+
+[workspace]
