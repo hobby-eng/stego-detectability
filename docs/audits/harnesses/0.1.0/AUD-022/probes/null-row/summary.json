@@ -1,0 +1,503 @@
+{
+ "rows": [
+  {
+   "name": "juniward-grow1-0.02",
+   "model": "juniward",
+   "mode": 1,
+   "profile": "grow1",
+   "load": 0.02,
+   "map": {
+    "pe": 0.45
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-grow1-0.05",
+   "model": "juniward",
+   "mode": 1,
+   "profile": "grow1",
+   "load": 0.05,
+   "map": {
+    "pe": 0.45
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-grow1-0.1",
+   "model": "juniward",
+   "mode": 1,
+   "profile": "grow1",
+   "load": 0.1,
+   "map": {
+    "pe": 0.45
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-grow1-0.2",
+   "model": "juniward",
+   "mode": 1,
+   "profile": "grow1",
+   "load": 0.2,
+   "map": {
+    "pe": 0.45
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-hfz8-0.02",
+   "model": "juniward",
+   "mode": 1,
+   "profile": "hfz8",
+   "load": 0.02,
+   "map": {
+    "pe": 0.43
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-hfz8-0.05",
+   "model": "juniward",
+   "mode": 1,
+   "profile": "hfz8",
+   "load": 0.05,
+   "map": {
+    "pe": 0.43
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-hfz8-0.1",
+   "model": "juniward",
+   "mode": 1,
+   "profile": "hfz8",
+   "load": 0.1,
+   "map": {
+    "pe": 0.43
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-hfz8-0.2",
+   "model": "juniward",
+   "mode": 1,
+   "profile": "hfz8",
+   "load": 0.2,
+   "map": {
+    "pe": 0.43
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-frozen1-0.02",
+   "model": "juniward",
+   "mode": 1,
+   "profile": "frozen1",
+   "load": 0.02,
+   "map": {
+    "pe": 0.3
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-frozen1-0.05",
+   "model": "juniward",
+   "mode": 1,
+   "profile": "frozen1",
+   "load": 0.05,
+   "map": {
+    "pe": 0.3
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-frozen1-0.1",
+   "model": "juniward",
+   "mode": 1,
+   "profile": "frozen1",
+   "load": 0.1,
+   "map": {
+    "pe": 0.3
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-frozen1-0.2",
+   "model": "juniward",
+   "mode": 1,
+   "profile": "frozen1",
+   "load": 0.2,
+   "map": {
+    "pe": 0.3
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-keep2-0.02",
+   "model": "juniward",
+   "mode": 1,
+   "profile": "keep2",
+   "load": 0.02,
+   "map": {
+    "pe": 0.3
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-keep2-0.05",
+   "model": "juniward",
+   "mode": 1,
+   "profile": "keep2",
+   "load": 0.05,
+   "map": {
+    "pe": 0.3
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-keep2-0.1",
+   "model": "juniward",
+   "mode": 1,
+   "profile": "keep2",
+   "load": 0.1,
+   "map": {
+    "pe": 0.3
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-keep2-0.2",
+   "model": "juniward",
+   "mode": 1,
+   "profile": "keep2",
+   "load": 0.2,
+   "map": {
+    "pe": 0.3
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-full-0.02",
+   "model": "juniward",
+   "mode": 1,
+   "profile": "full",
+   "load": 0.02,
+   "map": {
+    "pe": 0.3
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-full-0.05",
+   "model": "juniward",
+   "mode": 1,
+   "profile": "full",
+   "load": 0.05,
+   "map": {
+    "pe": 0.3
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-full-0.1",
+   "model": "juniward",
+   "mode": 1,
+   "profile": "full",
+   "load": 0.1,
+   "map": {
+    "pe": 0.3
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-full-0.2",
+   "model": "juniward",
+   "mode": 1,
+   "profile": "full",
+   "load": 0.2,
+   "map": {
+    "pe": 0.3
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "jmipod-grow1-0.02",
+   "model": "jmipod",
+   "mode": 1,
+   "profile": "grow1",
+   "load": 0.02,
+   "map": {
+    "pe": 0.4
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "jmipod-grow1-0.05",
+   "model": "jmipod",
+   "mode": 1,
+   "profile": "grow1",
+   "load": 0.05,
+   "map": {
+    "pe": 0.4
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "jmipod-grow1-0.1",
+   "model": "jmipod",
+   "mode": 1,
+   "profile": "grow1",
+   "load": 0.1,
+   "map": {
+    "pe": 0.4
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "jmipod-grow1-0.2",
+   "model": "jmipod",
+   "mode": 1,
+   "profile": "grow1",
+   "load": 0.2,
+   "map": {
+    "pe": 0.4
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "jmipod-shrink1-0.02",
+   "model": "jmipod",
+   "mode": 1,
+   "profile": "shrink1",
+   "load": 0.02,
+   "map": {
+    "pe": 0.2
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "jmipod-shrink1-0.05",
+   "model": "jmipod",
+   "mode": 1,
+   "profile": "shrink1",
+   "load": 0.05,
+   "map": {
+    "pe": 0.2
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "jmipod-shrink1-0.1",
+   "model": "jmipod",
+   "mode": 1,
+   "profile": "shrink1",
+   "load": 0.1,
+   "map": {
+    "pe": 0.2
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "jmipod-shrink1-0.2",
+   "model": "jmipod",
+   "mode": 1,
+   "profile": "shrink1",
+   "load": 0.2,
+   "map": {
+    "pe": 0.2
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-grow1,coder=binary-0.02",
+   "model": "juniward",
+   "mode": 2,
+   "profile": "grow1,coder=binary",
+   "load": 0.02,
+   "map": {
+    "pe": 0.42
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-grow1,coder=binary-0.05",
+   "model": "juniward",
+   "mode": 2,
+   "profile": "grow1,coder=binary",
+   "load": 0.05,
+   "map": {
+    "pe": 0.42
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-grow1,coder=binary-0.1",
+   "model": "juniward",
+   "mode": 2,
+   "profile": "grow1,coder=binary",
+   "load": 0.1,
+   "map": {
+    "pe": 0.42
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-grow1,coder=binary-0.2",
+   "model": "juniward",
+   "mode": 2,
+   "profile": "grow1,coder=binary",
+   "load": 0.2,
+   "map": {
+    "pe": 0.42
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-grow1,coder=binary,loop=8-0.02",
+   "model": "juniward",
+   "mode": 2,
+   "profile": "grow1,coder=binary,loop=8",
+   "load": 0.02,
+   "map": {
+    "pe": 0.3
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-grow1,coder=binary,loop=8-0.05",
+   "model": "juniward",
+   "mode": 2,
+   "profile": "grow1,coder=binary,loop=8",
+   "load": 0.05,
+   "map": {
+    "pe": 0.3
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-grow1,coder=binary,loop=8-0.1",
+   "model": "juniward",
+   "mode": 2,
+   "profile": "grow1,coder=binary,loop=8",
+   "load": 0.1,
+   "map": {
+    "pe": 0.3
+   },
+   "shift_rms": 0.1
+  },
+  {
+   "name": "juniward-grow1,coder=binary,loop=8-0.2",
+   "model": "juniward",
+   "mode": 2,
+   "profile": "grow1,coder=binary,loop=8",
+   "load": 0.2,
+   "map": {
+    "pe": 0.3
+   },
+   "shift_rms": 0.1
+  }
+ ],
+ "null_test": [
+  {
+   "profile": "grow1,coder=binary",
+   "load": 0.02,
+   "passes": true,
+   "coin": "s2-grow1_binary-0.02",
+   "hidden": "ns2-grow1_binary-0.02",
+   "photos": 1890,
+   "eligible": 2000,
+   "folds": [
+    480,
+    470,
+    470,
+    470
+   ],
+   "hidden_directions": {
+    "p": 0.4
+   },
+   "coin_directions": {
+    "p": 0.6
+   },
+   "classifier": {
+    "pairs": 1990,
+    "devices": 40,
+    "pe": 0.5,
+    "folded_pe": 0.5,
+    "folded_pe_ci": [
+     0.47,
+     0.5
+    ]
+   }
+  },
+  {
+   "profile": "grow1,coder=binary",
+   "load": 0.05,
+   "coin": "s2-grow1_binary-0.05",
+   "hidden": "ns2-grow1_binary-0.05",
+   "photos": 1890,
+   "eligible": 2000,
+   "folds": [
+    480,
+    470,
+    470,
+    470
+   ],
+   "hidden_directions": {
+    "p": 0.4
+   },
+   "coin_directions": {
+    "p": 0.6
+   }
+  }
+ ],
+ "cnn_ranking": false,
+ "mode1_ranking": [
+  {
+   "profile": "grow1",
+   "pe": 0.45,
+   "shift_rms": 0.1
+  },
+  {
+   "profile": "hfz8",
+   "pe": 0.43,
+   "shift_rms": 0.1
+  },
+  {
+   "profile": "frozen1",
+   "pe": 0.3,
+   "shift_rms": 0.1
+  }
+ ],
+ "mode1_finalists": [
+  "grow1",
+  "hfz8"
+ ],
+ "jmipod_next": "python3 -I screen_variants.py --model jmipod --mode1 \"grow1;hfz8\" > screen-jmipod.json",
+ "mode1_jmipod_ranking": [
+  {
+   "profile": "grow1",
+   "pe": 0.4,
+   "shift_rms": 0.1
+  },
+  {
+   "profile": "shrink1",
+   "pe": 0.2,
+   "shift_rms": 0.1
+  }
+ ],
+ "mode1_third_finalist": "jmipod grow1",
+ "mode2_ranking": [
+  {
+   "profile": "grow1,coder=binary",
+   "pe": 0.42,
+   "shift_rms": 0.1
+  },
+  {
+   "profile": "grow1,coder=binary,loop=8",
+   "pe": 0.3,
+   "shift_rms": 0.1
+  }
+ ],
+ "mode2_finalist": "grow1,coder=binary",
+ "sigma_check": []
+}
