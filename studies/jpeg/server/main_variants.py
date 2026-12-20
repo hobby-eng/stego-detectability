@@ -13,7 +13,7 @@ import os
 import re
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from logs import write_json  # noqa: E402
 from screen_rule import ranking_problems  # noqa: E402
 from screen_variants import plain_name, tag, writer_rule  # noqa: E402
@@ -171,7 +171,8 @@ def check_added_rungs(family, loads, requests):
 def screened_finalists(summary):
     """The finalists of a final screening summary (section 4.4), as MODEL|PROFILE: its two Mode 1
     J-UNIWARD finalists, its J-MiPOD finalist, its Mode 2 finalist when that profile's null test passed
-    at both 0.02 and 0.05 (section 8.4), and standard J-UNIWARD. A summary without its J-MiPOD
+    at both 0.02 and 0.05 (section 8.4; a null row without an outcome, one the screening could not
+    support, does not pass), and standard J-UNIWARD. A summary without its J-MiPOD
     finalist, or whose finalists break the rule, is not final and raises ValueError."""
     try:
         mode1, third, mode2 = summary["mode1_finalists"], summary["mode1_third_finalist"], summary["mode2_finalist"]
@@ -209,9 +210,14 @@ def screened_finalists(summary):
     finalists = {f"juniward|{p}" for p in mode1} | {f"jmipod|{jmipod}", STANDARD}
     if mode2:
         rows = [r for r in nulls if isinstance(r, dict) and r.get("profile") == mode2]
-        if sorted(r.get("load") for r in rows) != sorted(NULL_LOADS) or any(type(r.get("passes")) is not bool for r in rows):
-            raise ValueError(f"the null test of {mode2!r} needs exactly one row with its outcome at each of {NULL_LOADS}")
-        if all(r["passes"] for r in rows):
+        if (sorted(r.get("load") for r in rows) != sorted(NULL_LOADS)
+                or any("passes" in r and type(r["passes"]) is not bool for r in rows)):
+            raise ValueError(f"the null test of {mode2!r} needs exactly one row at each of {NULL_LOADS}, "
+                             "each outcome true or false")
+        # A row without an outcome is a null test the screening could not support (too few pairs, devices
+        # or photos in a fold, section 8.4): it does not pass, so Mode 2 goes no further and the other
+        # finalists stand (AUD-022-FUN001).
+        if all(r.get("passes") is True for r in rows):
             finalists.add(f"juniward|{mode2}")
     return finalists
 

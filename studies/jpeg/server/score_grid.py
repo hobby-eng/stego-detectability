@@ -27,11 +27,11 @@ import jpeglib
 import numpy as np
 import torch
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from base import chroma_qts, luma_qt, part_of, partition_settings  # noqa: E402
 from common import SIDE, decompress, dct_matrix  # noqa: E402
 from logs import (  # noqa: E402
-    open_append, read_json, read_jsonl, read_rows, read_text, recover_appended_record, score_rows)
+    open_append, read_json, read_jsonl, read_rows, read_text, recover_appended_record, score_rows, write_sealed_text)
 from workdone import tick  # noqa: E402
 from seal import digest_of, result_digest, test_scopes, training_receipt  # noqa: E402
 from train import make_model  # noqa: E402
@@ -87,10 +87,10 @@ def bind(out, run, census, scenes, confirming=False):
     if known != digest and os.path.exists(out) and os.path.getsize(out):
         os.replace(out, out + ".superseded")
         print(f"score_grid: {os.path.basename(out)} held another checkpoint's scores; set aside as .superseded", flush=True)
-    with open(sidecar, "w") as f:
-        f.write(digest + "\n")
-    with open(out + ".model", "w") as f:
-        f.write(digest_of(os.path.join(run, "best.pt")) + "\n")
+    # Both identities are development records the seal binds (AUD-022-FUN003).
+    work = os.path.dirname(os.path.dirname(os.path.abspath(out)))
+    write_sealed_text(work, sidecar, digest + "\n")
+    write_sealed_text(work, out + ".model", digest_of(os.path.join(run, "best.pt")) + "\n")
 
 
 class Judge:

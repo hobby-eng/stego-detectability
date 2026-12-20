@@ -26,9 +26,9 @@ from fractions import Fraction
 
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from base import bootstrap, folded, pe_auc, representatives  # noqa: E402
-from logs import read_json, read_jsonl, score_rows, write_json  # noqa: E402
+from logs import read_json, read_jsonl, score_rows, write_sealed_json  # noqa: E402
 
 POOLS = ("max", "mean", "top5")
 CRITERION = 0.45
@@ -200,20 +200,26 @@ def main():
     ap.add_argument("--scores", default="", help="default: WORK/scores/B1-FAMILY-null.jsonl")
     ap.add_argument("--census", default="", help="default: WORK/census.csv")
     a = ap.parse_args()
-    families = {f["name"]: f for f in read_json(os.path.join(a.work, "families.json"))}
-    twin = (families.get(a.family) or {}).get("null_twin")
-    if not twin:
-        print(f"null_net: {a.family} has no null-test twin (not a mode-2 finalist)")
-        sys.exit(3)
+    # Exit 1 is a failed test and nothing else: evidence that cannot be read or bound, of any kind, is exit 3
+    # (AUD-020-FUN015), and too few pairs exit 2.
     try:
+        families = {f["name"]: f for f in read_json(os.path.join(a.work, "families.json"))}
+        twin = (families.get(a.family) or {}).get("null_twin")
+        if not twin:
+            print(f"null_net: {a.family} has no null-test twin (not a mode-2 finalist)")
+            sys.exit(3)
         out = judgement(a.work, a.family, twin, a.scores, a.census)
     except Insufficient as error:
         print(f"null_net: {error}")
         sys.exit(2)
-    except EvidenceError as error:
-        print(f"null_net: EVIDENCE ERROR, not a test result: {error}")
+    except Exception as error:  # noqa: BLE001 - anything but a judgement is no test result (AUD-020-FUN015)
+        print(f"null_net: EVIDENCE ERROR, not a test result: {error!r}")
         sys.exit(3)
-    write_json(os.path.join(a.work, f"null-net-{a.family}.json"), out, indent=1, allow_nan=False)
+    try:
+        write_sealed_json(a.work, os.path.join(a.work, f"null-net-{a.family}.json"), out, indent=1, allow_nan=False)
+    except (SystemExit, Exception) as refused:  # noqa: BLE001 - a record not written is no test result either
+        print(f"null_net: NOT RECORDED, not a test result: {refused!r}")
+        sys.exit(3)
     if out.get("reason"):
         print(f"null_net: FAILS, {out['reason']}")
         sys.exit(1)

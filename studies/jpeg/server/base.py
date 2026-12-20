@@ -23,6 +23,10 @@ PRIMARY = "primary"  # the census group of the primary cohort
 # that decide nothing (protocol section 5.3; AUD-021-FUN011): processed files ("edited", census.py) and the
 # diagnostic ALASKA and Unsplash photos.
 REPORTED_GROUPS = ("edited", "diagnostic")
+# The registered false-alarm points (the first is the primary one) and the calibration-sufficiency rule of
+# half B (protocol 9.2), defined here once for admit.py, parts.py and report.py (AUD-020-ARC003).
+FALSE_ALARMS = (0.01, 0.05)
+MIN_B_PHOTOS, MIN_B_DEVICES = 1000, 30
 
 
 def hash_order(path):

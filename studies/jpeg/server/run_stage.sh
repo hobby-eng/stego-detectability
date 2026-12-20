@@ -145,6 +145,9 @@ cleanup_stage_groups() {
     read -r group < "$record" || continue
     [[ $group =~ ^[1-9][0-9]+$ ]] || continue
     kill "-$signal" -- "-$group" 2>/dev/null || true
+    # Each recorded group leads a session of its own (setsid). A command that moved into a process group of
+    # its own inside that session, as coreutils timeout does, is reached by the session (AUD-020-BLD002).
+    pkill "-$signal" -s "$group" 2>/dev/null || true
   done
 }
 groups_alive() {
@@ -153,7 +156,8 @@ groups_alive() {
   for record in "$STAGE_GROUPS"/*; do
     [ -f "$record" ] || continue
     read -r group < "$record" || continue
-    [[ $group =~ ^[1-9][0-9]+$ ]] && kill -0 -- "-$group" 2>/dev/null && return 0
+    [[ $group =~ ^[1-9][0-9]+$ ]] || continue
+    if kill -0 -- "-$group" 2>/dev/null || pgrep -s "$group" > /dev/null 2>&1; then return 0; fi
   done
   return 1
 }

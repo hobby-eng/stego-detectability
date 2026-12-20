@@ -8,12 +8,15 @@
 # (acpitz), named at the start. A machine without a readable CPU zone is refused (exit 2) unless CPU_SENSOR
 # names the files of its CPU sensor in millidegrees, such as a temp*_input of the hwmon coretemp or k10temp,
 # which the refusal lists. A CPU sensor that stops reading counts as hot.
-# Containment (AUD-020-FUN017): the command runs in a cgroup of its own, a transient systemd user scope or,
-# inside the cgroup of another guard or a delegated cgroup v2 subtree named by GUARD_CGROUP, a child cgroup of
-# it. That cgroup is frozen while hot (cgroup.freeze), so that what the command starts in another session
-# (setsid) pauses too, and everything left in it is stopped (TERM, then KILL) when the command ends or the guard
-# is stopped. Without such a cgroup the guard says so at the start and pauses and stops the command's process
-# group only.
+# Containment (AUD-020-FUN017, AUD-022-FUN002): the command runs in a cgroup of its own. By default that is a
+# child of the guard's own cgroup, wherever the guard may make one and move a process into it: the command then
+# stays under the limits of the cgroup it was started in (a memory limit, a freeze of the caller's unit) and
+# adds the thermal pause. Only where it may not does the command run in a transient systemd user scope beside
+# the caller, which gets the lowest memory and swap limits of the guard's cgroup and its ancestors; a freeze of
+# the caller does not reach it, and the guard says so at the start. The command's cgroup is frozen while hot
+# (cgroup.freeze), so that what the command starts in another session (setsid) pauses too, and everything left
+# in it is stopped (TERM, then KILL) when the command ends or the guard is stopped. Without either cgroup the
+# guard says so at the start and pauses and stops the command's process group only.
 set -uo pipefail
 CPU_HOT=${CPU_HOT:-90} CPU_COOL=${CPU_COOL:-85} ACPI_HOT=${ACPI_HOT:-90} ACPI_COOL=${ACPI_COOL:-85}
 cpu_files=() cpu_names=() acpi_files=() acpi_names=()
@@ -71,29 +74,48 @@ echo 1000 > /proc/$$/oom_score_adj 2> /dev/null
 cool || echo "guard: waiting until the CPU is at most $CPU_COOL C and the ACPI zone at most $ACPI_COOL C" >&2
 until cool; do sleep 5; read -r cpu acpi < <(sensors); done
 
-# The command's cgroup: a child of this process's cgroup when that lies in GUARD_CGROUP (the cgroup of an outer
-# guard's command, or a delegated cgroup v2 subtree), else a transient systemd user scope that can be frozen and
-# that passes the command's arguments unchanged (systemd-run expands "$" unless told not to).
+# The command's cgroup: a child of this process's cgroup when the guard may make one there and move a process
+# into it, so that the caller's limits and freezer hold for the command (AUD-022-FUN002); else a transient
+# systemd user scope that can be frozen, with the caller's memory and swap limits copied onto it, and that
+# passes the command's arguments unchanged (systemd-run expands "$" unless told not to).
 own=$(sed -n 's/^0:://p' /proc/self/cgroup 2> /dev/null)
-mode=group cg= made= unit= marker= pid= expand=()
-if [ -n "${GUARD_CGROUP:-}" ] && [ -n "$own" ] && [ "$own" != / ] && [[ "/sys/fs/cgroup$own/" == "${GUARD_CGROUP%/}/"* ]] &&
-    [ -w "/sys/fs/cgroup$own/cgroup.procs" ] && [ -e "/sys/fs/cgroup$own/cgroup.freeze" ] &&
-    mkdir "/sys/fs/cgroup$own/guard.$$" 2> /dev/null; then
-  mode=subtree made=/sys/fs/cgroup$own/guard.$$
-elif command -v systemd-run > /dev/null; then
+mode=group cg= made= unit= marker= pid= expand=() limits=()
+if [ -n "$own" ] && [ "$own" != / ] && [ -w "/sys/fs/cgroup$own/cgroup.procs" ] &&
+    [ -e "/sys/fs/cgroup$own/cgroup.freeze" ] && mkdir "/sys/fs/cgroup$own/guard.$$" 2> /dev/null; then
+  if sh -c 'echo "$$" > "$1/cgroup.procs"' _ "/sys/fs/cgroup$own/guard.$$" 2> /dev/null; then
+    mode=subtree made=/sys/fs/cgroup$own/guard.$$
+  else
+    rmdir "/sys/fs/cgroup$own/guard.$$" 2> /dev/null
+  fi
+fi
+# lowest FILE: the lowest number FILE holds in this process's cgroup and its ancestors; nothing without one.
+lowest() {
+  local path=$own best= value
+  while [ -n "$path" ] && [ "$path" != / ]; do
+    if { read -r value < "/sys/fs/cgroup$path/$1"; } 2> /dev/null && [[ $value =~ ^[0-9]+$ ]] &&
+        { [ -z "$best" ] || [ "$value" -lt "$best" ]; }; then
+      best=$value
+    fi
+    path=${path%/*}
+  done
+  echo "$best"
+}
+if [ "$mode" = group ] && command -v systemd-run > /dev/null; then
   ! systemd-run --help 2> /dev/null | grep -q -- --expand-environment || expand=(--expand-environment=no)
   if systemd-run --user --scope --quiet --collect "${expand[@]}" -p Delegate=yes -- sh -c \
       'test "$1" = "\$x" && test -w "/sys/fs/cgroup$(sed -n "s/^0:://p" /proc/self/cgroup)/cgroup.freeze"' _ '$x' > /dev/null 2>&1; then
     mode=scope unit=guard-$$-$RANDOM$RANDOM
+    memory=$(lowest memory.max) swap=$(lowest memory.swap.max)
+    [ -z "$memory" ] || limits+=(-p "MemoryMax=$memory")
+    [ -z "$swap" ] || limits+=(-p "MemorySwapMax=$swap")
+    echo "guard: the command runs in a systemd user scope beside its caller${limits[*]:+, with the limits of the caller copied (${limits[*]})}: a freeze of the caller does not pause it" >&2
   fi
 fi
 [ "$mode" != group ] || echo "guard: no cgroup of its own for the command (no systemd user scope, no delegated cgroup v2 subtree): only its process group is paused and stopped, not what it starts in another session (setsid)" >&2
 # The command's first step in a cgroup: it moves into the child cgroup (subtree), names its cgroup in the
-# marker, which tells the guard that it runs there, and becomes the command, with GUARD_CGROUP for a guard
-# that the command may start in turn.
+# marker, which tells the guard that it runs there, and becomes the command.
 enter='[ -z "$1" ] || echo "$$" > "$1/cgroup.procs" || exit 1
 own=$(sed -n "s/^0:://p" /proc/self/cgroup) && [ -n "$own" ] && printf "%s\n" "$own" > "$2" || exit 1
-export GUARD_CGROUP="/sys/fs/cgroup$own"
 shift 2
 exec "$@"'
 pause() {
@@ -148,7 +170,7 @@ trap cleanup EXIT
 [ "$mode" = group ] || marker=$(mktemp "${TMPDIR:-/tmp}/guard.XXXXXX") || exit 2
 set -m
 case $mode in
-  scope) systemd-run --user --scope --quiet --collect "${expand[@]}" -p Delegate=yes --unit="$unit" -- bash -c "$enter" _ "" "$marker" "$@" & ;;
+  scope) systemd-run --user --scope --quiet --collect "${expand[@]}" -p Delegate=yes "${limits[@]}" --unit="$unit" -- bash -c "$enter" _ "" "$marker" "$@" & ;;
   subtree) bash -c "$enter" _ "$made" "$marker" "$@" & ;;
   *) "$@" & ;;
 esac

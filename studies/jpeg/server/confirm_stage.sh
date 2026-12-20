@@ -222,11 +222,14 @@ say "development analysis recorded and sealed ($seal); opening the test (part: $
 if [ -z "$plan" ] && ! "$publishing"; then start_publication; fi
 [ -n "$plan" ] || {
   claim_decision
-  python3 -I -c 'import json, sys; json.dump(dict(seal=sys.argv[2], nothing_to_confirm=True, decisions={}, score_receipts={}), open(sys.argv[1], "w"), indent=1)' \
+  # Both records are written whole (logs.replace_whole), never in place (AUD-022-FUN003).
+  python3 -I -c 'import sys; sys.path.append("."); from logs import write_json
+write_json(sys.argv[1], dict(seal=sys.argv[2], nothing_to_confirm=True, decisions={}, score_receipts={}), indent=1)' \
     "$WORK/admit-confirm.json" "$seal" &&
-    python3 -I -c 'import json, sys; sys.path.append("."); from seal import empty_plan
-print(f"Nothing to confirm (seal {sys.argv[2]}). From the development record, by mode and scope:\n")
-print("\n".join("- " + s for s in empty_plan(json.load(open(sys.argv[1])))))' "$WORK/admit-dev.json" "$seal" > "$WORK/admit-confirm.md" &&
+    python3 -I -c 'import json, sys; sys.path.append("."); from seal import empty_plan; from logs import write_text
+scopes = "\n".join("- " + s for s in empty_plan(json.load(open(sys.argv[1]))))
+write_text(sys.argv[3], f"Nothing to confirm (seal {sys.argv[2]}). From the development record, by mode and scope:\n\n{scopes}\n")' \
+      "$WORK/admit-dev.json" "$seal" "$WORK/admit-confirm.md" &&
     fenced && python3 -I confirmation.py --work "$WORK" --write decision && echo "$seal" > "$WORK/secondary-test.done" ||
     finish "NOTHING TO CONFIRM could not be recorded" 1
   finish "NOTHING TO CONFIRM; the conclusions stay inconclusive: $(tail -n +3 "$WORK/admit-confirm.md" | tr '\n' ' ')" 0

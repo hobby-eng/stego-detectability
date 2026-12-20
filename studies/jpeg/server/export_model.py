@@ -3,6 +3,7 @@ preparation, window grid, pooling, the frozen threshold, scope, hashes) and, wit
 scores of public photos that an implementation in the app must reproduce.
 
   python3 -I export_model.py --run runs/RUN --out DIR [--work RESULTS --family F --judge B --load L] [--fixtures a.jpg]
+  (--fixtures needs --work, whose census names the held-out test photos a fixture must not be)
 """
 import argparse
 import hashlib
@@ -15,7 +16,7 @@ import time
 import numpy as np
 import torch
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves this folder out
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from base import luma_qt, representatives  # noqa: E402
 from common import SIDE  # noqa: E402
 from score_grid import Judge, chroma_reader, corners, pooled, score_recipe  # noqa: E402
@@ -136,6 +137,10 @@ def main():
     a.fixtures = a.fixtures.split(",") if a.fixtures else []
     if len({os.path.basename(name) for name in a.fixtures}) != len(a.fixtures):
         ap.error("public fixture filenames must be unique")
+    # A fixture is checked against the study's held-out test photos, calibrated export or not: without the
+    # result folder there is nothing to check it against (AUD-020-FUN010).
+    if a.fixtures and not a.work:
+        ap.error("--fixtures requires --work, the result folder whose census names the held-out test photos")
     result = read_json(os.path.join(a.run, "results.json"))
     args = result["args"]
     best = sha256(os.path.join(a.run, "best.pt"))
@@ -240,7 +245,7 @@ def export(a, result, args, best, decision, final, out):
 
         # A fixture is a public JPEG: a held-out test photo of this study, named by its path or carrying
         # its bytes, is refused (AUD-020-FUN010).
-        held = held_out_photos(a.work) if a.work else {}
+        held = held_out_photos(a.work)
         for name in a.fixtures:
             path = os.path.join(a.photos, name) if a.photos else name
             if name in held or (held and os.path.isfile(path) and sha256(path) in held.values()):

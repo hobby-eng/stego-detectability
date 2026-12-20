@@ -44,19 +44,23 @@ import sys
 
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
-from base import at_resolution, bootstrap, over, pe_auc, reaches, representatives, threshold_at  # noqa: E402
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
+from base import (  # noqa: E402
+    FALSE_ALARMS, MIN_B_DEVICES, MIN_B_PHOTOS, at_resolution, bootstrap, over, pe_auc, reaches, representatives,
+    threshold_at)
 from logs import development_frozen, read_bytes, read_json, records_lock, score_rows, write_text  # noqa: E402
 from null_net import CRITERION as NULL_CRITERION, MIN_PAIRS as NULL_MIN_PAIRS, classical_passes  # noqa: E402
 from main_variants import bracket, curve_family as registered_curve_family  # noqa: E402,F401
 import seal  # noqa: E402
 
 POOLS = ("max", "mean", "top5")
-FA = 0.01
-TOLERANCE = 0.02
+FA = FALSE_ALARMS[0]
+# The registered tolerance (section 9.3) and the one a rehearsal record is decided with: constants a reader
+# can take a record's tolerance from, whatever its own environment (AUD-022-API002).
+REGISTERED_TOLERANCE, REHEARSAL_TOLERANCE = 0.02, 2.0
+TOLERANCE = REGISTERED_TOLERANCE
 GUARD = 0.005  # L* moves one rung down when its bound is this close to the tolerance, or closer
 CORRIDOR = (0.005, 0.02)
-MIN_B_PHOTOS, MIN_B_DEVICES = 1000, 30
 # Successful stego support of a decision cell (AUD-002-FUN004): scored stego photos at least this share
 # of the cell's clean photos (capacity refusals and errors count against it) and at least this many
 # devices among them; otherwise the cell is inconclusive.
@@ -79,7 +83,7 @@ POWER_TARGET = 0.01  # half-width of E's interval on the test (section 9.3, powe
 # and means nothing. The stage scripts never set it; a paid run must not have it in its environment.
 RELAXED = os.environ.get("REHEARSAL_ADMIT_RELAXED") == "1"
 if RELAXED:
-    TOLERANCE, GUARD, CORRIDOR, POWER_TARGET = 2.0, 0.0, (0.0, 1.0), 10.0
+    TOLERANCE, GUARD, CORRIDOR, POWER_TARGET = REHEARSAL_TOLERANCE, 0.0, (0.0, 1.0), 10.0
     MIN_B_PHOTOS = MIN_B_DEVICES = MIN_STEGO_DEVICES = 1
     STEGO_MIN_SHARE, CURVE_MIN_SHARE, CURVE_MIN_PHOTOS = 0.0, 0.0, 1
     BAND_DEVICES = BAND_PHOTOS = 10**9  # no band is decided on its own

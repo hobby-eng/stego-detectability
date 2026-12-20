@@ -17,16 +17,16 @@ and .md.
   python3 -I secondary.py --work /workspace/real-stego --part test --open-test
 """
 import argparse
-import json
+import hashlib
 import os
 import sys
 
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from admit import excess  # noqa: E402
 from base import pe_auc, representatives  # noqa: E402
-from logs import jsonl_records, read_json, score_rows  # noqa: E402
+from logs import development_frozen, jsonl_records, read_json, records_lock, score_rows, write_json, write_text  # noqa: E402
 
 SELECT = 2  # windows picked by the observed file's own map, like the two map windows of training
 SIDE = 64
@@ -180,12 +180,22 @@ def main():
                 m2 = f"{mode2['excess']:.4f} [{mode2['upper']:.4f}], {mode2['fpr']:.4f}" if mode2 else "-"
                 m3 = f"{mode3['auc']:.3f}, {mode3['pe']:.3f} ({mode3['pairs']})" if mode3 else "- (no change lists or grid)"
                 lines.append(f"| {name} | {band or 'all'} | {load} | {judge} | {model} | {m2} | {m3} |")
+    # Part A is a development record the seal binds, replaced only while the test is closed; part test
+    # belongs to the confirmation. Each is written whole (AUD-022-FUN003).
     markdown = os.path.join(a.work, f"secondary-{a.part}.md")
-    with open(markdown, "w") as stream:
-        stream.write("\n".join(lines) + "\n")
-    with open(os.path.join(a.work, f"secondary-{a.part}.json"), "w") as stream:
-        json.dump(dict(source=source, decision_sha256=decision_sha256, seed=a.seed,
-                       markdown_sha256=digest_of(markdown), rows=out), stream, indent=1, default=float)
+    text = "\n".join(lines) + "\n"
+    record = dict(source=source, decision_sha256=decision_sha256, seed=a.seed,
+                  markdown_sha256=hashlib.sha256(text.encode()).hexdigest(), rows=out)
+    json_path = os.path.join(a.work, f"secondary-{a.part}.json")
+    if a.part == "A":
+        with records_lock(a.work):
+            if frozen := development_frozen(a.work):
+                sys.exit(f"secondary-A is not replaced: {frozen}")
+            write_text(markdown, text)
+            write_json(json_path, record, indent=1, default=float)
+    else:
+        write_text(markdown, text)
+        write_json(json_path, record, indent=1, default=float)
     print("\n".join(lines))
 
 

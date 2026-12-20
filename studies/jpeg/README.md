@@ -9,7 +9,16 @@ photos, and a held-out confirmation plan.
 
 Version 0.1.0 contains the development implementation of [protocol 3.9](PROTOCOL.md).
 The main study, deletion of the source volume, calibrated model distribution and
-release of confirmed findings remain on hold. The [prelaunch audit AUD-017](audits/0.1.0.md#aud-017) found where sharded preparation lost assignments and where a known scene could enter both sides of a screening split. The [AUD-017 remediation](CHANGES.md#aud-017-remediation) records the fixes; they await an independent re-audit. The Flickr photos need a [separate fix](CHANGES.md#flickr-originals-and-download-retries): Flickr now serves reduced copies in place of originals, so the fetcher refuses them and locally held originals are pinned and uploaded instead. The [audit AUD-018](audits/0.1.0.md#aud-018) found that a pin could be rebound, that the finalists and added rungs were not bound to the records they come from, and smaller defects; the [AUD-018 remediation](CHANGES.md#aud-018-remediation) records the fixes, which also await an independent re-audit. See the [consolidated audit report](audits/0.1.0.md) for the current evidence and the [JPEG protocol](PROTOCOL.md) for the experimental design.
+release of confirmed findings remain on hold.
+
+The latest audits and what waits:
+
+- [AUD-020](audits/0.1.0.md#aud-020) and [AUD-021](audits/0.1.0.md#aud-021) were fixed in the [AUD-020 and AUD-021 remediation](CHANGES.md#aud-020-and-aud-021-remediation); [AUD-022](audits/0.1.0.md#aud-022) verified 77 of those 96 fixes and reopened 18.
+- The fourteen findings of AUD-022 and the eighteen it reopened are fixed in the [AUD-022 remediation](CHANGES.md#aud-022-remediation) and wait for an independent re-audit.
+- Still open: AUD-020-FUN014, the camera-identity review, and the external control's thresholds, provisional until they are fixed (`TODO.md`). The register in the [consolidated audit report](audits/0.1.0.md) lists every finding's status.
+- The Flickr photos need their [separate fix](CHANGES.md#flickr-originals-and-download-retries): Flickr serves reduced copies in place of originals, so the fetcher refuses them and locally held originals are pinned and uploaded instead.
+
+See the [JPEG protocol](PROTOCOL.md) for the experimental design.
 
 ## Study resources
 

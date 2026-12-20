@@ -23,7 +23,7 @@ import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from logs import jsonl_records, open_append, read_json, recover_appended_record  # noqa: E402
 from make_stego import file_hash, variants_digest
 from merge_shards import writer_identity  # noqa: E402

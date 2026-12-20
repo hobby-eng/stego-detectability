@@ -15,7 +15,7 @@ import sys
 import tarfile
 from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from logs import read_json, read_lines, read_text  # noqa: E402
 
 JUDGES_TRAINED = ("B1", "B2", "C")
@@ -524,6 +524,26 @@ def outcomes(work):
     return dict(rungs=rungs, winners=dev.get("winners"), confirmation=conf.get("decisions"))
 
 
+def transfer_check(a, w, out):
+    """--check-tar, --unpack and --check-transfer: the archive bytes against the work manifest before
+    publication, or a received archive extracted and its files checked against its own manifest. Extracted
+    or rechecked bytes are not yet scientifically verified, so no earlier index survives them."""
+    if a.check_tar:
+        verify_tar(a.check_tar, a.archive, Path(w) / f"MANIFEST-{a.archive}.sha256")
+        return
+    invalidate_index(out)
+    if a.unpack:
+        unpack_archive(a.unpack, w, a.archive)
+    _, entries = archive_manifest(w, a.archive)
+    if not entries:
+        raise ValueError("the result manifest is empty")
+    if any(reserved(name, a.archive) for name in entries):
+        raise ValueError("the result manifest lists a name only the verifier writes")
+    for name, digest in entries.items():
+        if sha256(Path(w) / name) != digest:
+            raise ValueError(f"transfer checksum differs for {visible(name)}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check-tar", help="verify the archive bytes against the current work manifest before publication")
@@ -547,21 +567,7 @@ def main():
     if a.unpack or a.check_transfer or a.check_tar:
         if a.archive not in ("screen", "full", "confirm", "confirm-diagnostics"):
             ap.error("archive extraction or transfer verification needs an explicit archive role")
-        if a.check_tar:
-            verify_tar(a.check_tar, a.archive, Path(w) / f"MANIFEST-{a.archive}.sha256")
-            return
-        # Extracted or rechecked bytes are not yet scientifically verified: no earlier index survives.
-        invalidate_index(out)
-        if a.unpack:
-            unpack_archive(a.unpack, w, a.archive)
-        _, entries = archive_manifest(w, a.archive)
-        if not entries:
-            raise ValueError("the result manifest is empty")
-        if any(reserved(name, a.archive) for name in entries):
-            raise ValueError("the result manifest lists a name only the verifier writes")
-        for name, digest in entries.items():
-            if sha256(Path(w) / name) != digest:
-                raise ValueError(f"transfer checksum differs for {visible(name)}")
+        transfer_check(a, w, out)
         return
     invalidate_index(out)
     problems = []

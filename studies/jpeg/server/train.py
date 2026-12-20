@@ -40,8 +40,8 @@ from seal import TRAINING_FILES, training_receipt  # noqa: E402
 from workdone import tick  # noqa: E402
 from windows import apply_codes, window_hash  # noqa: E402
 
-# The modules above put this folder first again for their own imports: it goes back behind the installed
-# packages.
+# Every module of this folder appends it after the installed packages; this keeps it last whatever an
+# import did, before the libraries imported below.
 sys.path[:] = [p for p in sys.path if p != _HERE] + [_HERE]
 
 D = dct_matrix().numpy().astype(np.float64)

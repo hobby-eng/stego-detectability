@@ -6,7 +6,7 @@ import sys
 import numpy as np
 import torch
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 # The validation halves are defined once, in base.py (no torch), for every step.
 from base import VAL_SHARE, bootstrap, is_val, pe_auc, threshold_at, val_half  # noqa: E402,F401
 

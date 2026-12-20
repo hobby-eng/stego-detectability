@@ -188,6 +188,25 @@ def development_frozen(work):
     return None
 
 
+def write_sealed(work, path, write):
+    """Replace `path`, a development record the seal of the work folder `work` binds, whole
+    (replace_whole), under the records lock and only while the test is closed and the development seal
+    unrecorded, checked just before the replacement; otherwise SystemExit names the reason and the
+    record stays as it was (AUD-021-FUN006, AUD-022-FUN003)."""
+    with records_lock(work):
+        if frozen := development_frozen(work):
+            raise SystemExit(f"{os.path.basename(path)} is not replaced: {frozen}")
+        replace_whole(path, write)
+
+
+def write_sealed_json(work, path, data, **options):
+    write_sealed(work, path, lambda stream: json.dump(data, stream, **options))
+
+
+def write_sealed_text(work, path, text):
+    write_sealed(work, path, lambda stream: stream.write(text))
+
+
 def read_lines(path):
     """The lines of a text file as iterating over it gives them: text mode reads \r\n and a lone
     \r as a newline and splits after each, never at the other separators of str.splitlines."""

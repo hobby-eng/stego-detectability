@@ -19,7 +19,7 @@ import time
 import urllib.parse
 import urllib.request
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from logs import read_json, write_json  # noqa: E402
 
 UA = "MnemoCodeResearchFetcher/1.0 (steganalysis research; public photo datasets) python-urllib/3"

@@ -97,6 +97,8 @@ class SyntheticStudy:
         assert done.returncode == 0, done.stderr
         self.rows = self.census()
         write_census(self.work / "census.csv", self.rows)
+        # The CPU stage records the partition the census was cut with beside it; the seal compares it.
+        (self.work / "census-partition.json").write_text("{}")
         # A scene of two processed photos and a primary one: the cohort keeps the primary photo, the processed
         # group one of the other two.
         scenes = [["test/edited-b.jpg", "test/edited-c.jpg", "test/p0007.jpg"]] if reported else []

@@ -57,8 +57,9 @@ including the null test at 0.05 on all screening photos, or $32–45 plus disk.
 All pods write stego files. The first pod alone computes the features and
 ensembles afterwards. The earlier estimate of 14–19 elapsed hours assumes
 almost all work is writing. Use the first pod's log to estimate the actual
-split. Change lists occupy about 100–130 GB and are deleted after feature
-extraction.
+split. Change lists occupy about 100–130 GB; they stay on the volume after
+feature extraction, and the result archive names their hashes (`CHANGES=1`
+packs them too).
 
 ### Steps
 

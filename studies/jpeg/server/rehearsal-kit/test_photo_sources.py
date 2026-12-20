@@ -15,6 +15,7 @@ import unittest
 from unittest.mock import Mock, patch
 import zlib
 
+import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -693,6 +694,67 @@ class FrameAndDecoderTests(unittest.TestCase):
             self.assertFalse(ok)
             self.assertTrue(messages, "the decoder's warning is reported")
             self.assertRegex(fetch_photos.decode_check(str(clean))[2], r"^jpeglib \S+ \(libjpeg \S+\)$")
+
+    def test_a_stuffed_zero_in_the_header_breaks_the_structure(self):
+        """AUD-020-SEC002 and AUD-021-SEC001: a stuffed zero (FF 00) or a reserved code below C0 is no header
+        marker; decoders skip it and find the markers it hides, so the walker refuses the file."""
+        from fetch_photos import frame_problem, is_complete_jpeg
+
+        with TemporaryDirectory() as directory:
+            plain = jpeg(Path(directory) / "plain.jpg", (64, 48))
+            self.assertIsNone(frame_problem(plain))
+            for code in (0x00, 0x02, 0xBF):
+                hidden = Path(directory) / f"hidden-{code:02x}.jpg"
+                data = plain.read_bytes()
+                hidden.write_bytes(data[:2] + bytes([0xFF, code]) + struct.pack(">H", 4) + b"ab" + data[2:])
+                with self.subTest(code=hex(code)):
+                    self.assertEqual(frame_problem(hidden), "no complete frame header before the first scan")
+                    self.assertFalse(is_complete_jpeg(hidden))
+
+    def test_component_ids_r_g_b_are_rgb_even_with_jfif(self):
+        """AUD-021-FUN009: the ids R, G, B mean RGB coding whatever segments come with them, as jpeglib reads
+        them; otherwise JFIF means YCbCr, and without it an Adobe transform 0 means RGB."""
+        from fetch_photos import colour_problem
+
+        def info(ids, jfif, adobe):
+            return dict(components=[(i, 1, 1, 0) for i in ids], jfif=jfif, adobe_transform=adobe)
+        rgb, ycc = (0x52, 0x47, 0x42), (1, 2, 3)
+        for ids, jfif, adobe, refused in ((rgb, True, None, True), (rgb, False, None, True), (rgb, True, 1, True),
+                                          (ycc, True, 0, False), (ycc, False, 0, True), (ycc, False, None, False)):
+            with self.subTest(ids=ids, jfif=jfif, adobe=adobe):
+                self.assertIs(colour_problem(info(ids, jfif, adobe)) is not None, refused)
+
+    def test_a_stale_digest_less_photo_is_set_aside_and_the_receipt_step_passes_without_it(self):
+        """AUD-022-FUN006: an earlier, leniently acquired photo that fails the strict decode check is moved aside
+        with its receipt before the photo is downloaded again; when the download fails, the receipt step
+        passes with the other photos."""
+        import fetch_photos
+        import source_roster
+
+        with TemporaryDirectory() as directory:
+            photos, work = Path(directory, "photos"), Path(directory, "work")
+            work.mkdir()
+            rows = []
+            for name, damaged in (("1.jpg", True), ("2.jpg", False)):
+                path = photos / "imagine/x" / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                pixels = np.random.default_rng(2 if damaged else 3).integers(0, 256, (256, 256, 3), dtype=np.uint8)
+                Image.fromarray(pixels).save(path, quality=90)  # fixed noise: mostly entropy-coded data
+                if damaged:  # extraneous bytes before the end marker: a warning, which the strict check refuses
+                    path.write_bytes(path.read_bytes()[:-2] + b"\x00\x00\xff\xd9")
+                row = dict(set="imagine", path=f"imagine/x/{name}", kind="http", url=f"https://imagine.invalid/{name}",
+                           bytes=None, train_ok=True)
+                Path(f"{path}.download.json").write_text(json.dumps(dict(url=row["url"], sha256=digest(path))))
+                rows.append(row)
+            stale = photos / "imagine/x/1.jpg"
+            with patch.object(fetch_photos, "fetch_http", side_effect=RuntimeError("connection refused")), \
+                    patch.object(fetch_photos, "time"), self.assertRaises(RuntimeError):
+                fetch_photos.get(rows[0], str(photos), [])
+            self.assertFalse(stale.exists() or Path(f"{stale}.download.json").exists())
+            self.assertTrue(Path(f"{stale}.not-kept").exists())
+            with patch.object(source_roster, "first_download_sets", return_value={"imagine"}):
+                source_roster.check_photos(work, photos, "".join(json.dumps(r) + "\n" for r in rows).encode(), create=True)
+            self.assertEqual(sorted(json.loads((work / "photo-digests.json").read_text())), ["imagine/x/2.jpg"])
 
     def test_a_published_file_that_does_not_decode_cleanly_is_not_fetched_again(self):
         """AUD-020-FUN011: bytes that match a published digest fail permanently; a digest-less download is

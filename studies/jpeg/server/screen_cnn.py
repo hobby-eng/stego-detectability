@@ -26,7 +26,7 @@ import sys
 import numpy as np
 import torch
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from base import is_assessment, pair_metrics  # noqa: E402
 from logs import read_csv, read_json  # noqa: E402
 from train import Pairs, add_training_args, fit, load_negatives, load_rows, scores_of, window_hashes  # noqa: E402

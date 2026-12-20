@@ -52,5 +52,5 @@ SRNet error is 0.067 at quality 75 and 0.176 at quality 95, so a value that is l
 gross fault there, and one that is strict at 95 can fail a correct pipeline. Dropping the clause and
 reporting the high-load P_E descriptively is the alternative.
 
-To do before the external control is activated: get an independent assessment of the thresholds from
-Codex, decide them, and fix them in the protocol and in `control.py`.
+To do before the external control is activated: get an independent assessment of the thresholds, decide
+them, and fix them in the protocol and in `control.py`.

@@ -10,7 +10,7 @@ import sys
 
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves this folder out
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from admit import Scores, choose_pool  # noqa: E402
 from base import bootstrap, representatives, threshold_at  # noqa: E402
 from logs import jsonl_records, read_json, write_json, write_text  # noqa: E402

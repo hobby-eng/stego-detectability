@@ -644,18 +644,18 @@ class FinalistRuleTests(unittest.TestCase):
                 self.assertEqual([r["profile"] for r in finalists(self.screened(candidates), sorted(candidates))], order)
 
 
-def null_work(work, family, twin, hidden_a, hidden_b):
-    """The evidence of mode 2's network null test (null_net.judgement) for 40 devices of half A and 40 of
-    half B, picked by the census's own partition, one photo each, every photo its own scene: coin files score
-    0, and the first `hidden_a` (A) or `hidden_b` (B) hidden-record files score 1, the others 0."""
+def null_work(work, family, twin, hidden_a, hidden_b, per_half=40, photos=1):
+    """The evidence of mode 2's network null test (null_net.judgement) for `per_half` devices of half A and as
+    many of half B, picked by the census's own partition, `photos` photos each, every photo its own scene: coin
+    files score 0, and the first `hidden_a` (A) or `hidden_b` (B) hidden-record files score 1, the others 0."""
     from base import part_of
 
     coin, devices = twin[1:], {"A": [], "B": []}
     for device in (f"null-{i:04d}" for i in range(4000)):
         part = part_of("train", device)
-        if part in devices and len(devices[part]) < 40:
+        if part in devices and len(devices[part]) < per_half:
             devices[part].append(device)
-        if len(devices["A"]) == len(devices["B"]) == 40:
+        if len(devices["A"]) == len(devices["B"]) == per_half:
             break
     work = Path(work)
     (work / "runs" / f"B1-{family}-null").mkdir(parents=True)
@@ -663,8 +663,9 @@ def null_work(work, family, twin, hidden_a, hidden_b):
     (work / "scores").mkdir()
     census, receipts, lines = [], [], []
     for part, hidden in (("A", hidden_a), ("B", hidden_b)):
-        for k, device in enumerate(devices[part]):
-            path = f"{part}/{device}.jpg"
+        files = [(device, f"{part}/{device}.jpg" if photos == 1 else f"{part}/{device}-{j}.jpg")
+                 for device in devices[part] for j in range(photos)]
+        for k, (device, path) in enumerate(files):
             census.append(dict(path=path, split="train", device=device, group="primary", train_ok="True", band="90-94"))
             for variant, secret, score in ((coin, 0, 0.0), (twin, 1024, 1.0 if k < hidden else 0.0)):
                 digest = hashlib.sha256(f"{variant}|{path}".encode()).hexdigest()

@@ -42,8 +42,8 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
-from logs import read_json, read_text, write_text  # noqa: E402
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
+from logs import read_json, read_text, write_sealed_json, write_sealed_text  # noqa: E402
 
 SOURCES = {  # address, size in bytes (read 2026-11-13); the SHA-256 is recorded at the first download
     "BOSSbase_1.01.zip": ("https://dde.binghamton.edu/download/ImageDB/BOSSbase_1.01.zip", 1671626159),
@@ -124,6 +124,42 @@ def fetch(a):
     print(f"fetch: archives complete, {counts}", flush=True)
 
 
+def checked_tar(path):
+    """Walk the headers of a (gzip-compressed) control tar as a stream before tarfile reads it: tarfile reads a
+    pax header or a GNU long name whole into memory before any member check, so one larger than
+    science_index.EXTENDED_LIMIT is refused here, and so is every form that would move the next header
+    where this walk does not look (a pax size record, a sparse member, a global pax header). tarfile skips
+    the data of a regular member only: a directory, link, device or FIFO header with a size of its own would
+    hide the headers behind it from this walk while tarfile reads them, so it is refused. Each regular
+    member's data is skipped in bounded reads (AUD-020-SEC009)."""
+    import gzip
+
+    from science_index import EXTENDED_LIMIT, pax_keywords, tar_number
+
+    with (gzip.open if path.endswith(".gz") else open)(path, "rb") as stream:
+        while len(header := stream.read(512)) == 512 and header.count(0) != 512:
+            kind, size = header[156:157], tar_number(header[124:136])
+            if size < 0 or kind in (b"g", b"S"):
+                raise ValueError(f"{os.path.basename(path)}: a tar header of a kind the control archives never hold")
+            padded = (size + 511) // 512 * 512
+            if kind in (b"x", b"X", b"L", b"K"):
+                if size > EXTENDED_LIMIT:
+                    raise ValueError(f"{os.path.basename(path)}: a tar extended header of {size} bytes, more than "
+                                     f"{EXTENDED_LIMIT}")
+                data = stream.read(padded)
+                if kind in (b"x", b"X") and any(k == b"size" or k.startswith(b"GNU.sparse") for k in pax_keywords(data)):
+                    raise ValueError(f"{os.path.basename(path)}: a pax size record or sparse member")
+                continue
+            directory = kind == b"\0" and header[:100].split(b"\0", 1)[0].endswith(b"/")
+            if kind not in (b"0", b"\0", b"7") or directory:
+                if size:
+                    raise ValueError(f"{os.path.basename(path)}: a tar header of type {kind!r} with {size} bytes of "
+                                     "data, which tarfile does not skip")
+                continue
+            while padded and (chunk := stream.read(min(padded, 1 << 20))):
+                padded -= len(chunk)
+
+
 def list_images(data):
     """{"boss": [member names], "bows": [(archive, member)]} of the PGM files in the archives."""
     raw = os.path.join(data, "raw")
@@ -133,6 +169,7 @@ def list_images(data):
     for name in sorted(SOURCES):
         # fetch requires all three archives; a rehearsal's stand-ins may be fewer
         if name.startswith("bows2") and os.path.exists(os.path.join(raw, name)):
+            checked_tar(os.path.join(raw, name))
             with tarfile.open(os.path.join(raw, name)) as t:
                 out["bows"] += [(name, m.name) for m in t.getmembers() if m.isfile() and m.name.lower().endswith(".pgm")]
     names = {"boss": out["boss"], "bows": [member for _, member in out["bows"]]}
@@ -285,16 +322,33 @@ def bounded(size, name):
         raise ValueError(f"control archive member {name!r} declares {size} bytes, more than a 512 x 512 PGM")
 
 
+def zip_member(z, name):
+    """A BOSSbase member's bytes, read only as far as its declared size: a member whose compressed data is
+    larger than any deflate stream of its declared size, or that inflates past it, is refused before more
+    than PGM_LIMIT bytes are inflated (AUD-020-SEC009)."""
+    info = z.getinfo(name)
+    bounded(info.file_size, name)
+    # Deflate never needs more than the data plus 5 bytes a 64 KiB stored block and a little framing.
+    if info.compress_size > info.file_size + 5 * (info.file_size // 65535 + 1) + 64:
+        raise ValueError(f"control archive member {name!r}: {info.compress_size} compressed bytes for "
+                         f"{info.file_size} declared")
+    with z.open(info) as stream:
+        data = stream.read(PGM_LIMIT + 1)
+    if len(data) != info.file_size:
+        raise ValueError(f"control archive member {name!r} holds {len(data)} bytes, not the {info.file_size} declared")
+    return data
+
+
 def source_images(data, images, done):
     """(key, bytes) of every listed source image not yet done, each read only after its size check."""
     with zipfile.ZipFile(os.path.join(data, "raw", "BOSSbase_1.01.zip")) as z:
         for m in images["boss"]:
             k = key_of("boss", m)
             if k not in done:
-                bounded(z.getinfo(m).file_size, m)
-                yield k, z.read(m)
+                yield k, zip_member(z, m)
     wanted = {m for _, m in images["bows"]}
     for archive in sorted({x for x, _ in images["bows"]}):
+        checked_tar(os.path.join(data, "raw", archive))
         with tarfile.open(os.path.join(data, "raw", archive)) as t:
             for m in t.getmembers():
                 if m.isfile() and m.name in wanted:
@@ -777,8 +831,9 @@ def evaluate(a):
     out["success"] = all(q.get("both_learn") and q.get("both_reliable") for q in out["qualities"].values())
     lines.append(f"Success criterion (both learn, both reliable at the high load, every quality): "
                  f"{'met' if out['success'] else 'NOT MET'}")
-    write_json(os.path.join(a.runs, "control.json"), out)
-    write_text(os.path.join(a.runs, "control.md"), "\n".join(lines) + "\n")
+    work = os.path.dirname(os.path.abspath(a.runs))
+    write_sealed_json(work, os.path.join(a.runs, "control.json"), out)
+    write_sealed_text(work, os.path.join(a.runs, "control.md"), "\n".join(lines) + "\n")
     print("\n".join(lines))
     sys.exit(0 if out["complete"] else 2)
 

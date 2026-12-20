@@ -74,7 +74,7 @@ The audit ran the host run as `--shard 1/2` and `--shard 2/2` side by side, 80 a
 - `history.py` scans every commit and blob. It exits 0 on the reviewed history: the published commits are signed with UTC dates and no key, token, private literal or data file is present; its review lines name local backup refs with +0100 offsets, a `git@` remote, an accession number that looks like an address and large text records.
 - `shuffle_tests.py SUITE SEED` runs one suite in a seeded random order; every suite passes in every order tried.
 - `compare_trees.py FIRST SECOND` compares two output folders byte for byte. On two synthetic smoke runs it exits 1 with differences only in timings, absolute work paths, file modification times and the digests covering them; the decisions are identical (an observation of the record).
-- `mutate_decision_rule.py` is the helper `decision_mutants.sh` uses; it refuses to run unless each mutation's text occurs exactly once.
+- `mutate_decision_rule.py` is the helper `decision_mutants.sh` uses. A mutation whose code later fixes moved lists the text of the reviewed commit and that of the later code; the form whose old text occurs exactly once is applied, and the script refuses to run when no form or more than one applies.
 
 A crash outside an assertion, a skipped test or another count needs investigation. The other findings are reproduced by the commands their report entries give.
 
@@ -104,6 +104,13 @@ What changed in the crate's API:
   a free position given twice and sizes past the protocol's limits (AUD-020-API009).
 
 The files changed, and why:
+
+- `mutate_decision_rule.py`. The fixes moved the code of seven mutations (M01 to M03, M19 to M21, M23: the
+  guards and the tolerance now compare through `reaches` and `over`, the bracket is
+  `main_variants.bracket`, the finalist rule is `screen_rule.py`, the chi-square floor is
+  `null_net.classical_passes`). Each of them keeps its text of the reviewed commit beside the later
+  one, so that `decision_mutants.sh` still applies all 26 mutations on 4c1d0aa and exits 1 there, as
+  above (AUD-022-DOC001).
 
 - `rust-checks/src/lib.rs`. `an_empty_message_reports_the_lambda_of_no_change` passes
   `Code::PRODUCT`, the height 10 and segment 128 of its old calls; its assertions are unchanged.

@@ -31,7 +31,7 @@ from collections import OrderedDict
 
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from merge_shards import writer_identity  # noqa: E402
 from base import bootstrap, part_of, pe_auc, representatives, reported_photos, threshold_at  # noqa: E402
 from logs import (  # noqa: E402
@@ -445,15 +445,19 @@ def comparisons(run):
                       # One unit in the header and the rows (AUD-021-DOC004); every cell in the table or listed
                       # below it with its reason (AUD-020-DOC005).
                       f"Difference of the share caught at 1 % false alarms, paired by photo; practical threshold "
-                      f"{PRACTICAL * 100:g} pp. For each finalist: the half-A photos the writer was "
-                      "assigned, those with a stego score from the judge, and those the writer refused for capacity; "
-                      "a cell with fewer than 30 photos common to both is listed below the table.", "",
+                      f"{PRACTICAL * 100:g} pp. For each finalist, on one base, its assigned photos of the half-A "
+                      "cohort (one photo per scene): how many, how many of them have a stego score from the judge, "
+                      "and how many of them the writer refused for capacity; a cell with fewer than 30 photos common "
+                      "to both is listed below the table.", "",
                       "| mode | rung | judge | finalists | difference | 95 % interval | photos | devices | "
-                      "assigned (first; second) | scored (first; second) | capacity refusals (first; second) |", "|" + " --- |" * 11]
-
-    def share(x):
-        return "-" if x is None else f"{x:.3f}"
+                      "cohort photos assigned (first; second) | of them scored (first; second) | "
+                      "of them refused for capacity (first; second) |", "|" + " --- |" * 11]
     omitted = []
+    cohort = run.cohort.get("A", {})
+    refused_of = {}
+    for r in run.stego:
+        if r.get("status") == "refused-capacity":
+            refused_of.setdefault(r["variant"], set()).add(r["path"])
     dev = run.dev or {}
     by_mode = {}
     for name, fam in (dev.get("families") or {}).items():
@@ -474,16 +478,20 @@ def comparisons(run):
                                 break
                             _, stego = judge_scores(run, model, variant, pool, "A")
                             caught.append({p: (s > t, d) for s, d, p in stego})
-                            coverage.append((len((run.assigned or {}).get((variant, "A"), ())), len(caught[-1]),
-                                             refusals(run, variant, "A")))
+                            # One base for the three counts: the finalist's assigned photos of the half-A cohort
+                            # (AUD-020-DOC005).
+                            base = set((run.assigned or {}).get((variant, "A"), ())) & cohort.keys()
+                            coverage.append((len(base), len(base & caught[-1].keys()),
+                                             len(base & refused_of.get(variant, set()))))
                         if len(caught) < 2:
                             omitted.append(f"mode {mode}, rung {load}, judge {judge}, {f1} - {f2}: a model or its threshold is missing")
                             continue
                         common = sorted(set(caught[0]) & set(caught[1]))
                         if len(common) < 30:
                             omitted.append(f"mode {mode}, rung {load}, judge {judge}, {f1} - {f2}: {len(common)} common photos "
-                                           f"(assigned {coverage[0][0]}; {coverage[1][0]}, scored {coverage[0][1]}; "
-                                           f"{coverage[1][1]}, capacity refusals {share(coverage[0][2])}; {share(coverage[1][2])})")
+                                           f"(cohort photos assigned {coverage[0][0]}; {coverage[1][0]}, of them scored "
+                                           f"{coverage[0][1]}; {coverage[1][1]}, refused for capacity {coverage[0][2]}; "
+                                           f"{coverage[1][2]})")
                             continue
                         diff = np.array([float(caught[0][p][0]) - float(caught[1][p][0]) for p in common])
                         devices = np.array([caught[0][p][1] for p in common])
@@ -497,7 +505,7 @@ def comparisons(run):
                         lines.append(f"| {mode} | {load} | {judge} | {f1} - {f2} | {100 * row['difference']:+.2f} pp | "
                                      f"{100 * low:+.2f}..{100 * high:+.2f} pp | {row['photos']} | {row['devices']} | "
                                      f"{coverage[0][0]}; {coverage[1][0]} | {coverage[0][1]}; {coverage[1][1]} | "
-                                     f"{share(coverage[0][2])}; {share(coverage[1][2])} |")
+                                     f"{coverage[0][2]}; {coverage[1][2]} |")
     if omitted:
         lines += ["", "Cells left out of the comparison:", ""] + [f"- {cell}" for cell in omitted]
         out.append(dict(omitted=omitted))
@@ -786,12 +794,16 @@ def volume(run):
 
 def decision_reason(decision):
     """A coded reason for a confirmation decision, so that a public summary says why nothing was admitted
-    (AUD-020-FUN016): admitted; no-proposal (nothing proposed on development); first-rung-fails;
-    first-rung-inconclusive; or not-admitted."""
+    (AUD-020-FUN016): admitted; no-proposal (nothing proposed on development); null-test-fails (Mode 2 is not
+    confirmed); power-not-reached (inconclusive); first-rung-fails; first-rung-inconclusive; or not-admitted."""
     if decision.get("admitted") is not None:
         return "admitted"
     if decision.get("winner") is None:
         return "no-proposal"
+    if isinstance(decision.get("null_test"), dict) and not decision["null_test"].get("passes"):
+        return "null-test-fails"
+    if isinstance(decision.get("power"), dict) and not decision["power"].get("reached"):
+        return "power-not-reached"
     first = (decision.get("steps") or [{}])[0].get("status")
     return {"fail": "first-rung-fails", "inconclusive": "first-rung-inconclusive"}.get(first, "not-admitted")
 
@@ -814,7 +826,7 @@ def public_summary(work, out, expected_package, expected_seal):
         raise ValueError("a rehearsal has no scientific confirmation to publish")
     decisions = {}
     for key, value in result["decisions"].items():
-        decisions[key] = {k: value[k] for k in ("winner", "alpha", "proposed", "admitted") if k in value}
+        decisions[key] = {k: value[k] for k in ("winner", "alpha", "proposed", "admitted", "note") if k in value}
         decisions[key]["steps"] = [{k: step[k] for k in ("load", "status") if k in step} for step in value.get("steps", ())]
         decisions[key]["reason"] = decision_reason(value)
     with open(out, "x") as handle:

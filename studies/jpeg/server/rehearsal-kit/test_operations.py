@@ -1,8 +1,8 @@
 """Regressions for the operation scripts after the AUD-020 and AUD-021 audits: the heat guard's cgroup and CPU
 sensor, the lock of the work folder and the check of the test's opening before a stage deletes or replaces
-results, the identity and the entries of a deployment package, the stage scripts' isolated Python (the
-package's entry check at the start keeps a planted module out of the server modules, which put their own
-folder first), leftover processes and timed steps, the locked Python environment and the stop after the census.
+results, the identity and the entries of a deployment package, the stage scripts' isolated Python (every
+server module appends its own folder after the installed packages, so that no module planted beside them
+stands in for one), leftover processes and timed steps, the locked Python environment and the stop after the census.
 Synthetic inputs and stub stages: no network, no GPU, no photographs. The guard's cgroup tests need a systemd
 user scope or a delegated cgroup v2 subtree, and are skipped where the guard says it has neither."""
 import base64
@@ -162,6 +162,24 @@ class HeatGuardTests(unittest.TestCase):
             finally:
                 self.clean(guard, directory)
 
+    def test_the_command_runs_in_a_child_of_the_callers_cgroup(self):
+        """AUD-022-FUN002: where the guard may make a cgroup in its own and move a process into it, the command runs
+        in a child of the caller's cgroup, so that the caller's memory limit and freeze hold for it; otherwise it
+        says that it uses a scope beside the caller."""
+        own = Path("/proc/self/cgroup").read_text().split("::", 1)[-1].strip()
+        with TemporaryDirectory() as directory:
+            work = Path(directory)
+            guard_sh, _ = self.guard(directory)
+            with open(work / "guard.err", "w") as err:
+                done = subprocess.run(["bash", str(guard_sh), "sh", "-c", 'sed -n "s/^0:://p" /proc/self/cgroup > "$0"',
+                                       str(work / "cgroup")], env=self.env(), stdout=subprocess.DEVNULL, stderr=err,
+                                      timeout=120)
+            told = (work / "guard.err").read_text()
+            self.assertEqual(done.returncode, 0, told)
+            if "beside its caller" in told or "no cgroup of its own" in told:
+                self.skipTest("the caller's cgroup takes no child here: " + told.strip().splitlines()[-1])
+            self.assertTrue((work / "cgroup").read_text().strip().startswith(f"{own}/guard."), told)
+
     def test_stopping_the_guard_stops_work_started_in_another_session(self):
         """AUD-020-FUN017: a guard stopped from outside (TERM) stops its command and what the command started in
         another session."""
@@ -278,8 +296,9 @@ class PackageTests(unittest.TestCase):
     def test_the_stage_python_takes_no_module_from_the_package_folder(self):
         """AUD-020-BLD001: the stage scripts start Python isolated (-I), their inline code never puts the package
         folder ahead of the installed packages, and source_roster.py and train.py import torch and timm from the
-        installed ones even with a planted torch.py or timm.py beside them. The other server modules still put
-        their folder first: run_stage.sh's entry check at the start is what keeps a planted module out of them."""
+        installed ones even with a planted torch.py or timm.py beside them. Every server module appends its folder
+        after the installed packages, so train.py, whose imports reach jpeglib, SciPy and Pillow through them, takes
+        those from the installed packages too (AUD-020-BLD001)."""
         for script in ("cpu_stage.sh", "gpu_stage.sh", "screen_gpu.sh", "confirm_stage.sh", "watch.sh",
                        "run_stage.sh", "pack_results.sh", "provider.sh"):
             text = (SERVER / script).read_text()
@@ -304,6 +323,15 @@ class PackageTests(unittest.TestCase):
                                   text=True, timeout=300)
             self.assertNotIn("PLANTED", done.stdout + done.stderr)
             self.assertIn("MODEL MADE", done.stdout, done.stderr[-2000:])
+            for module in ("jpeglib", "scipy", "PIL"):
+                planted = folder / f"{module}.py"
+                planted.write_text(f'print("PLANTED {module}.py", flush=True)\nraise ImportError("planted")\n')
+                done = subprocess.run([sys.executable, "-I", str(folder / "train.py"), "--help"], env=env,
+                                      capture_output=True, text=True, timeout=300)
+                planted.unlink()
+                with self.subTest(module=module):
+                    self.assertNotIn("PLANTED", done.stdout + done.stderr)
+                    self.assertIn("usage: train.py", done.stdout, done.stderr[-2000:])
 
 
 class WorkFolderTests(unittest.TestCase):

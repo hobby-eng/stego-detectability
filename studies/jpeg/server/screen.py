@@ -66,7 +66,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 import jpeglib
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from base import (bootstrap, budgeted, capped, ensemble_gb, is_assessment, luma_qt, memory_budget, pe_auc,  # noqa: E402
                   rss_gb, threshold_at, pair_metrics, vote_error)
 from null_net import classical_passes  # noqa: E402
@@ -527,8 +527,12 @@ def null_test(a, photos, pair, sets, big, assigned):
              coin_directions=directions_chi2([photos[p] for p in both], coin),
              fold_devices=[[photos[p]["device"] for p in f] for f in folds], fold_paths=folds)
     out.append(r)
-    if (len(both) < 0.95 * len(eligible) or len({photos[p]["device"] for p in both}) < 30
-            or min(len(f) for f in folds) < max(1, a.min_photos // NULL_FOLDS)):
+    devices = len({photos[p]["device"] for p in both})
+    smallest, least = min(len(f) for f in folds), max(1, a.min_photos // NULL_FOLDS)
+    if len(both) < 0.95 * len(eligible) or devices < 30 or smallest < least:
+        # Too little support for the test: it does not pass, and the summary says why (section 8.4).
+        r.update(passes=False, unsupported=f"{len(both)} of {len(eligible)} eligible photos paired (95 % needed), "
+                                         f"{devices} devices (30 needed), smallest fold {smallest} ({least} needed)")
         return out, tasks
     empty = np.zeros((0, 8000), PRECISION)
     for k, scored in enumerate(folds):
@@ -675,6 +679,10 @@ def assess(a, variants):
             s = np.concatenate([scores[k]["map"][1] for k in keys])
             r["classifier"] = vote_error(c, s, [d for devices in fold_devices for d in devices])
             r["passes"] = classical_passes(r)
+        elif "unsupported" not in r:
+            # A fold's ensemble failed (failed_ensembles names it): no outcome, so no pass.
+            r.update(passes=False, unsupported="a null-test ensemble failed: "
+                                               + ", ".join(k for k in keys if k not in scores))
     for r in out:
         n, devices = r["name"], r.pop("test_devices")
         statuses, stats = {}, []

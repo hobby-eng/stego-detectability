@@ -38,9 +38,11 @@ opts=(-i "$key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o Bat
   -o ServerAliveInterval=30 -o ServerAliveCountMax=4)
 # What the pod writes to standard error, and names that come from the archive, reach this terminal as
 # printable ASCII only, and the acknowledgments' standard output not at all: no escape sequence of the
-# pod's can drive it (AUD-021-SEC002). pod_value checks the values it returns.
-from_pod() { "$@" 2> >(LC_ALL=C tr -cd '\11\12\40-\176' >&2); }
+# pod's can drive it (AUD-021-SEC002). Each line of the pod's starts with "pod: ", so that none can pass
+# for a line of this script or of fetch_loop.sh in their log. pod_value checks the values it returns.
+from_pod() { "$@" 2> >(LC_ALL=C tr -cd '\11\12\40-\176' | LC_ALL=C sed 's/^/pod: /' >&2); }
 printable() { printf '%s' "$1" | LC_ALL=C tr -cd '\40-\176'; }
+MANIFEST_BYTES=4096  # a stage manifest is two short lines
 # A short value read from the pod: at most 256 bytes are held, and a longer reply is refused before any
 # check reads it (AUD-021-SEC003).
 pod_value() {
@@ -73,9 +75,12 @@ dest=$(mktemp -d "$parent/$name-$(date -u +%Y%m%dT%H%MZ)-XXXXXX")
 # A download that fails its checks is removed, so that retries do not fill the disk; a checked one is
 # kept even when the acknowledgment fails (it may have reached the pod).
 trap '[ "${verified:-0}" = 1 ] || rm -rf "$dest"' EXIT
-from_pod scp -P "$port" "${opts[@]}" "root@$ip:/workspace/results-$name.tar" "root@$ip:/workspace/results-$name.tar.sha256" "$dest/"
-[ "$(cut -d' ' -f1 "$dest/results-$name.tar.sha256")" = "$remote" ] ||
+# Only the archive is copied: its receipt is read as a bounded value and written here, so that no reply of
+# the pod's is held or kept beyond its size (AUD-021-SEC003).
+from_pod scp -P "$port" "${opts[@]}" "root@$ip:/workspace/results-$name.tar" "$dest/"
+[ "$(pod_value "head -c 64 /workspace/results-$name.tar.sha256")" = "$remote" ] ||
   { echo "the archive digest changed during the download"; exit 1; }
+printf '%s  results-%s.tar\n' "$remote" "$name" > "$dest/results-$name.tar.sha256"
 [ "$(sha256sum "$dest/results-$name.tar" | cut -d' ' -f1)" = "$remote" ] ||
   { echo "downloaded tar checksum differs from the publication" >&2; exit 1; }
 "$check_py" -I "$checker" --work "$dest" --archive "$name" --unpack "$dest/results-$name.tar" ||
@@ -111,7 +116,9 @@ hash=$(cut -d' ' -f1 "$dest/results-$name.tar.sha256")
 if [ -n "$instance" ] && [ "${MANIFEST_REQUIRED:-1}" = 1 ]; then
   records=${MANIFESTS:-$(cd "$(dirname "$0")/.." && pwd)/vast-manifests}
   mkdir -p "$records"
-  if ! from_pod ssh -p "$port" "${opts[@]}" "root@$ip" "python3 -I - $instance $name $hash" > "$dest/MANIFEST.info.part" <<'MANIFEST'
+  # The manifest reply is held to MANIFEST_BYTES; a longer one is refused before anything reads it
+  # (AUD-021-SEC003).
+  if ! from_pod ssh -p "$port" "${opts[@]}" "root@$ip" "python3 -I - $instance $name $hash" <<'MANIFEST' | head -c $((MANIFEST_BYTES + 1)) > "$dest/MANIFEST.info.part"
 import json, pathlib, re, sys
 instance, archive, digest = sys.argv[1:]
 root = pathlib.Path("/workspace")
@@ -127,6 +134,8 @@ if (owner, name, sha, gen) != (instance, archive, digest, status["archive_genera
 print(info, end="")
 MANIFEST
   then echo "disk manifest pending or stale; download not acknowledged"; exit 1; fi
+  [ "$(stat -c %s "$dest/MANIFEST.info.part")" -le "$MANIFEST_BYTES" ] ||
+    { echo "the pod's manifest reply is longer than $MANIFEST_BYTES bytes; NOT acknowledged"; exit 1; }
   mv "$dest/MANIFEST.info.part" "$dest/MANIFEST.info"
   manifest_gen=$(awk 'NR==1 {for(i=1;i<NF;i++) if($i=="generation") print $(i+1)}' "$dest/MANIFEST.info")
   [ "$manifest_gen" = "$gen" ] || { echo "stage manifest is for another publication generation"; exit 1; }

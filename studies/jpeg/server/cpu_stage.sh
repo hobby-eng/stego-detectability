@@ -630,9 +630,8 @@ if [ "$STAGE" = screen ]; then
       --cnn-ranking "$SWORK/cnn/cnn_ranking.json" >> "$WORK/screen.log" 2>&1 ||
       { say "SCREEN RANKING FAILED: see $WORK/screen.log"; exit 4; }
   fi
-  # Every screening photo now has its features and the summary is written; the change lists are not
-  # needed again.
-  # Keep the screen change records with the written JPEGs and scores.
+  # Every screening photo now has its features and the summary is written. The change lists stay on the
+  # volume; the archive names their hashes (pod-logs/changes.sha256), and CHANGES=1 packs them too.
   SCREEN_CNN=${SCREEN_CNN:-0} bash pack_results.sh screen || { say "RESULTS NOT PACKED: see the line above; the files stay on the volume, rerun this script"; exit 4; }
   say "screening done: $SWORK/screen/summary.md ($(free_gb) GB free); download /workspace/results-screen.tar (fetch_results.sh IP PORT screen), then stop this pod"
   exit 0

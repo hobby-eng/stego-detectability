@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from base import scored_photos
 from logs import jsonl_records, open_append, recover_appended_record, score_rows
 from seal import digest_of, planned_comparisons

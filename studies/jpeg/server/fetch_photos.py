@@ -9,7 +9,10 @@ never downloaded: its file must already be under --dest with the listed SHA-256.
 names the original's width and height (Flickr) accepts only a JPEG of that size, in either
 orientation, whose EXIF names a camera make or model (original_problem), so that a reduced copy
 served in place of the original is refused; a file of an earlier download that fails this is
-moved aside (`.not-original`) and its receipt removed before the photo is fetched again.
+moved aside (`.not-original`) and its receipt removed before the photo is fetched again, as is any
+other earlier file of a source without a published digest that this fetcher does not keep, such as one
+that fails the strict decode check or has no receipt (`.not-kept`), so that a photo it cannot acquire is
+a reported failure and never stops the receipt step.
 Rerunning skips verified files, so an interrupted download continues where it stopped. Each host
 gets a few parallel connections at most. Network errors, HTTP 408, 429 and 5xx, and a file that
 fails its check (size, digest, a truncated or undecodable JPEG) are tried again; a 404 or 410 or
@@ -38,7 +41,7 @@ import zlib
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from workdone import tick  # noqa: E402
 from logs import read_lines, read_text  # noqa: E402
 
@@ -213,6 +216,12 @@ def header_segments(stream):
         code = marker[0]
         if code == 0x01 or 0xD0 <= code <= 0xD7:  # TEM and RSTn stand alone
             continue
+        # A stuffed zero (FF 00) or a reserved code below C0 is no header marker. Decoders skip such bytes
+        # and look for markers inside what a walker would take for one segment, so a frame hidden there
+        # escapes the frame check: the structure is broken (AUD-020-SEC002, AUD-021-SEC001).
+        if code < 0xC0:
+            yield None, b""
+            return
         length = int.from_bytes(stream.read(2), "big")
         payload = stream.read(length - 2) if length >= 2 else b""
         if length < 2 or len(payload) != length - 2:
@@ -307,13 +316,14 @@ def frame_problem(path):
 
 
 def colour_problem(info):
-    """Why a three-component frame is not YCbCr as libjpeg reads it, or None: with a JFIF segment it is
-    YCbCr; otherwise an Adobe segment with transform 0, or without one the component ids R, G, B, mean
-    RGB coding, whose first component is red, not luminance (AUD-021-FUN009)."""
-    if len(info["components"]) != 3 or info["jfif"]:
+    """Why a three-component frame is not YCbCr as the writer's decoder reads it, or None: the component
+    ids R, G, B mean RGB coding whatever segments come with them, as jpeglib reads them, a JFIF segment
+    included (AUD-021-FUN009); otherwise a JFIF segment means YCbCr, and without one an Adobe
+    segment with transform 0 means RGB. An RGB frame's first component is red, not luminance."""
+    if len(info["components"]) != 3:
         return None
     ids = tuple(c[0] for c in info["components"])
-    if info["adobe_transform"] == 0 or (info["adobe_transform"] is None and ids == (0x52, 0x47, 0x42)):
+    if ids == (0x52, 0x47, 0x42) or (not info["jfif"] and info["adobe_transform"] == 0):
         return "RGB-coded JPEG: its first component is not luminance"
     return None
 
@@ -544,11 +554,14 @@ def get(row, dest, resolve):
     if row["kind"] == "upload":
         raise Permanent("not-uploaded", "the pinned original is missing or differs from its SHA-256: "
                         "upload it as RUNPOD.md describes (flickr_originals.py)")
-    if unbound and os.path.exists(target) and original_problem(row, target):
-        # An earlier download that is not the original (an older fetcher kept reduced copies): its
-        # receipt would let the photo check accept it whatever this download brings. The file is
-        # kept aside, out of every list path, in case its row's size is the error.
-        os.replace(target, target + ".not-original")
+    if unbound and os.path.exists(target):
+        # An earlier download this fetcher does not keep: not the original (an older fetcher kept reduced
+        # copies), bytes that fail the strict decode check of an earlier, lenient acquisition, or a file
+        # without its receipt. Its
+        # receipt would let the photo check accept it whatever this download brings, and the receipt step
+        # would stop on it, so it is kept aside, out of every list path, with its receipt removed; if no
+        # download succeeds, the photo is a reported failure (AUD-022-FUN006).
+        os.replace(target, target + (".not-original" if original_problem(row, target) else ".not-kept"))
         if os.path.exists(target + ".download.json"):
             os.remove(target + ".download.json")
     os.makedirs(os.path.dirname(target), exist_ok=True)

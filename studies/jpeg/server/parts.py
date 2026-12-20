@@ -12,8 +12,9 @@ import json
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
-from base import TRAIN_PHOTOS, part_of, representatives, screening_photos, training_list  # noqa: E402
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
+from base import (  # noqa: E402
+    MIN_B_DEVICES, MIN_B_PHOTOS, TRAIN_PHOTOS, part_of, representatives, screening_photos, training_list)
 from logs import read_rows, write_json  # noqa: E402
 
 
@@ -27,12 +28,17 @@ def eligibility(rows):
     their sets, devices and the part their device belongs to; the scene-quarantine groups with their sizes and
     composition; and the eligible photos per part and quality band, physical units and model keys counted
     apart."""
-    from census import held_out
+    from census import AFTER_SPLIT, held_out
 
     # A device the census holds out whole for the test: a dataset names it (held_out), it is diagnostic, or
-    # one of its photos may only be tested (Photography Blog, the census's test_only), which shows as a
-    # primary photo of the device in the test. Its excluded photos belong to the test too.
-    tested = {r["device"] for r in rows if r["split"] == "test" and (r.get("group") or "primary") == "primary"}
+    # one of its primary photos may only be tested (Photography Blog, the census's test_only), as the census
+    # decided it: a primary photo in the test, or one that cannot train and was excluded only after the
+    # split (AUD-022-FUN005). Its excluded photos belong to the test too.
+    def test_only(r):
+        cannot_train = str(r.get("train_ok", True)).casefold() not in ("true", "1")
+        return cannot_train and (r["split"] != "excluded" or r.get("reason") in AFTER_SPLIT)
+    tested = {r["device"] for r in rows if (r.get("group") or "primary") == "primary"
+              and (r["split"] == "test" or test_only(r))}
 
     def device_part(r):
         split = "test" if (r["device"] in tested or r.get("group") == "diagnostic"
@@ -64,8 +70,6 @@ def eligibility(rows):
                            for k, v in sorted(groups.items())],
         eligible=[dict(part=k[0], band=k[1], group=k[2], photos=v["photos"], physical_units=len(v["units"]),
                        model_keys=len(v["models"])) for k, v in sorted(eligible.items())])
-
-MIN_B_PHOTOS, MIN_B_DEVICES = 1000, 30
 
 
 def main():

@@ -28,9 +28,9 @@ import sys
 
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from base import at_resolution, bootstrap, over, threshold_at  # noqa: E402
-from logs import write_json  # noqa: E402
+from logs import write_sealed_json  # noqa: E402
 
 SIZES = (2500, 5000, 10000)
 RUNGS = ("0.05", "0.1")
@@ -111,7 +111,7 @@ def main():
                extrapolated_gain_to_40000=gain, margin=m, decide_20000=bool(over(d, DECIDE_PP)),
                pairs={rung: len(keys[rung]) for rung in RUNGS},
                devices=len(set(groups)))
-    write_json(os.path.join(a.work, "curve.json"), out, indent=1)
+    write_sealed_json(a.work, os.path.join(a.work, "curve.json"), out, indent=1)
     print(json.dumps(out, indent=1))
 
 

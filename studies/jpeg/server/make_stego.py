@@ -21,7 +21,7 @@ from concurrent.futures.process import BrokenProcessPool
 import jpeglib
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from workdone import tick
 from base import (budgeted, capped, memory_budget, memory_of, path_needs_count, trellis_gb,  # noqa: E402
                   training_eligible, variant_seed)
@@ -189,10 +189,22 @@ def save_result(a, path, variant, directory, cover, stats):
     files = [stem + ".npz", stem + ".pmap.npy", os.path.join("stego", variant["name"], path)]
     np.savez_compressed(os.path.join(directory, "codes.npz"), index=index, delta=delta)
     np.save(os.path.join(directory, "pmap.npy"), pmap)
-    for source, relative in zip(("codes.npz", "pmap.npy", "stego.jpg"), files):
-        target = os.path.join(a.work, relative)
-        os.makedirs(os.path.dirname(target), exist_ok=True)
-        os.replace(os.path.join(directory, source), target)
+    # All three files or none: a move that fails takes back the ones before it, so that a variant whose
+    # result could not be kept leaves no file of it (AUD-020-FUN007).
+    moved = []
+    try:
+        for source, relative in zip(("codes.npz", "pmap.npy", "stego.jpg"), files):
+            target = os.path.join(a.work, relative)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            os.replace(os.path.join(directory, source), target)
+            moved.append(target)
+    except OSError:
+        for target in moved:
+            try:
+                os.remove(target)
+            except OSError:
+                pass
+        raise
     locations = hashlib.sha256(np.sort(index).astype("<u8").tobytes()).hexdigest()
     return files, locations
 
@@ -268,6 +280,13 @@ def core_job(task):
                 except (InvalidResult, KeyError, TypeError, ValueError) as error:
                     # This variant's result only: the group's other variants keep theirs (AUD-020-FUN007).
                     out.append(dict(rec, status="invalid", reason=str(error)[:400] or repr(error)))
+                    continue
+                except OSError as error:
+                    # A full disk is no result: the job is tried again (is_lost). Any other failure to keep
+                    # this variant's files is its own error; the variants before it keep their results.
+                    if error.errno == errno.ENOSPC:
+                        raise
+                    out.append(dict(rec, status="error", reason=f"the result could not be kept: {error!r}"[:400]))
                     continue
                 rec["files_sha256"] = {path: file_hash(os.path.join(a.work, path)) for path in rec["files"]}
                 rec["jpeg_sha256"] = rec["files_sha256"][rec["files"][-1]]

@@ -144,7 +144,9 @@ def check_photos(work, photos, payload, create):
             continue
         current[name] = checked_photo(row, path, first_download, decode=previous is None)
         used.append(raw)
-    if not current or (previous is not None and current != previous):
+    if not current:
+        raise ValueError("no listed photo is present: nothing to take a receipt of")
+    if previous is not None and current != previous:
         raise ValueError("photo bytes differ from the CPU census inputs")
     if create:
         tmp = work / "photos-used.jsonl.part"

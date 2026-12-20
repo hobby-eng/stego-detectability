@@ -48,11 +48,11 @@ import jpeglib
 import numpy as np
 
 # python -I leaves this folder out of the import path; the shared modules live here (no torch).
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from base import luma_qt, part_of  # noqa: E402
 from logs import (  # noqa: E402
     jsonl_records, open_append, read_jsonl, read_rows, read_text, recover_appended_record, write_json,
-    write_text)
+    write_sealed_text, write_text)
 from workdone import tick  # noqa: E402
 from report import camera, markdown, size_band, summarize, trained_models  # noqa: E402
 
@@ -261,9 +261,7 @@ def main():
             if any(r["part"] == "test" for r, _ in jsonl_records(path, strict=True, allow_torn_tail=True)):
                 raise ValueError("targeted scores already include confirmation")
             os.replace(path, path + ".superseded")
-        with open(receipt + ".part", "w") as stream:
-            stream.write(recipe + "\n")
-        os.replace(receipt + ".part", receipt)
+        write_sealed_text(a.work, receipt, recipe + "\n")  # a development record the seal binds (AUD-022-FUN003)
     planned = {}
     for row in photos:
         photo, part = row["path"], row["part"]

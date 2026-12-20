@@ -38,14 +38,14 @@ from concurrent.futures import ProcessPoolExecutor
 import jpeglib
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from seal import test_scopes
 from base import budgeted, common_training, ensemble_gb, luma_qt, memory_budget, memory_of, part_of, scored_photos  # noqa: E402
 from base import partition_settings
 from make_stego import file_hash, lab_profile
 from logs import (  # noqa: E402
     jsonl_records, open_append, read_csv, read_json, read_jsonl, read_rows, read_text, recover_appended_record,
-    write_text)
+    write_sealed_text, write_text)
 from workdone import tick  # noqa: E402
 from score_grid import corners, pooled  # noqa: E402
 from windows import SIDE  # noqa: E402
@@ -612,14 +612,11 @@ def score(a):
             sys.exit(f"{name}: development score recipe differs from confirmation")
         if known != key and os.path.isfile(path):
             os.replace(path, path + ".superseded")
+        # Development records the seal binds (AUD-022-FUN003).
         if known != key:
-            with open(mark + ".part", "w") as out:
-                out.write(key + "\n")
-            os.replace(mark + ".part", mark)
+            write_sealed_text(a.work, mark, key + "\n")
         if checkpoint_hash and "test" not in parts:
-            with open(path + ".model.part", "w") as out:
-                out.write(checkpoint_hash + "\n")
-            os.replace(path + ".model.part", path + ".model")
+            write_sealed_text(a.work, path + ".model", checkpoint_hash + "\n")
         recover_appended_record(path)
         done[name] = {(r["path"], r["variant"]): r.get("input_sha256")
                       for r, _ in jsonl_records(path, strict=True)}

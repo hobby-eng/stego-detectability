@@ -18,11 +18,10 @@ group_members and group_cells.
 """
 import numpy as np
 
-from base import PRIMARY, REPORTED_GROUPS, bootstrap, part_of, pe_auc, threshold_at
+from base import (
+    FALSE_ALARMS, MIN_B_DEVICES, MIN_B_PHOTOS, PRIMARY, REPORTED_GROUPS, bootstrap, part_of, pe_auc, threshold_at)
 from parts import device_kind
 
-FALSE_ALARMS = (0.01, 0.05)
-MIN_B_PHOTOS, MIN_B_DEVICES = 1000, 30
 # The report groups fixed in advance, protocol section 5.3: "same phone model, another unit (CSAFE); a model
 # never seen in training; processed; quality 99–100; progressive coding where present. The 215 ALASKA and 10
 # Unsplash paths contribute diagnostic results outside the primary cohort. The number of physical devices per

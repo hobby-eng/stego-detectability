@@ -36,7 +36,7 @@ from pathlib import Path
 import shutil
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from fetch_photos import decodes, is_complete_jpeg, original_problem, sha256_of  # noqa: E402
 from source_roster import MANIFESTS, check_paths, verified_manifest  # noqa: E402
 

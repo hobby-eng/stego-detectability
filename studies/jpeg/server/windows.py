@@ -36,7 +36,7 @@ from concurrent.futures import ProcessPoolExecutor
 import jpeglib
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from base import budgeted, chroma_qts, luma_qt, memory_budget, memory_of  # noqa: E402
 from logs import jsonl_records, open_append, read_csv, read_rows, recover_appended_record  # noqa: E402
 from make_stego import file_hash, verify_writer_files  # noqa: E402

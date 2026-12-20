@@ -338,9 +338,11 @@ An unfinished review of `3c00ea4` left a list of suspected defects and no report
 - An independent review found no Medium or High problem; its one Low, an earlier rescaling that could tie tiny costs, led to the power-of-two retry above.
 - Not covered: a curl older than 8.4, and the guard under real heat.
 
+<a id="aud-020-and-aud-021-remediation"></a>
+
 ## AUD-020 and AUD-021 remediation
 
-Work on the 0.1.0 JPEG study following the [AUD-020 audit](audits/0.1.0.md#aud-020) of `aa81b0c` and the [AUD-021 audit](audits/0.1.0.md#aud-021) of `4c1d0aa`. The protocol changes are the [amendments of 18 December 2026](PROTOCOL.md#amendments-of-18-december-2026), which wait for the freeze of protocol 3.10. Open tasks that need the owner's computer or decision are in the repository's [TODO.md](../../TODO.md).
+Work on the 0.1.0 JPEG study following the [AUD-020 audit](audits/0.1.0.md#aud-020) of `aa81b0c` and the [AUD-021 audit](audits/0.1.0.md#aud-021) of `4c1d0aa`. The protocol changes are the [amendments of 18 December 2026](PROTOCOL.md#amendments-of-18-december-2026), which wait for the freeze of protocol 3.10. Open tasks that need a local machine or a project decision are in the repository's [TODO.md](../../TODO.md).
 
 ### Changes by finding
 
@@ -461,6 +463,67 @@ Work on the 0.1.0 JPEG study following the [AUD-020 audit](audits/0.1.0.md#aud-0
 - Not covered: CUDA training, a provider run and the Vast API's real reply, real photos and the Flickr originals, the rustup-init download (the stage checks the SHA-256 published for 1.29.3), and `pip-audit`, which needs the network.
 
 The checks use generated data on a CPU. They do not exercise real photos, CUDA training or a provider run.
+
+<a id="aud-022-remediation"></a>
+
+## AUD-022 remediation
+
+Work on the 0.1.0 JPEG study following the [AUD-022 audit](audits/0.1.0.md#aud-022) of `fc245a3`: its fourteen findings and the eighteen AUD-020 and AUD-021 findings it reopened.
+
+### Changes by finding
+
+| Finding | Change |
+| --- | --- |
+| AUD-022-FUN001, AUD-020-API002 | A Mode 2 null-test row without an outcome is a null test the screening could not support: it does not pass, Mode 2 goes no further and the other finalists are declared. A row with a non-boolean outcome, a missing or a repeated row are still refused. `screen.py` now writes `passes: false` with the reason (`unsupported`) when too few photos are paired, too few devices remain, a fold is too small or a fold's ensemble failed. The amendment of 17 December states the rule. |
+| AUD-022-FUN002 | The heat guard runs its command in a child cgroup of its own cgroup wherever it may make one and move a process into it, so that the caller's memory limit and a freeze of the caller hold for the command. Only where it may not does it use a transient systemd user scope, which gets the lowest memory and swap limits of the guard's cgroup and its ancestors; the guard says at the start that a freeze of the caller does not reach that scope. A test checks that the command runs in a child of its caller's cgroup. |
+| AUD-022-FUN003 | Every sealed development record is written through `logs.write_sealed`: under the records lock, after checking just before the write that the test is closed and the development seal unrecorded, and whole. This covers `dev-seal.json` (seal.py), the null network's record, `curve.json`, `runs/control.json` and `control.md`, `secondary-A`, and the `.recipe` and `.model` files of the network, D, E and targeted scores (`score_grid.py`, `dctr_judge.py`, `targeted.py`). The nothing-to-confirm record of the confirmation and `secondary-test` are written whole. `null_net.py` exits 3, not the failed-test code, when its record may not be replaced or cannot be written. |
+| AUD-022-FUN004 | The seal requires `census-partition.json` and compares the partition of every `runs/*/results.json` the analysis read: the planned models', the learning curve's and the null networks'. The external control's runs train on its registered BOSSbase/BOWS2 split, not on the census, and are left out. |
+| AUD-022-FUN005 | `parts.eligibility` decides a test-only device as the census does: a primary photo in the test, or one that cannot train and was excluded only after the split (`census.AFTER_SPLIT`). Its exclusions count under the test. The census's `small` exclusion no longer replaces an earlier reason, so a photo excluded before the split keeps the reason that tells the two apart. |
+| AUD-022-FUN006 | An earlier file of a source without a published digest that the fetcher does not keep (one failing the strict decode check, or without its receipt) is moved aside as `.not-kept` with its receipt removed before the photo is downloaded again, as a `.not-original` file is. A photo that cannot be acquired is a reported failure and no longer stops the receipt step. |
+| AUD-022-API001 | `sca_dctr` takes at most three fields of a corners line and counts the rest without collecting them: a long malformed line ends with exit 1 and its count, whatever the memory. |
+| AUD-022-API002 | The figure index, the tolerance line and its caption take the tolerance from the record: `admit.REGISTERED_TOLERANCE` (0.02), or `REHEARSAL_TOLERANCE` for a relaxed record, never the reporting machine's rehearsal switch. |
+| AUD-022-BLD001 | The J-MiPOD comparison records the jobs that have exited before it ends overdue ones, and `end_overdue` stops only jobs still running past the limit. A test covers a job that exited before the supervisor's pass. |
+| AUD-022-DOC001 | Each AUD-021 mutation whose code the fixes moved keeps its text of the reviewed commit beside the later one; the form that occurs exactly once is applied. `decision_mutants.sh` applies all 26 on 4c1d0aa again, and the harness README says so. |
+| AUD-022-DOC002 | `StcError::Infeasible` says when a refusal is proved (the binary coder, a ternary cover of at most 16 elements) and when it means only that the coder's attempts failed; its message is "the coder found no assignment for the message". |
+| AUD-022-DOC003 | The status sections of the repository and JPEG READMEs name AUD-020 to AUD-022, their remediation and what still waits for review. |
+| AUD-022-ARC001 | The two test modules are split by subject (`test_laptop_tools.py`, `test_decision_records.py`, `test_census_rules.py`, `test_declarations.py`), and `census.main` and `science_index.main` are split into named steps (`arguments`, `flickr_identity_reason`, `exposure_exclusions`, `transfer_check`). No file is over 800 lines of code and no function over 150. |
+| AUD-022-ARC002 | `test_decision_answers.py` adds known answers for the seventeen rule changes: the informativeness thresholds, the support and calibration minimums, the bootstrap's quantile, rounds and weighted threshold rank, the ROC guard's rounding and tie fraction, the network null test's recomputation, both null tests' device minimums and criterion, final cells, the coverage studies and the resolution of `over` and `reaches`. |
+| AUD-020-ARC003 | `FALSE_ALARMS`, `MIN_B_PHOTOS` and `MIN_B_DEVICES` are defined once, in `base.py`; `admit.py`, `parts.py` and `report.py` import them. |
+| AUD-020-BLD001 | Every server module appends its folder after the installed packages, so that no module planted beside it stands in for an installed one; `train.py` keeps the folder last. The operations test plants jpeglib, SciPy and Pillow too. |
+| AUD-020-BLD002 | The runner stops every process of each recorded group's session as well as the group itself, so that a command that moved into a process group of its own inside the stage, as `timeout` does, no longer outlives the attempt or holds the runner's lock. |
+| AUD-020-DOC001 | `TODO.md` and the change journal no longer name an agent or a person as the source of a decision. |
+| AUD-020-DOC002 | The CPU stage and the RunPod guide say that the change lists stay on the volume and that the archive names their hashes (`CHANGES=1` packs them). |
+| AUD-020-DOC005 | The comparison of finalists counts its three coverage columns on one base: the finalist's assigned photos of the half-A cohort, how many of them have a stego score and how many of them the writer refused for capacity, as counts. |
+| AUD-020-FUN007 | A writer group's save step keeps a variant's three files whole or none, and an `OSError` other than ENOSPC in one variant's save is that variant's error; the variants before it keep their results. |
+| AUD-020-FUN010 | `export_model.py --fixtures` requires `--work`, whose census names the held-out test photos a fixture must not be, for a calibrated and an uncalibrated export alike. |
+| AUD-020-FUN015 | `null_net.py` exits 1 only for a failed test: any other error, of its evidence (conflicting score rows, a receipt without statistics, a census without its band column, a missing `families.json`) or of its record's write, exits 3. |
+| AUD-020-FUN016 | A null-test failure publishes `null-test-fails` and a power shortfall `power-not-reached`, each with its note, in the public summary. |
+| AUD-020-SEC002, AUD-021-SEC001 | The header walker refuses a stuffed zero (`FF 00`) or any reserved code below `C0` as a marker: a frame hidden behind it no longer passes the frame check, and the file is not a complete JPEG. |
+| AUD-020-SEC009 | A BOSSbase member is read through `z.open` up to the PGM limit and refused when its compressed size exceeds what its declared size could need or it inflates past it; a BOWS2 archive's headers are walked as a stream first, skipping data only where tarfile does, and a pax header or long name over 64 KiB, a pax size record, a sparse member, a global header or a non-regular header with data of its own is refused before tarfile reads it. |
+| AUD-021-API005 | `tile_embed` and `two_records` name the argument and the path in every file error. |
+| AUD-021-DOC003 | The implementation note says that a study bound of zero width counts as a ratio of 0 when it covers the true value and 10 when it misses it. |
+| AUD-021-FUN009 | The census treats the component ids R, G, B as RGB coding whatever segments come with them, a JFIF segment included, as the writer's decoder reads them. |
+| AUD-021-SEC002 | Every line the pod writes to standard error reaches the terminal and the log prefixed with `pod: `, so that none passes for a line of `fetch_results.sh` or `fetch_loop.sh`. |
+| AUD-021-SEC003 | `fetch_results.sh` copies only the archive: its receipt is read as a bounded value and written locally, and the stage manifest reply is held to 4,096 bytes and refused past them. |
+
+### Structure
+
+The rehearsal kit now has a test module per subject; `pack.sh` packs all of them.
+
+### Still open
+
+- AUD-020-FUN014: the camera-identity review.
+- The external control's thresholds are provisional until fixed before the control is activated (`TODO.md`).
+
+### Local verification
+
+- On the working tree, with the study's dependencies (Pillow 13.0.0), on a CPU and synthetic data: `test_regressions.py` 41 tests, `test_laptop_tools.py` 10, `test_decision_records.py` 21, `test_study_rules.py` 50 (with the 28 of `test_decision_rules.py`), `test_census_rules.py` 7, `test_declarations.py` 14, `test_photo_sources.py` 29, `test_report_groups.py` 6, `test_operations.py` 14 (the guard's cgroup checks not skipped) and `test_decision_answers.py` 14 pass, and so do the J-MiPOD comparison's 16 tests.
+- The AUD-022 harness's probes, run on a copy of the working tree with the guard and corners-line probes enabled: every defect line reads `not reproduced` but AUD-022-FUN006's. Its roster holds the one stale photo only: the photo is now moved aside, and the receipt step then has no photo left, which it refuses (and losing one photo of one is past the 1 % budget anyway); with a second photo it passes, as a regression test checks.
+- Each of the seventeen rule changes of AUD-022-ARC002 (twenty edits, three of them in two places), applied alone, fails a test of `test_decision_answers.py`. The AUD-021 harness's `decision_mutants.sh`, with the harness of this tree, applies all 26 mutations on `4c1d0aa` again and exits 1 there, as its README states.
+- CORE-15, counted as the AUD-022 harness counts it: no file over 800 lines of code and no function over 150.
+- Rust crate, Rust 1.99.1: `fmt`, Clippy with `-D warnings` on all targets and the library and example tests pass.
+- An independent review of the changes found one medium problem (the control's tar walk skipped data where tarfile does not) and six low ones (two sealed writers outside the helper, exit 1 on a failed record write, the control runs in the seal's partition check, a reason the census's `small` exclusion replaced, the figure caption, an unused guard export and an overstated guard test); all are fixed above, with tests.
+- Not covered: CUDA training, a provider run, real photos and `pip-audit`, which needs the network.
 
 ## Documentation structure
 

@@ -30,9 +30,9 @@ import json
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from base import partition_settings
-from logs import jsonl_records, read_json, read_text, records_lock, write_json  # noqa: E402
+from logs import jsonl_records, read_json, read_text, records_lock, write_sealed_json  # noqa: E402
 from main_variants import LADDER
 from pathlib import Path
 
@@ -337,16 +337,19 @@ def build(work, version=3, allow_torn_tail=False):
     # The training size of judges D and E the work folder recorded (AUD-021-FUN012).
     if os.path.isfile(at("dctr/train-photos")):
         files.append("dctr/train-photos")
-    # Every training run cut its parts as the census did (AUD-020-FUN008).
-    if os.path.isfile(at("census-partition.json")):
-        with open(at("census-partition.json")) as stream:
-            census_partition = json.load(stream)
-        files.append("census-partition.json")
-        for rel in files:
-            if rel.startswith("runs/") and rel.endswith("/results.json"):
-                with open(at(rel)) as stream:
-                    if json.load(stream).get("partition", {}) != census_partition:
-                        raise ValueError(f"{rel} was trained with other partition settings than the census")
+    # Every training run the analysis read cut its parts as the census did: the planned models', the
+    # learning curve's and the null networks' (AUD-020-FUN008, AUD-022-FUN004). The external control's runs
+    # train on its registered BOSSbase/BOWS2 split, not on the census, and record no partition.
+    if not os.path.isfile(at("census-partition.json")):
+        raise ValueError("census-partition.json is missing: the census's partition settings are not recorded")
+    with open(at("census-partition.json")) as stream:
+        census_partition = json.load(stream)
+    files.append("census-partition.json")
+    for rel in sorted({*current["files"], *files}):
+        if rel.startswith("runs/") and rel.endswith("/results.json") and not rel.startswith("runs/control-"):
+            with open(at(rel)) as stream:
+                if json.load(stream).get("partition", {}) != census_partition:
+                    raise ValueError(f"{rel} was trained with other partition settings than the census")
     seal = dict(version=version, rehearsal_relaxed=bool(dev.get("rehearsal_relaxed")), plan=lines, files={}, scores={},
                 partition=dict(settings=partition_settings(), rules=digest_of(os.path.join(os.path.dirname(__file__), "base.py"))))
     for rel in dict.fromkeys(files):
@@ -475,8 +478,9 @@ def main():
             seal = build(a.work)
         except (OSError, ValueError, KeyError) as error:
             sys.exit(f"seal: NOT SEALED, an input of the confirmation is missing or does not read: {error}")
-        write_json(path + ".part", seal, indent=1, sort_keys=True)
-        os.replace(path + ".part", path)
+        # The test may have been opened, or the seal recorded, while the seal was built: checked again
+        # under the records lock just before the replacement (AUD-022-FUN003).
+        write_sealed_json(a.work, path, seal, indent=1, sort_keys=True)
         print(f"seal: {len(seal['files'])} files, {len(seal['scores'])} score files, {len(seal['plan'])} plan lines")
         print(digest_of(path))
         return

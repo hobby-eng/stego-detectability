@@ -14,12 +14,12 @@ import sys
 
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves this folder out
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from final_report import Run, denominators, judge_scores  # noqa: E402
 from logs import read_bytes, read_json, read_rows  # noqa: E402
 
-# One definition each: the 1 % false-alarm level and the 2 pp tolerance (AUD-020-DOC004).
-from admit import FA, TOLERANCE  # noqa: E402
+# One definition each: the 1 % false-alarm level and the tolerances (AUD-020-DOC004, AUD-022-API002).
+from admit import FA, REGISTERED_TOLERANCE, REHEARSAL_TOLERANCE  # noqa: E402
 JUDGES = ("B", "C", "D", "E")
 # Categorical slots in fixed order (the validated reference palette, light mode); text in ink, not hue.
 SLOTS = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948")
@@ -90,6 +90,12 @@ def steps(run, stage):
             for s in d.get("steps", []):
                 out.append((scope, d["winner"], s["load"], f"{d['winner']}-{s['load']}", s.get("judges") or {}))
     return out
+
+
+def tolerance_of(run):
+    """The tolerance the development record was decided with: the registered one, or a rehearsal's for a
+    relaxed record, never the reporting machine's rehearsal switch (AUD-022-API002)."""
+    return REHEARSAL_TOLERANCE if (run.dev or {}).get("rehearsal_relaxed") else REGISTERED_TOLERANCE
 
 
 def tag(scope):
@@ -178,8 +184,10 @@ def excess_figures(run, stage, out):
         loads = sorted({load for _, load, _ in items})
         ax.set_xticks(loads, [f"{x:g}" for x in loads])
         ax.minorticks_off()
-        ax.axhline(TOLERANCE, color=MUTED, linewidth=0.8, linestyle="--")
-        ax.text(0.01, TOLERANCE, "tolerance 2 pp", color=MUTED, fontsize=8, va="bottom", transform=ax.get_yaxis_transform())
+        tolerance = tolerance_of(run)
+        ax.axhline(tolerance, color=MUTED, linewidth=0.8, linestyle="--")
+        ax.text(0.01, tolerance, f"tolerance {tolerance * 100:g} pp", color=MUTED, fontsize=8, va="bottom",
+                transform=ax.get_yaxis_transform())
         for status, m in (("pass", "o"), ("fail", "X"), ("other status", "^")):
             ax.scatter([], [], color=MUTED, marker=m, s=30, label=status)
         legend(ax, loc="upper left", bbox_to_anchor=(1.02, 1))
@@ -190,7 +198,7 @@ def excess_figures(run, stage, out):
                  rows, fig, ["admit-dev.json" if stage == "dev" else "admit-confirm.json"],
                  "o pass, X fail, triangle another status. Bars run to the decision bound: the larger of the "
                  "fixed-threshold and ROC upper bounds, widened by the coverage factor, plus the learning margin "
-                 "(admit.decide); the dashed line is the 2 pp tolerance")
+                 f"(admit.decide); the dashed line is the {tolerance_of(run) * 100:g} pp tolerance")
 
 
 def training_figures(run, out):
@@ -381,7 +389,7 @@ def group_tables(run, stage, part, out):
                 plotted += [[scope, family, last, j, quality, excess, stego] for quality, excess, stego in pts]
                 ax.plot([p[0] for p in pts], [p[1] for p in pts], color=SLOTS[slot], linewidth=1.4, marker="o",
                         markersize=4, label=f"judge {j}")
-        ax.axhline(TOLERANCE, color=MUTED, linewidth=0.8, linestyle="--")
+        ax.axhline(tolerance_of(run), color=MUTED, linewidth=0.8, linestyle="--")
         legend(ax, loc="upper left")
         out.save(f"quality-{family}-{stage}{tag(scope)}",
                  ["scope", "family", "load", "judge", "quality", "excess", "stego"], plotted, fig, sorted(sources),
@@ -428,7 +436,7 @@ def main():
                                                                       else os.path.join(out.folder, s))).hexdigest())
                             for s in entry["sources"] if os.path.exists(os.path.join(a.work, s)) or os.path.exists(os.path.join(out.folder, s))}
     with open(os.path.join(out.folder, f"index-{a.stage}.json"), "w") as f:
-        json.dump(dict(stage=a.stage, part=part, false_alarm=FA, tolerance=TOLERANCE,
+        json.dump(dict(stage=a.stage, part=part, false_alarm=FA, tolerance=tolerance_of(run),
                        learning_margin=((run.dev or {}).get("margin") or {}).get("margin"), local_preview=a.local_preview,
                        rehearsal_relaxed=bool((run.dev or {}).get("rehearsal_relaxed")), figures=out.index), f, indent=1)
     print(f"figures: {len(out.index)} in {out.folder}")

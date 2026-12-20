@@ -21,7 +21,7 @@ from pathlib import Path
 
 from PIL import Image
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from base import hash_order, part_of, training_eligible  # noqa: E402
 from fetch_photos import (  # noqa: E402
     MAX_PHOTO_PIXELS, colour_problem, frame_header, frame_problem, require_fixed_pillow)
@@ -33,6 +33,11 @@ Image.MAX_IMAGE_PIXELS = MAX_PHOTO_PIXELS
 # The largest share of the present photos the census may find unreadable or of an unsupported frame
 # before it stops: past it the inventory, not single files, is in doubt (AUD-020-FUN012).
 UNREADABLE_SHARE = 0.01
+# The exclusions the census decides after it has held a device out for the test (test_only below): a
+# photo excluded for one of them still showed, when the device's part was decided, whether it may only be
+# tested. parts.eligibility counts such a device's exclusions under the test (AUD-022-FUN005).
+AFTER_SPLIT = frozenset({"editor", "training-restriction", "small", "missing-scene-hash", "scene-quarantine",
+                         "detector-contact", "scene-of-detector-contact"})
 # Camera makes recognized as the first word of an EXIF model that comes without its make: a model is one
 # device key whether or not its photo names the make (AUD-020-FUN013).
 MAKE_WORDS = {"canon": "canon", "nikon": "nikon", "sony": "sony", "fujifilm": "fujifilm", "olympus": "olympus",
@@ -187,7 +192,8 @@ def exposed_paths(roster, register, photo_digests):
     return paths
 
 
-def main():
+def arguments():
+    """The census's arguments, and the parser that reports a wrong one."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--list", required=True)
     ap.add_argument("--photos", required=True)
@@ -201,6 +207,52 @@ def main():
     a = ap.parse_args()
     if not a.scenes:
         ap.error('--scenes requires a scene inventory path')
+    return a, ap
+
+
+def flickr_identity_reason(make, model, editor, exif, size):
+    """Why the review of Flickr camera identities (section 5.2) leaves a Flickr photo out, or None: a missing
+    or non-camera identity, one not reviewed, an editor's trace, or camera dimensions missing or other than
+    the photo's."""
+    camera = exif.get_ifd(0x8769)
+    dims = (camera.get(40962, exif.get(40962)), camera.get(40963, exif.get(40963)))
+    identity = clean(make + " " + model).casefold()
+    if not make or not model:
+        return "missing-camera-identity"
+    if re.search(r"\b(?:mp210|mp240|mp250|scanner|camera zoom fx|classicinsta)\b", identity):
+        return "non-camera-identity"
+    if (make.casefold(), model.casefold()) not in camera_identities():
+        return "unreviewed-camera-identity"
+    if editor:
+        return "edited-flickr-photo"
+    if not all(isinstance(n, int) and n > 160 for n in dims):
+        return "missing-camera-dimensions"
+    if sorted(dims) != sorted(size):
+        return "camera-dimensions-mismatch"
+    return None
+
+
+def exposure_exclusions(a, rows, found, groups, by_path):
+    """Leave out every test photo a detector of an earlier experiment or a rehearsal has seen (exposed.json,
+    from the registers of rehearsal/qa-exposure), with every test photo of its scene group (protocol,
+    section 5.2); photos of other parts stay, since training on them harms no test. The number left out."""
+    digests = read_json(a.photo_digests) if a.photo_digests else {}
+    sources = ([json.loads(line) for line in read_lines(a.source_list) if line.strip()]
+               if a.source_list else rows)
+    seen = exposed_paths(sources, read_json(a.exposed)["photos"], digests)
+    in_test = {x["path"] for x in found if x["split"] != "excluded" and part_of(x["split"], x["device"]) == "test"}
+    out = seen & in_test
+    for g in groups:
+        if seen.intersection(g):
+            out |= set(g) & in_test
+    for p in out:
+        by_path[p]["reason"] = "detector-contact" if p in seen else "scene-of-detector-contact"
+        by_path[p]["split"] = "excluded"
+    return len(out)
+
+
+def main():
+    a, ap = arguments()
     rows = [json.loads(line) for line in read_lines(a.list) if line.strip()]
     fields = ["path", "set", "make", "model", "device", "quality", "exact", "progressive", "width",
               "height", "megapixels", "bytes", "band", "split", "train_ok", "software", "editor", "group",
@@ -237,21 +289,7 @@ def main():
                         and r.get("group") != "diagnostic"):
                     reason = "missing-camera-make"  # a model without its make could split one model in two
                 if r["set"] == "flickr":
-                    camera = exif.get_ifd(0x8769)
-                    dims = (camera.get(40962, exif.get(40962)), camera.get(40963, exif.get(40963)))
-                    identity = clean(make + " " + model).casefold()
-                    if not make or not model:
-                        reason = "missing-camera-identity"
-                    elif re.search(r"\b(?:mp210|mp240|mp250|scanner|camera zoom fx|classicinsta)\b", identity):
-                        reason = "non-camera-identity"
-                    elif (make.casefold(), model.casefold()) not in camera_identities():
-                        reason = "unreviewed-camera-identity"
-                    elif editor:
-                        reason = "edited-flickr-photo"
-                    elif not all(isinstance(n, int) and n > 160 for n in dims):
-                        reason = "missing-camera-dimensions"
-                    elif sorted(dims) != sorted(im.size):
-                        reason = "camera-dimensions-mismatch"
+                    reason = flickr_identity_reason(make, model, editor, exif, im.size) or reason
                 if getattr(im, "layers", 0) != 3:
                     reason = "unsupported-jpeg-components"
                 elif colour_problem(info):
@@ -290,7 +328,7 @@ def main():
         sys.exit(f"census: {len(unreadable)} of {present} present photos are unreadable or of an unsupported "
                  f"frame, more than {UNREADABLE_SHARE:.0%}: check the photo volume before the census")
     # A device with any test-only photo (Photography Blog) is held out whole, so that no camera
-    # model is on both sides.
+    # model is on both sides. The exclusions of AFTER_SPLIT come after this.
     test_only = {x["device"] for x in found if not x["train_ok"] and not x["reason"] and x["group"] == "primary"}
     with open(a.out + ".part", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=fields)
@@ -310,7 +348,7 @@ def main():
             if x["split"] == "train" and not training_eligible(x):
                 x["split"], x["reason"] = "excluded", "training-restriction"
             # A photo too small for one whole 64 x 64-block window cannot be scored: out before stego.
-            if x["width"] != "" and min(x["width"], x["height"]) < 512:
+            if x["split"] != "excluded" and x["width"] != "" and min(x["width"], x["height"]) < 512:
                 x["split"], x["reason"] = "excluded", "small"
         # Scene twins: a group of near-identical photos (scenes.py) whose members fall into different
         # parts (training, A, B, test), or onto different devices of the training part, is quarantined
@@ -361,24 +399,7 @@ def main():
                 for p in g:
                     if p in by_path:
                         by_path[p]["scene"] = key
-        # A test photo that a detector of an earlier experiment or a rehearsal has seen (exposed.json, from
-        # the registers of rehearsal/qa-exposure) leaves the test, and so does every test photo of its
-        # scene group (protocol, section 5.2). Photos of other parts stay: training on them harms no test.
-        exposed = 0
-        if a.exposed:
-            digests = read_json(a.photo_digests) if a.photo_digests else {}
-            sources = ([json.loads(line) for line in read_lines(a.source_list) if line.strip()]
-                       if a.source_list else rows)
-            seen = exposed_paths(sources, read_json(a.exposed)["photos"], digests)
-            in_test = {x["path"] for x in found if x["split"] != "excluded" and part_of(x["split"], x["device"]) == "test"}
-            out = seen & in_test
-            for g in groups:
-                if seen.intersection(g):
-                    out |= set(g) & in_test
-            for p in out:
-                by_path[p]["reason"] = "detector-contact" if p in seen else "scene-of-detector-contact"
-                by_path[p]["split"] = "excluded"
-            exposed = len(out)
+        exposed = exposure_exclusions(a, rows, found, groups, by_path) if a.exposed else 0
         for x in found:
             w.writerow(x)
     done = len(found)

@@ -66,6 +66,10 @@ with (work / "census.csv").open("w") as f:
     writer = csv.DictWriter(f, fieldnames=rows[0].keys())
     writer.writeheader()
     writer.writerows(rows)
+# The partition settings the census was cut with, as the CPU stage records them; the seal compares them with
+# every training run's.
+(work / "census-partition.json").write_text(json.dumps(
+    {k: os.environ[k] for k in ("REHEARSAL_VAL_DEVICES", "REHEARSAL_VAL_HALVES") if k in os.environ}, sort_keys=True))
 run("scenes.py", "--list", work/"roster.jsonl", "--photos", photos, "--out", work/"scenes.json", "--jobs", 1)
 run("make_stego.py", "--census", work/"census.csv", "--photos", photos, "--work", work, "--variants", work/"variants.json", "--lab", lab, "--jobs", 1)
 written = {(r["path"], r["variant"]): r for r in map(json.loads, (work/"stego.jsonl").read_text().splitlines())}
