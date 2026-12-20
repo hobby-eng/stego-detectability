@@ -184,11 +184,15 @@ fn run() -> Result<(), Box<dyn Error>> {
         decoy_ok,
         editable_kept
     );
-    fs::write(
-        out_y,
-        y.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>(),
+    let written = |name: &str, path: &Path, bytes: &[u8]| -> Result<(), Box<dyn Error>> {
+        fs::write(path, bytes).map_err(|error| format!("{name} {}: {error}", path.display()).into())
+    };
+    written(
+        "OUT_Y.bin",
+        Path::new(out_y),
+        &y.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>(),
     )?;
-    fs::write(out_map, &map)?;
+    written("OUT_MAP.bin", Path::new(out_map), &map)?;
     if !(real_ok && decoy_ok && editable_kept) {
         return Err("readback failed".into());
     }

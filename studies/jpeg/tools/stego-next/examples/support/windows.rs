@@ -37,15 +37,18 @@ pub fn window_corners(text: &str, h: usize, w: usize) -> Res<Vec<(usize, usize)>
     let most = rows.saturating_mul(cols);
     let mut places = Vec::new();
     for (index, line) in text.lines().enumerate() {
-        let fields: Vec<&str> = line.split_whitespace().collect();
+        // The fields are taken one by one and the rest only counted, so that a long malformed
+        // line costs no memory beyond itself.
+        let mut fields = line.split_whitespace();
         let number = index + 1;
-        let (row, col) = match fields.as_slice() {
-            [] => continue,
-            [row, col] => (*row, *col),
-            _ => {
+        let (row, col) = match (fields.next(), fields.next(), fields.next()) {
+            (None, ..) => continue,
+            (Some(row), Some(col), None) => (row, col),
+            (_, second, third) => {
+                let count = 1 + usize::from(second.is_some()) + usize::from(third.is_some());
                 return Err(format!(
                     "line {number}: expected two numbers, ROW COL, not {}",
-                    fields.len()
+                    count + fields.count()
                 )
                 .into());
             }
@@ -115,6 +118,12 @@ mod tests {
         assert_eq!(
             error("\n5\n", 528, 520),
             "line 2: expected two numbers, ROW COL, not 1"
+        );
+        // A long line is counted, not collected.
+        let long = "0 ".repeat(100_000);
+        assert_eq!(
+            error(&long, 528, 520),
+            "line 1: expected two numbers, ROW COL, not 100000"
         );
         assert_eq!(
             error("x 0\n", 528, 520),

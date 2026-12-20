@@ -563,9 +563,12 @@ def requeue_or_fail(indexes, attempts, limit):
 
 
 def end_overdue(active, started, now, limit):
-    """Stops the jobs of `active` running longer than `limit` seconds at `now`
-    and returns their case indexes; `active` keeps the others."""
-    overdue = [item for item in active if now - started[item[0]] > limit]
+    """Stops the jobs of `active` still running longer than `limit` seconds at
+    `now` and returns their case indexes; `active` keeps the others. A job that
+    has exited is not overdue, however late the pass sees it: the caller records
+    it by its exit status."""
+    overdue = [item for item in active
+               if now - started[item[0]] > limit and item[1].poll() is None]
     if overdue:
         stop_jobs(overdue)
         active[:] = [item for item in active if item not in overdue]
@@ -659,11 +662,8 @@ def supervise(args, manifest, cancelled):
                     active.clear()
                 time.sleep(5)
                 continue
-            for index in end_overdue(active, started, time.monotonic(),
-                                     args.case_seconds):
-                failed.append(index)
-                reasons[index] = f"exceeded {args.case_seconds} s"
-                print(f"case {index}: failed, {reasons[index]}", flush=True)
+            # Exits first: a job that ended within its limit is recorded by its
+            # exit status, however late this pass comes.
             for item in active[:]:
                 index, job, peak, log = item
                 code = job.poll()
@@ -674,6 +674,11 @@ def supervise(args, manifest, cancelled):
                         reasons[index] = f"exit {code}"
                     active.remove(item)
                     print(f"case {index}: exit {code}", flush=True)
+            for index in end_overdue(active, started, time.monotonic(),
+                                     args.case_seconds):
+                failed.append(index)
+                reasons[index] = f"exceeded {args.case_seconds} s"
+                print(f"case {index}: failed, {reasons[index]}", flush=True)
             while pending and len(active) < args.jobs:
                 if cancelled[0] is not None:
                     return 128 + cancelled[0]

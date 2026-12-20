@@ -47,6 +47,11 @@ mod support {
 use support::args::{arguments, exit, parse};
 use support::input::{coefficient_count, read};
 
+/// An error about `path`, given as `name`: every message names the file it is about.
+fn at(name: &str, path: &Path, error: impl std::fmt::Display) -> Box<dyn Error> {
+    format!("{name} {}: {error}", path.display()).into()
+}
+
 /// An int16 NPY file of `shape` (`count` values), refused before reading when its size cannot be
 /// the values plus a header.
 fn read_npy_i16(path: &Path, shape: &[usize], count: usize) -> Result<Vec<i16>, Box<dyn Error>> {
@@ -76,12 +81,13 @@ fn write_npy_i32(path: &Path, values: &[i32]) -> Result<(), Box<dyn Error>> {
     let mut file = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
-        .open(&temporary)?;
+        .open(&temporary)
+        .map_err(|error| at("output", &temporary, error))?;
     let result = file.write_all(&out);
     drop(file);
     if let Err(error) = result.and_then(|()| fs::rename(&temporary, path)) {
         let _ = fs::remove_file(&temporary);
-        return Err(error.into());
+        return Err(at("output", path, error));
     }
     Ok(())
 }
@@ -106,8 +112,14 @@ fn bits(count: usize, seed: u64) -> Vec<u8> {
 }
 
 fn plane_of(data: &Path, tile: &str) -> Result<DctPlane, Box<dyn Error>> {
-    let raw_file = data.join(format!("{tile}.npy")).canonicalize()?;
-    let table_file = data.join(format!("{tile}.qt.npy")).canonicalize()?;
+    let raw_file = data.join(format!("{tile}.npy"));
+    let raw_file = raw_file
+        .canonicalize()
+        .map_err(|error| at("NPY tile", &raw_file, error))?;
+    let table_file = data.join(format!("{tile}.qt.npy"));
+    let table_file = table_file
+        .canonicalize()
+        .map_err(|error| at("NPY table", &table_file, error))?;
     if raw_file.parent() != Some(data) || table_file.parent() != Some(data) {
         return Err("tile input escapes the tile directory".into());
     }
@@ -216,7 +228,7 @@ fn completed_output(path: &Path) -> Result<bool, Box<dyn Error>> {
         Ok(meta) if meta.is_file() => Ok(true),
         Ok(_) => Err(format!("{}: expected a regular output file", path.display()).into()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
-        Err(error) => Err(error.into()),
+        Err(error) => Err(at("output", path, error)),
     }
 }
 
@@ -269,13 +281,18 @@ fn run() -> Result<(), Box<dyn Error>> {
     if !tiles.clone().all(valid_tile) {
         return Err("invalid tile name".into());
     }
-    let data = data.canonicalize()?;
-    let tile_root = data.join("tiles").canonicalize()?;
+    let data = data
+        .canonicalize()
+        .map_err(|error| at("DATA", data, error))?;
+    let tile_root = data.join("tiles");
+    let tile_root = tile_root
+        .canonicalize()
+        .map_err(|error| at("DATA tiles folder", &tile_root, error))?;
     if tile_root.parent() != Some(data.as_path()) {
         return Err("tile directory escapes the data directory".into());
     }
-    fs::create_dir_all(out)?;
-    let out = out.canonicalize()?;
+    fs::create_dir_all(out).map_err(|error| at("OUT", out, error))?;
+    let out = out.canonicalize().map_err(|error| at("OUT", out, error))?;
     let mut done = 0_usize;
     for tile in tiles {
         let plane = plane_of(&tile_root, tile)?;
@@ -288,8 +305,11 @@ fn run() -> Result<(), Box<dyn Error>> {
         for method in &methods {
             for &payload in &payloads {
                 let folder = out.join(format!("{method}-{payload}"));
-                fs::create_dir_all(&folder)?;
-                if folder.canonicalize()? != folder {
+                fs::create_dir_all(&folder).map_err(|error| at("OUT folder", &folder, error))?;
+                let resolved = folder
+                    .canonicalize()
+                    .map_err(|error| at("OUT folder", &folder, error))?;
+                if resolved != folder {
                     return Err("result directory is a symbolic link".into());
                 }
                 let target = folder.join(format!("{tile}.npy"));
@@ -315,8 +335,10 @@ fn run() -> Result<(), Box<dyn Error>> {
                         let mut file = fs::OpenOptions::new()
                             .write(true)
                             .create_new(true)
-                            .open(refused)?;
-                        writeln!(file, "{error}")?;
+                            .open(&refused)
+                            .map_err(|error| at("refusal", &refused, error))?;
+                        writeln!(file, "{error}")
+                            .map_err(|error| at("refusal", &refused, error))?;
                     }
                 }
             }

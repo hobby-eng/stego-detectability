@@ -114,6 +114,22 @@ class LimitTests(unittest.TestCase):
             finally:
                 comparison.stop_jobs(active)
 
+    def test_a_case_that_exited_within_its_limit_is_not_overdue(self):
+        scratch = comparison.ROOT / "target/jmipod-checkpoint-tests"
+        scratch.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as folder:
+            log = (Path(folder) / "7.log").open("w")
+            job = subprocess.Popen([sys.executable, "-c", "pass"], stdout=log, stderr=log,
+                                   start_new_session=True)
+            job.wait()
+            active = [(7, job, 0, log)]
+            try:
+                # The pass comes long after the limit, but the job ended before it.
+                self.assertEqual(comparison.end_overdue(active, {7: 0.0}, 100.0, 10), [])
+                self.assertEqual([item[0] for item in active], [7])
+            finally:
+                comparison.stop_jobs(active)
+
 
 class CheckpointTests(unittest.TestCase):
     def setUp(self):

@@ -205,7 +205,7 @@ fn errors_state_their_condition() {
         (StcError::Capacity, "message exceeds cover capacity"),
         (
             StcError::Infeasible,
-            "no feasible assignment for the message",
+            "the coder found no assignment for the message",
         ),
         (StcError::Input, "invalid STC parameters or input"),
         (StcError::Memory, "not enough memory for the STC path table"),

@@ -35,7 +35,11 @@ const MAX_HEIGHT: usize = 16;
 pub enum StcError {
     /// More message bits than the cover can carry.
     Capacity,
-    /// No assignment of the changeable elements produces the message (too many wet elements).
+    /// The coder found no assignment of the changeable elements that produces the message (too
+    /// many wet elements). From the binary coder, and from the ternary coder on a cover of at
+    /// most 16 elements, this is proved: no such assignment exists. On a larger ternary cover it
+    /// means only that the coder's attempts failed ([`ternary_embed_split`]); another seed or
+    /// split may succeed.
     Infeasible,
     /// Inputs have mismatched lengths, an invalid code or invalid costs.
     Input,
@@ -50,7 +54,7 @@ impl std::fmt::Display for StcError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
             Self::Capacity => "message exceeds cover capacity",
-            Self::Infeasible => "no feasible assignment for the message",
+            Self::Infeasible => "the coder found no assignment for the message",
             Self::Input => "invalid STC parameters or input",
             Self::Memory => "not enough memory for the STC path table",
             Self::Range => "the Lagrange multiplier exceeds the range of f64",
