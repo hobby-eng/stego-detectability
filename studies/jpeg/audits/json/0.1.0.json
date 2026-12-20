@@ -46737,14 +46737,15 @@
     {
       "id": "AUD-020-SEC002",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "Digest-less downloads are decoded with no bound on their declared frame size",
       "foundIn": {
         "auditId": "AUD-020",
         "commit": "aa81b0c3c6de52f78d38e3a3ab794b3daa22b26f"
       },
       "fixCommits": [
-        "231da4ec34ad4af07c1171538f917389d769724d"
+        "231da4ec34ad4af07c1171538f917389d769724d",
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
       ],
       "verificationCommit": null,
       "evidence": "AUD-020 harness `study_checks.py` `PhotoChecks.test_a_declared_frame_size_is_bounded_before_the_decode`; local probe `probes/acquisition/probe_jpeg_bomb.py`; AUD-022 (reopened): A plain header over 220 million pixels is refused before any decode, but a stuffed zero (`FF 00`) before the header segments hides the real frame from the walk: a 3,977-byte file passes `frame_problem` as 64 × 48, the decode child reaches 823 MB for its hidden 20,000 × 20,000 frame and `scenes.phash` 803 MiB (`run_probes.sh`, `rerun-acq-jpeg-walker.log`). The child's 4 GiB address-space limit still bounds it.",
@@ -46853,14 +46854,15 @@
     {
       "id": "AUD-020-SEC009",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The external control's downloads resume partial files and read archive members whole",
       "foundIn": {
         "auditId": "AUD-020",
         "commit": "aa81b0c3c6de52f78d38e3a3ab794b3daa22b26f"
       },
       "fixCommits": [
-        "231da4ec34ad4af07c1171538f917389d769724d"
+        "231da4ec34ad4af07c1171538f917389d769724d",
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
       ],
       "verificationCommit": null,
       "evidence": "Source review; local reviewer report `probes/scoring.md`; AUD-022 (reopened): A first download sets an existing file aside and members are bounded by their declared size, but `z.read(m)` inflates a BOSSbase member declared as 1,000 bytes to 400 MiB before its CRC is refused, and tarfile reads a 400 MiB pax header of a BOWS2 `.tar.gz` whole: 838 MiB and 552 MiB peaks from archives of about 400 kB (`run_probes.sh`, `rerun-acq-control-archives.log`).",
@@ -46897,7 +46899,8 @@
         "commit": "aa81b0c3c6de52f78d38e3a3ab794b3daa22b26f"
       },
       "fixCommits": [
-        "231da4ec34ad4af07c1171538f917389d769724d"
+        "231da4ec34ad4af07c1171538f917389d769724d",
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
       ],
       "verificationCommit": null,
       "evidence": "Local probe `probes/decision/probes/p03_summary_rule.py`; AUD-022 (fixed): The six edited summaries of AUD-020 are refused and the finalists are recomputed from the rows, but the required verification's other half fails: a summary `screen.py` writes when the Mode 2 null test lacks support is refused as a whole (AUD-022-FUN001).",
@@ -47166,14 +47169,15 @@
     {
       "id": "AUD-020-FUN007",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "A malformed result in a writer group turns the group's valid results into errors",
       "foundIn": {
         "auditId": "AUD-020",
         "commit": "aa81b0c3c6de52f78d38e3a3ab794b3daa22b26f"
       },
       "fixCommits": [
-        "231da4ec34ad4af07c1171538f917389d769724d"
+        "231da4ec34ad4af07c1171538f917389d769724d",
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
       ],
       "verificationCommit": null,
       "evidence": "AUD-020 harness `study_checks.py` `WriterChecks.test_a_malformed_result_in_a_group_keeps_the_earlier_valid_result`; local probe `probes/training/probe_group_discard/run_probe.py`; AUD-022 (reopened): Framing and map size are checked before parsing and malformed results are recorded per variant, but an `OSError` (other than ENOSPC) in a later variant's save step still turns the earlier variant's valid result into an error, its files kept and the plan check passing, the case the finding's impact names (`run_probes.sh`, `rerun-ops-fun007-oserror.log`).",
@@ -47216,14 +47220,15 @@
     {
       "id": "AUD-020-FUN010",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "A calibrated export can score held-out test photos as fixtures before the confirmation",
       "foundIn": {
         "auditId": "AUD-020",
         "commit": "aa81b0c3c6de52f78d38e3a3ab794b3daa22b26f"
       },
       "fixCommits": [
-        "231da4ec34ad4af07c1171538f917389d769724d"
+        "231da4ec34ad4af07c1171538f917389d769724d",
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
       ],
       "verificationCommit": null,
       "evidence": "Source review; AUD-022 (reopened): A calibrated export needs the work folder and refuses a held-out test photo by path or digest, but with `--uncalibrated` and no `--work` the held-out set is empty, so a test photo named as a fixture is scored and exported (`export_model.py:243`, by reading).",
@@ -47297,14 +47302,15 @@
     {
       "id": "AUD-020-FUN015",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "`null_net.py` reports evidence errors as a failed null test",
       "foundIn": {
         "auditId": "AUD-020",
         "commit": "aa81b0c3c6de52f78d38e3a3ab794b3daa22b26f"
       },
       "fixCommits": [
-        "231da4ec34ad4af07c1171538f917389d769724d"
+        "231da4ec34ad4af07c1171538f917389d769724d",
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
       ],
       "verificationCommit": null,
       "evidence": "Source review; AUD-022 (reopened): Too few pairs exit 2 and unbound evidence exits 3, but conflicting score rows, a receipt without `stats`, a census without its band column and a missing `families.json` still exit 1, which the GPU stage reports as a failed null test (`run_probes.sh`, `rerun-decision-p07_null_exit.log`).",
@@ -47313,14 +47319,15 @@
     {
       "id": "AUD-020-FUN016",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The public summary drops why nothing was admitted",
       "foundIn": {
         "auditId": "AUD-020",
         "commit": "aa81b0c3c6de52f78d38e3a3ab794b3daa22b26f"
       },
       "fixCommits": [
-        "231da4ec34ad4af07c1171538f917389d769724d"
+        "231da4ec34ad4af07c1171538f917389d769724d",
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
       ],
       "verificationCommit": null,
       "evidence": "Local probe `probes/scoring/probes/p6_public_reasons.sh`; AUD-022 (reopened): The empty plan now publishes its reasons, but the finding's own two cases, a null-test failure and a power shortfall in a non-empty plan, both publish the reason `not-admitted` and no note (`run_probes.sh`, `rerun-report-p1-public-reasons.log`).",
@@ -47377,14 +47384,15 @@
     {
       "id": "AUD-020-BLD001",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "The package identity check can be skipped and does not cover what runs",
       "foundIn": {
         "auditId": "AUD-020",
         "commit": "aa81b0c3c6de52f78d38e3a3ab794b3daa22b26f"
       },
       "fixCommits": [
-        "231da4ec34ad4af07c1171538f917389d769724d"
+        "231da4ec34ad4af07c1171538f917389d769724d",
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
       ],
       "verificationCommit": null,
       "evidence": "AUD-020 harness `study_checks.py` `PackageChecks.test_a_stage_refuses_to_run_without_its_identity_file`, `test_a_stage_refuses_files_outside_the_package_manifest`; local probes `probes/orchestration/probes/p1_identity.sh`, `p1b_shadow.sh`; AUD-022 (reopened): With `EXPECTED_PACK_IDENTITY` set the runner refuses a folder without `PACK-IDENTITY` or with an unlisted entry, and every Python call has `-I`, but `train.py` still runs a `jpeglib.py` planted in its folder, because modules it imports put the folder first again before `windows.py` imports jpeglib (`run_probes.sh`, `rerun-ops-train-shadow.log`).",
@@ -47396,14 +47404,15 @@
     {
       "id": "AUD-020-BLD002",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "Leftover processes outlive a stage attempt and keep its locks",
       "foundIn": {
         "auditId": "AUD-020",
         "commit": "aa81b0c3c6de52f78d38e3a3ab794b3daa22b26f"
       },
       "fixCommits": [
-        "231da4ec34ad4af07c1171538f917389d769724d"
+        "231da4ec34ad4af07c1171538f917389d769724d",
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
       ],
       "verificationCommit": null,
       "evidence": "Local probe `probes/orchestration/probes/p8_leftovers.sh`; AUD-022 (reopened): The runner stops its own and every registered process group before deleting their records, but a `timeout` inside a stage (`screen_gpu.sh:58`) runs in a group no record names: it outlives the stopped attempt and holds the runner lock, so a new runner exits 7 (`run_probes.sh`, `rerun-ops-timeout-group.log`).",
@@ -47478,14 +47487,15 @@
     {
       "id": "AUD-020-DOC001",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "Repository text names an agent or a session as the source of work",
       "foundIn": {
         "auditId": "AUD-020",
         "commit": "aa81b0c3c6de52f78d38e3a3ab794b3daa22b26f"
       },
       "fixCommits": [
-        "231da4ec34ad4af07c1171538f917389d769724d"
+        "231da4ec34ad4af07c1171538f917389d769724d",
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
       ],
       "verificationCommit": null,
       "evidence": "Source review; AUD-022 (reopened): The named sentences of `PROTOCOL.md` and `TESTS.md` are reworded, but the fix adds `TODO.md:55-56`, which names an agent as the one to assess the control's thresholds, and `CHANGES.md:343`, which names the owner's computer or decision.",
@@ -47496,14 +47506,15 @@
     {
       "id": "AUD-020-DOC002",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "Stale texts invite deleting writer outputs that resume and assessment read",
       "foundIn": {
         "auditId": "AUD-020",
         "commit": "aa81b0c3c6de52f78d38e3a3ab794b3daa22b26f"
       },
       "fixCommits": [
-        "231da4ec34ad4af07c1171538f917389d769724d"
+        "231da4ec34ad4af07c1171538f917389d769724d",
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
       ],
       "verificationCommit": null,
       "evidence": "Local probe `probes/training/probe_deleted_changes/run_probe.py`; AUD-022 (reopened): `screen.py`, the CPU stage's header and `import_share.py` are corrected, but `cpu_stage.sh:633-634` still says the change lists \"are not needed again\" and `RUNPOD.md:60-61` that they \"are deleted after feature extraction\".",
@@ -47546,14 +47557,15 @@
     {
       "id": "AUD-020-DOC005",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The finalist comparison in the report omits per-method coverage",
       "foundIn": {
         "auditId": "AUD-020",
         "commit": "aa81b0c3c6de52f78d38e3a3ab794b3daa22b26f"
       },
       "fixCommits": [
-        "231da4ec34ad4af07c1171538f917389d769724d"
+        "231da4ec34ad4af07c1171538f917389d769724d",
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
       ],
       "verificationCommit": null,
       "evidence": "Local probe `probes/scoring/probes/p5_run.sh`; AUD-022 (reopened): Omitted cells are listed with a reason, but the three coverage columns use three bases: assigned photos of the writer plan, scored photos of the one-per-scene cohort, and refusals printed as a share of the cohort under a header that describes photos; a finalist with every cohort photo scored reads `60; 40` (`run_probes.sh`, `rerun-report-p4-comparison.log`).",
@@ -47648,14 +47660,15 @@
     {
       "id": "AUD-020-ARC003",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The report modules keep dead and duplicated copies of the study's rules",
       "foundIn": {
         "auditId": "AUD-020",
         "commit": "aa81b0c3c6de52f78d38e3a3ab794b3daa22b26f"
       },
       "fixCommits": [
-        "231da4ec34ad4af07c1171538f917389d769724d"
+        "231da4ec34ad4af07c1171538f917389d769724d",
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
       ],
       "verificationCommit": null,
       "evidence": "Source review; AUD-022 (reopened): `report.choose_pool` and `report.denominators` are gone and the report takes the writer plan, `FA` and `SIDE` from their modules, but `report.py:24-25` still copies `FALSE_ALARMS` and `MIN_B_PHOTOS, MIN_B_DEVICES = 1000, 30` (also at `parts.py:68`): the required \"no copy remains\" fails.",
@@ -47696,14 +47709,15 @@
     {
       "id": "AUD-021-SEC001",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "The study's Pillow 12.1.1 has a known JPEG heap overflow on the path that decodes every used photo, with the pixel limit off",
       "foundIn": {
         "auditId": "AUD-021",
         "commit": "4c1d0aa18e3dfcdacfb9979638e415b89bb110b9"
       },
       "fixCommits": [
-        "231da4ec34ad4af07c1171538f917389d769724d"
+        "231da4ec34ad4af07c1171538f917389d769724d",
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
       ],
       "verificationCommit": null,
       "evidence": "AUD-021 harness `study_checks.py` `EnvironmentChecks.test_photo_decoding_keeps_pillows_limits_on_a_fixed_pillow`; local `pip-audit-smoke-lock.log`, `pip-audit-smoke-lock.json`, `pip-audit-smoke-env.log`; AUD-022 (reopened): Pillow 13.0.0 or later is required at every decode site and pinned with its hashes, which closes the 98 advisories AUD-021 listed for 12.1.1, and a plain SOF3 file is refused; but a lossless SOF3 frame hidden behind a stuffed zero passes the frame check and reaches Pillow on the scene-hash path (as AUD-020-SEC002), and pip-audit was not run (it needs the network).",
@@ -47715,14 +47729,15 @@
     {
       "id": "AUD-021-SEC002",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "Archive member names and the pod's stage state reach the laptop's terminal unfiltered",
       "foundIn": {
         "auditId": "AUD-021",
         "commit": "4c1d0aa18e3dfcdacfb9979638e415b89bb110b9"
       },
       "fixCommits": [
-        "231da4ec34ad4af07c1171538f917389d769724d"
+        "231da4ec34ad4af07c1171538f917389d769724d",
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
       ],
       "verificationCommit": null,
       "evidence": "AUD-021 harness `study_checks.py` `OperationChecks.test_archive_text_reaches_the_terminal_without_control_characters`; local `verify-variants-p01.log`, `verify-variants-p02.log`; AUD-022 (reopened): Archive names and pod states reach the terminal escaped, but `from_pod` keeps line breaks, so a line the pod writes to standard error appears in `fetch_loop.sh`'s own format on the terminal and in `fetch.log` (`run_probes.sh`, `rerun-acq-pod-stderr.log`).",
@@ -47733,14 +47748,15 @@
     {
       "id": "AUD-021-SEC003",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The laptop's status polls read the pod's whole reply into memory",
       "foundIn": {
         "auditId": "AUD-021",
         "commit": "4c1d0aa18e3dfcdacfb9979638e415b89bb110b9"
       },
       "fixCommits": [
-        "231da4ec34ad4af07c1171538f917389d769724d"
+        "231da4ec34ad4af07c1171538f917389d769724d",
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
       ],
       "verificationCommit": null,
       "evidence": "Local `verify-variants-p05.log`; AUD-022 (reopened): The polls are bounded (256 bytes, 256 KiB, 1 MiB), but the archive's receipt copied by `scp` is read whole into a shell variable and the Vast manifest reply is stored, read by `awk` and copied without a bound: a 100 MiB reply is acknowledged and kept twice (`run_probes.sh`, `reviews/acquisition/logs/probe_N3_fetch_results_unbounded.log`).",
@@ -47820,14 +47836,15 @@
     {
       "id": "AUD-021-API005",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The Rust programs' errors do not name the input that failed",
       "foundIn": {
         "auditId": "AUD-021",
         "commit": "4c1d0aa18e3dfcdacfb9979638e415b89bb110b9"
       },
       "fixCommits": [
-        "6dc894c82905b813f514aad444b91eec18e66041"
+        "6dc894c82905b813f514aad444b91eec18e66041",
+        "c450ea12daf3264cd3eb71fbbdf0e37c1ac4e57d"
       ],
       "verificationCommit": null,
       "evidence": "Local `verify-rustapi-ra3-messages.log`, `reviews/rustapi.md` (RA-3); AUD-022 (reopened): The cases the finding lists name their argument or file with sizes, but `tile_embed` (a missing DATA folder or tile) and `two_records` (an output in a missing folder) still print `No such file or directory (os error 2)` without argument or path (`reviews/rust/logs/probe-messages-variants.log`); a malformed corners line can now abort instead of exiting 1 (AUD-022-API001).",
@@ -48095,14 +48112,15 @@
     {
       "id": "AUD-021-FUN009",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "An RGB-coded JPEG passes the census and the writer as a luminance photo",
       "foundIn": {
         "auditId": "AUD-021",
         "commit": "4c1d0aa18e3dfcdacfb9979638e415b89bb110b9"
       },
       "fixCommits": [
-        "231da4ec34ad4af07c1171538f917389d769724d"
+        "231da4ec34ad4af07c1171538f917389d769724d",
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
       ],
       "verificationCommit": null,
       "evidence": "AUD-021 harness `study_checks.py` `CensusChecks.test_an_rgb_coded_jpeg_is_excluded`; local `verify-units-c1-rgb.log`; AUD-022 (reopened): The finding's RGB file (Adobe transform 0, ids R, G, B) is excluded by the census and refused by the writer, but the same file with a JFIF APP0 is a training photo for the census, while the writer refuses it (`run_probes.sh`, `rerun-acq-census-rgb.log`).",
@@ -48263,14 +48281,15 @@
     {
       "id": "AUD-021-DOC003",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "Decision constants and tie rules are in the code but not in the protocol",
       "foundIn": {
         "auditId": "AUD-021",
         "commit": "4c1d0aa18e3dfcdacfb9979638e415b89bb110b9"
       },
       "fixCommits": [
-        "231da4ec34ad4af07c1171538f917389d769724d"
+        "231da4ec34ad4af07c1171538f917389d769724d",
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
       ],
       "verificationCommit": null,
       "evidence": "Source review; local `reviews/protocol.md` (reverse table); AUD-022 (reopened): The implementation note registers every item the finding names, but says that \"a study bound of zero width counts as a ratio of 10\", while `admit.py:633` counts 10 only when the bound misses the truth and 0 when it covers it.",
@@ -48366,13 +48385,15 @@
     {
       "id": "AUD-022-FUN001",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "A Mode 2 null-test row without an outcome makes the whole screening summary no decision",
       "foundIn": {
         "auditId": "AUD-022",
         "commit": "fc245a351c00dfd3fb76c8701c375caeb1267d19"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
+      ],
       "verificationCommit": null,
       "evidence": "Local `reviews/decision/probes/p12_null_row_outcome/`, `rerun-decision-p12_null_row_outcome.log` (AUD-022)",
       "relatedIds": [
@@ -48382,13 +48403,15 @@
     {
       "id": "AUD-022-FUN002",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "The heat guard moves its command out of the caller's cgroup, so the caller's memory limit and freeze no longer apply",
       "foundIn": {
         "auditId": "AUD-022",
         "commit": "fc245a351c00dfd3fb76c8701c375caeb1267d19"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
+      ],
       "verificationCommit": null,
       "evidence": "Local `reviews/operations/probes/guard/`, `rerun-ops-guard-caller-limits.log` (AUD-022)",
       "relatedIds": [
@@ -48398,13 +48421,15 @@
     {
       "id": "AUD-022-FUN003",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "Sealed records other than the development record and the screening summary are replaced without the records lock, the freeze check or a whole-file write",
       "foundIn": {
         "auditId": "AUD-022",
         "commit": "fc245a351c00dfd3fb76c8701c375caeb1267d19"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
+      ],
       "verificationCommit": null,
       "evidence": "Local `reviews/decision/probes/p06_sealed_records/`, `rerun-decision-p06_sealed_records.log` (AUD-022)",
       "relatedIds": [
@@ -48415,13 +48440,15 @@
     {
       "id": "AUD-022-FUN004",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The seal compares the partition settings of the planned models' runs only",
       "foundIn": {
         "auditId": "AUD-022",
         "commit": "fc245a351c00dfd3fb76c8701c375caeb1267d19"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
+      ],
       "verificationCommit": null,
       "evidence": "Local `reviews/decision/probes/p10_seal_partition/`, `rerun-decision-p10_seal_partition.log` (AUD-022)",
       "relatedIds": [
@@ -48431,13 +48458,15 @@
     {
       "id": "AUD-022-FUN005",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The eligibility table counts the exclusions of a device held out for the test under training when none of its photos is left in the test",
       "foundIn": {
         "auditId": "AUD-022",
         "commit": "fc245a351c00dfd3fb76c8701c375caeb1267d19"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
+      ],
       "verificationCommit": null,
       "evidence": "Local `reviews/report/probes/p6_eligibility_parts/`, `rerun-report-p6-eligibility.log` (AUD-022)",
       "relatedIds": [
@@ -48447,13 +48476,15 @@
     {
       "id": "AUD-022-FUN006",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "A digest-less photo kept from an earlier acquisition that fails the strict decode check stays on the volume and stops the receipt step",
       "foundIn": {
         "auditId": "AUD-022",
         "commit": "fc245a351c00dfd3fb76c8701c375caeb1267d19"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
+      ],
       "verificationCommit": null,
       "evidence": "Local `rerun-acq-stale-photo.log`, `reviews/acquisition/probes/stale/` (AUD-022)",
       "relatedIds": [
@@ -48463,13 +48494,15 @@
     {
       "id": "AUD-022-API001",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "`sca_dctr` collects every field of a corners line before counting them, so a malformed line within the size bound aborts under a memory limit",
       "foundIn": {
         "auditId": "AUD-022",
         "commit": "fc245a351c00dfd3fb76c8701c375caeb1267d19"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "c450ea12daf3264cd3eb71fbbdf0e37c1ac4e57d"
+      ],
       "verificationCommit": null,
       "evidence": "Local `nf1-sca-long-line-fixed.log`, `nf1-sca-long-line-base.log`, `reviews/rust/logs/probe-sca-longline.log` (AUD-022)",
       "relatedIds": [
@@ -48480,13 +48513,15 @@
     {
       "id": "AUD-022-API002",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The figure index records the tolerance of the reporting machine's rehearsal switch, not the record's",
       "foundIn": {
         "auditId": "AUD-022",
         "commit": "fc245a351c00dfd3fb76c8701c375caeb1267d19"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
+      ],
       "verificationCommit": null,
       "evidence": "Local `reviews/report/probes/p2_synthetic_confirmation/probe.out` (AUD-022)",
       "relatedIds": [
@@ -48496,13 +48531,15 @@
     {
       "id": "AUD-022-BLD001",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The J-MiPOD comparison records a case that finished within its time limit as overdue",
       "foundIn": {
         "auditId": "AUD-022",
         "commit": "fc245a351c00dfd3fb76c8701c375caeb1267d19"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "c450ea12daf3264cd3eb71fbbdf0e37c1ac4e57d"
+      ],
       "verificationCommit": null,
       "evidence": "Local `nf2-jmipod-overdue.log`, `reviews/rust/logs/probe-jmipod-overdue.log` (AUD-022)",
       "relatedIds": [
@@ -48512,13 +48549,15 @@
     {
       "id": "AUD-022-DOC001",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The AUD-021 harness's adapted mutations no longer apply to the commit it audited, while its README still says they run there",
       "foundIn": {
         "auditId": "AUD-022",
         "commit": "fc245a351c00dfd3fb76c8701c375caeb1267d19"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
+      ],
       "verificationCommit": null,
       "evidence": "Local `h-adapted-checks.log`, `red-aud021-mutants-on-4c1d0aa.log` (AUD-022)",
       "relatedIds": [
@@ -48528,13 +48567,15 @@
     {
       "id": "AUD-022-DOC002",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "`StcError::Infeasible` still promises that no assignment exists, while the ternary coder may refuse above 16 elements after four attempts",
       "foundIn": {
         "auditId": "AUD-022",
         "commit": "fc245a351c00dfd3fb76c8701c375caeb1267d19"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "c450ea12daf3264cd3eb71fbbdf0e37c1ac4e57d"
+      ],
       "verificationCommit": null,
       "evidence": "Source review; `reviews/rust/report.md` (AUD-022)",
       "relatedIds": [
@@ -48544,13 +48585,15 @@
     {
       "id": "AUD-022-DOC003",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The status sections of the repository and JPEG READMEs stop at AUD-017 and AUD-018",
       "foundIn": {
         "auditId": "AUD-022",
         "commit": "fc245a351c00dfd3fb76c8701c375caeb1267d19"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
+      ],
       "verificationCommit": null,
       "evidence": "Source review; `reviews/report/report.md` (AUD-022)",
       "relatedIds": []
@@ -48558,13 +48601,15 @@
     {
       "id": "AUD-022-ARC001",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The fixes push two test modules past 800 lines of code and two `main` functions past 150 without a written exception",
       "foundIn": {
         "auditId": "AUD-022",
         "commit": "fc245a351c00dfd3fb76c8701c375caeb1267d19"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
+      ],
       "verificationCommit": null,
       "evidence": "Local `h-core15-placed.log`, `core15-compare.log`, `aud020-inventory.log` (AUD-022)",
       "relatedIds": [
@@ -48574,13 +48619,15 @@
     {
       "id": "AUD-022-ARC002",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "Seventeen further changes of registered decision rules pass every shipped suite",
       "foundIn": {
         "auditId": "AUD-022",
         "commit": "fc245a351c00dfd3fb76c8701c375caeb1267d19"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "4f7fc7d7191f0193e45196e72f7d97d8df216ee9"
+      ],
       "verificationCommit": null,
       "evidence": "Local `reviews/decision/probes/mutations/`, `reviews/decision/logs/mut-*.log` (AUD-022)",
       "relatedIds": [
