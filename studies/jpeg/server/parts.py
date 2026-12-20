@@ -2,7 +2,9 @@
 training part, the screening photos after the common list, halves A and B (primary clean photos) and
 the test, and of the admission's cohort in A, B and the test (one photo per scene). Exits 3 when the
 cohort's half B is too small to set the 1 % false-alarm threshold (fewer than 1,000 clean photos or
-30 device groups), so that the main stage stops before any stego.
+30 device groups), so that the main stage stops before any stego. Writes the census's eligibility and
+exclusions beside it (census-eligibility.json; eligibility()), which the results archive carries and
+final_report.py publishes (AUD-021-DOC001).
   python3 -I parts.py census.csv
 """
 import collections
@@ -12,7 +14,56 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
 from base import TRAIN_PHOTOS, part_of, representatives, screening_photos, training_list  # noqa: E402
-from logs import read_rows  # noqa: E402
+from logs import read_rows, write_json  # noqa: E402
+
+
+def device_kind(device):
+    """A physical unit a dataset names (vision:, floreview:, csafe:), or a key standing for a camera model."""
+    return "model key" if device.split(":", 1)[0] in ("model", "unknown", "diagnostic") else "physical unit"
+
+
+def eligibility(rows):
+    """What the census admitted and left out, for publication (AUD-021-DOC001): the exclusions by reason with
+    their sets, devices and the part their device belongs to; the scene-quarantine groups with their sizes and
+    composition; and the eligible photos per part and quality band, physical units and model keys counted
+    apart."""
+    from census import held_out
+
+    # A device the census holds out whole for the test: a dataset names it (held_out), it is diagnostic, or
+    # one of its photos may only be tested (Photography Blog, the census's test_only), which shows as a
+    # primary photo of the device in the test. Its excluded photos belong to the test too.
+    tested = {r["device"] for r in rows if r["split"] == "test" and (r.get("group") or "primary") == "primary"}
+
+    def device_part(r):
+        split = "test" if (r["device"] in tested or r.get("group") == "diagnostic"
+                           or held_out(r["device"].removeprefix("diagnostic:"))) else "train"
+        return part_of(split, r["device"])
+    reasons, groups, eligible = {}, {}, {}
+    for r in rows:
+        if r["split"] == "excluded":
+            e = reasons.setdefault(r["reason"] or "unstated", dict(photos=0, sets=collections.Counter(),
+                                                                  parts=collections.Counter(), devices=set()))
+            e["photos"] += 1
+            e["sets"][r["set"]] += 1
+            e["parts"][device_part(r)] += 1
+            e["devices"].add(r["device"])
+            if r["reason"] == "scene-quarantine":
+                g = groups.setdefault(r.get("scene") or r["path"], dict(photos=0, parts=collections.Counter(), devices=set()))
+                g["photos"] += 1
+                g["parts"][device_part(r)] += 1
+                g["devices"].add(r["device"])
+            continue
+        key = (part_of(r["split"], r["device"]), r.get("band") or "?", r.get("group") or "primary")
+        cell = eligible.setdefault(key, dict(photos=0, units=set(), models=set()))
+        cell["photos"] += 1
+        cell["units" if device_kind(r["device"]) == "physical unit" else "models"].add(r["device"])
+    return dict(
+        exclusions={k: dict(photos=v["photos"], devices=len(v["devices"]), sets=dict(v["sets"]), parts=dict(v["parts"]))
+                    for k, v in sorted(reasons.items())},
+        quarantine_groups=[dict(scene=k, photos=v["photos"], devices=len(v["devices"]), parts=dict(v["parts"]))
+                           for k, v in sorted(groups.items())],
+        eligible=[dict(part=k[0], band=k[1], group=k[2], photos=v["photos"], physical_units=len(v["units"]),
+                       model_keys=len(v["models"])) for k, v in sorted(eligible.items())])
 
 MIN_B_PHOTOS, MIN_B_DEVICES = 1000, 30
 
@@ -38,6 +89,7 @@ def main():
         sizes[f"{part} cohort (one photo per scene)"] = dict(photos=len(chosen),
                                                              device_groups=len({r["device"] for r in chosen.values()}))
     print(json.dumps(sizes))
+    write_json(os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), "census-eligibility.json"), eligibility(rows), indent=1)
     b = sizes["B cohort (one photo per scene)"]
     if b["photos"] < MIN_B_PHOTOS or b["device_groups"] < MIN_B_DEVICES:
         print(f"HALF B TOO SMALL for the 1 % threshold: {b['photos']} clean photos (one per scene) and {b['device_groups']} "

@@ -34,6 +34,38 @@ def run_server(script, *args):
     return done
 
 
+def screening_summary(mode1=("grow1", "hfz8"), jmipod="grow1", mode2="grow1,coder=binary", passes=(True, True)):
+    """A screening summary as screen.py writes it, whose finalists follow from its own rows under the rule
+    of section 4.4 (screen_rule.rank): `mode1` the two Mode 1 J-UNIWARD finalists in order (a σ variant
+    as "BASE,sigma=E"), `jmipod` the J-MiPOD finalist's profile, `mode2` the Mode 2 finalist or None,
+    `passes` its null tests at 0.02 and 0.05. Other candidates score lower."""
+    sys.path.insert(0, str(SERVER))
+    from screen_rule import rank
+
+    rows = []
+
+    def add(model, mode, profile, pe, **extra):
+        for load in (0.02, 0.05, 0.1, 0.2):
+            rows.append(dict(name=f"{model}-{profile}-{load}", model=model, mode=mode, profile=profile, load=load,
+                             map=dict(pe=pe), shift_rms=0.1, **extra))
+    for pe, profile in zip((0.45, 0.43), mode1):
+        base, _, sigma = profile.partition(",sigma=")
+        add("juniward", 1, profile, pe, **(dict(sigma_of=base, sigma=int(sigma)) if sigma else {}))
+    for profile in ("frozen1", "keep2", "full"):
+        if profile not in mode1:
+            add("juniward", 1, profile, 0.30)
+    add("jmipod", 1, jmipod, 0.40)
+    add("jmipod", 1, "shrink1", 0.20)
+    nulls = []
+    if mode2:
+        add("juniward", 2, mode2, 0.42)
+        add("juniward", 2, "grow1,coder=binary,loop=8" if mode2 != "grow1,coder=binary,loop=8" else "grow1,coder=binary", 0.30)
+        nulls = [dict(profile=mode2, load=load, passes=ok) for load, ok in zip((0.02, 0.05), passes)]
+    summary = dict(rows=rows, null_test=nulls)
+    rank(summary, None)
+    return summary
+
+
 def main():
     """unittest.main, failing the run on any file left open. Such a file is reported from a finalizer,
     which no test sees: as a warning (the runner shows each once) or, under -W error::ResourceWarning,

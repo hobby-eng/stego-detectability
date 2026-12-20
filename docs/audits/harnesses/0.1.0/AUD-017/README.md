@@ -52,3 +52,7 @@ For the eight passing controls alone, use the same environment:
 Expected: `Ran 8 tests`, `OK`, exit 0. Python can also report unclosed readers in the study code. Counts and decisions are the comparison points; temporary paths, timing, weights and command-log hashes are not portable.
 
 To isolate the single-pair finding, run `"$py" -IB "$audit/study_checks.py" StudyChecks.test_one_pair_cannot_establish_a_family_positive_control`. Expect exit 1 on the reviewed code, one matched pair, `control gate True power True`, three jobs, and a non-informative tied control.
+
+## Changes after the audit
+
+- 18 December 2026: `requirements.txt` pins Pillow 13.0.0 (the CPython 3.14 x86-64 wheels, regular and free-threaded, with their PyPI SHA-256) instead of 12.1.1, which carries 98 known advisories, among them a heap overflow in its JPEG draft path (AUD-021-SEC001). The study code refuses an older Pillow before it opens a photo. Nothing else in this folder changed.

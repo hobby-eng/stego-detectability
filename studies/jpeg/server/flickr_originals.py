@@ -38,7 +38,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
 from fetch_photos import decodes, is_complete_jpeg, original_problem, sha256_of  # noqa: E402
-from source_roster import MANIFESTS, verified_manifest  # noqa: E402
+from source_roster import MANIFESTS, check_paths, verified_manifest  # noqa: E402
 
 LIST = "photos-flickr.jsonl"
 UNPINNED = "flickr_unpinned_sha256"
@@ -101,7 +101,12 @@ def approved(server, lines):
     """Stop unless the lists are those of source-roster.json. The Flickr list may differ from the
     roster's only when it is exactly the list the roster announces as pending: a run that stopped
     after writing the list and before writing the roster that names it. Any other change, such as an
-    edited or removed pin, stops the run before it writes anything."""
+    edited or removed pin, stops the run before it writes anything. Either way every path of the lists
+    must be canonical before anything is staged (AUD-020-SEC006)."""
+    try:
+        check_paths(b"".join(lines))
+    except ValueError as error:
+        raise SystemExit(f"{LIST}: {error}") from None
     try:
         verified_manifest(server)
         return
@@ -230,8 +235,8 @@ def main():
         ap.error(f"--originals {a.originals} is not a folder")
     if a.jobs < 1:
         ap.error("--jobs must be positive")
-    if not shutil.which("djpeg") and importlib.util.find_spec("jpeglib") is None:
-        ap.error("the decoding check needs djpeg or the Python module jpeglib")
+    if importlib.util.find_spec("jpeglib") is None:
+        ap.error("the decoding check needs the Python module jpeglib")
     lines = (a.server / LIST).read_bytes().splitlines(keepends=True)
     approved(a.server, lines)
     out, counts, left_out, files = survey(lines, a.originals, a.jobs)
@@ -240,8 +245,12 @@ def main():
     if a.check:
         return
     a.stage.mkdir(parents=True, exist_ok=True)
-    for source, path, digest in files:
-        stage(source, a.stage / path, digest)
+    root = a.stage.resolve()
+    targets = [(source, (root / path).resolve(), digest) for source, path, digest in files]
+    if outside := [str(t) for _, t, _ in targets if not t.is_relative_to(root)]:
+        raise SystemExit(f"list paths resolve outside --stage {root}: {', '.join(outside[:5])}")
+    for source, target, digest in targets:
+        stage(source, target, digest)
     written = write_lists(a.server, lines, out)
     write_atomic(a.stage / "flickr-originals-report.json", (json.dumps(report, indent=1) + "\n").encode())
     print(f"{len(files)} originals staged in {a.stage}; "

@@ -20,7 +20,7 @@ from base import luma_qt, representatives  # noqa: E402
 from common import SIDE  # noqa: E402
 from score_grid import Judge, chroma_reader, corners, pooled, score_recipe  # noqa: E402
 from windows import chroma_steps  # noqa: E402
-from logs import read_json, read_text  # noqa: E402
+from logs import read_json, read_rows, read_text  # noqa: E402
 
 FORMAT = "stegocode-detector/1"
 PREPARATION = dict(
@@ -107,6 +107,15 @@ def bound_to(work, run, best):
     if os.path.exists(conf) and read_json(conf).get("seal") != sha256(seal):
         return "admit-confirm.json was made for another development seal"
     return None
+
+
+def held_out_photos(work):
+    """{path: SHA-256} of the census's test photos (the digest from photo-digests.json, None without it)."""
+    from base import part_of
+
+    digests = read_json(os.path.join(work, "photo-digests.json")) if os.path.isfile(os.path.join(work, "photo-digests.json")) else {}
+    return {r["path"]: digests.get(r["path"]) for r in read_rows(os.path.join(work, "census.csv"))
+            if part_of(r["split"], r["device"]) == "test"}
 
 
 def main():
@@ -229,6 +238,13 @@ def export(a, result, args, best, decision, final, out):
     if a.fixtures:
         import jpeglib
 
+        # A fixture is a public JPEG: a held-out test photo of this study, named by its path or carrying
+        # its bytes, is refused (AUD-020-FUN010).
+        held = held_out_photos(a.work) if a.work else {}
+        for name in a.fixtures:
+            path = os.path.join(a.photos, name) if a.photos else name
+            if name in held or (held and os.path.isfile(path) and sha256(path) in held.values()):
+                sys.exit(f"{name} is a held-out test photo of this study, not a public fixture: nothing exported")
         for name in a.fixtures:
             path = os.path.join(a.photos, name) if a.photos else name
             jpeg = jpeglib.read_dct(path)

@@ -8,10 +8,11 @@ every judge uses this grid. A window starting off the chroma grid (only the last
 count of a subsampled photo) takes its chroma as the exact slice of the stretched chroma plane. The input
 is the one train.py builds: luminance decompressed without rounding / 64, for a colour judge the two
 chroma layers stretched to that size. Per photo and variant one line: the window scores and their
-pooling (max, mean, mean of the top five). The pooling is chosen later, on half A (report.choose_pool).
+pooling (max, mean, mean of the top five). The pooling is chosen later, on half A (admit.choose_pool).
 
-The test is opened once (protocol 9.3): its photos are scored only with --open-test. A rerun adds only
-what is missing (one line per photo and variant).
+The test is opened once (protocol 9.3): its photos are scored only with --open-test, the cohort's and
+the reported processed and diagnostic photos beside them, whose rows decide nothing (base.scored_photos).
+A rerun adds only what is missing (one line per photo and variant).
 
   python3 -I score_grid.py --work /workspace/real-stego --photos /workspace/photos --census census.csv \
       --run runs/B1-fam-0.05 --variants v1,v2 --parts A,B --out scores/B1-fam-0.05.jsonl [--open-test]
@@ -33,7 +34,7 @@ from logs import (  # noqa: E402
     open_append, read_json, read_jsonl, read_rows, read_text, recover_appended_record, score_rows)
 from workdone import tick  # noqa: E402
 from seal import digest_of, result_digest, test_scopes, training_receipt  # noqa: E402
-from train import chroma_pixels, make_model  # noqa: E402
+from train import make_model  # noqa: E402
 from windows import chroma_steps  # noqa: E402
 
 D_NP = dct_matrix().numpy().astype(np.float64)
@@ -196,8 +197,10 @@ def main():
         if not variants or not set(variants).issubset(scopes):
             ap.error("requested test variants are outside the sealed run plan")
     scenes = os.path.join(a.work, "scenes.json")
-    from base import representatives
-    cohort = representatives(a.census, scenes)
+    # The cohort of each part and, in the test, the reported photos beside it (base.scored_photos), which the
+    # confirmation's receipts expect and no decision reads (AUD-021-FUN011).
+    from base import scored_photos
+    chosen = scored_photos(a.census, scenes)
     receipt_path = os.path.join(a.work, "photo-digests.json")
     corpus = read_json(receipt_path) if os.path.isfile(receipt_path) or "test" in parts else None
     ok = {}
@@ -209,7 +212,7 @@ def main():
         part = part_of(r["split"], r["device"])
         if part == "test" and not any(None in scopes.get(v, ()) or r["band"] in scopes.get(v, ()) for v in variants):
             continue
-        if part in parts and r["path"] in cohort.get(part, {}):
+        if part in parts and r["path"] in chosen.get(part, {}):
             count[part] = count.get(part, 0) + 1
             if not a.limit or count[part] <= a.limit:
                 photos.append((part, r))

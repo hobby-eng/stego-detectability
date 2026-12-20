@@ -2,11 +2,13 @@
 # CPU stage of the real-program steganalysis run (DESIGN.md steps 1-4 and 7), on a CPU-only pod with
 # many cores and the network volume at /workspace. Every step resumes after a stop; rerun the script.
 #   cd /workspace/real-stego-pack && nohup bash cpu_stage.sh > /workspace/cpu_stage.log 2>&1 &
-# Settings: JOBS (default: the pod's vCPUs, at most one per 2 GB of memory), KEEP_STEGO=1 to keep the
-# current program's stego JPEGs (about 650 GB more; nothing downstream reads them: the changes are
-# kept), SCA=1 to save the analyst's change maps next to the training windows (for train.py --sca;
-# about 250 GB more; experimental: gpu_stage.sh does not use them, and evaluate.py --sca needs
-# whole-photo maps that no step writes yet).
+# Settings: JOBS (default: the pod's vCPUs, at most one per 2 GB of memory), SCA=1 to save the analyst's
+# change maps next to the training windows (for train.py --sca; about 250 GB more; experimental:
+# gpu_stage.sh does not use them, and evaluate.py --sca needs whole-photo maps that no step writes yet),
+# STOP_AFTER_CENSUS=1 to stop after the census and the parts check, before any stego, with what to check
+# named in the log (RUN.md, section 4). The writer's stego JPEGs and change lists stay on the volume and
+# must not be deleted: a resumed writer retires a record whose files are gone and writes that photo again,
+# and the screening's assessment reads them (AUD-020-DOC002).
 # Two or more CPU pods on the same volume (a pod has at most 32 vCPU): start the first with
 # SHARD=0/N; it builds the tools, downloads the photos and makes the census, then does its share of
 # the stego. Start each other pod with SHARD=I/N once the first has unpacked the pack and started:
@@ -18,8 +20,7 @@
 # same tools, photos and census, then the variants of screen-variants.json (and screen-jmipod.json,
 # the follow-up for the two best mode-1 profiles, once it is packed) on the screening photos in
 # $WORK/screening, DCTR features and the classic-detector assessment (screen.py). Shards work the
-# same way, with STAGE=screen on every pod. The change lists are deleted once the features exist
-# (KEEP_SCREEN_CHANGES=1 keeps them); the result is $WORK/screening/screen/summary.md.
+# same way, with STAGE=screen on every pod; the result is $WORK/screening/screen/summary.md.
 set -uo pipefail
 cd "$(dirname "$0")"
 source ./watch.sh
@@ -28,10 +29,17 @@ require_local_stage || exit 2
 PACK=$PWD
 export VOLUME=${VOLUME:-/workspace}
 WORK=${WORK:-"$VOLUME/real-stego"}
-if [ -e "$WORK/test-opened" ] || [ -e "$WORK/confirm.decided" ]; then
-  echo "development work is closed for $WORK" >&2
-  exit 2
+# The work folder is locked for the whole stage, shared only by the pods of one sharded stage (its STAGE, shard
+# count and package), one pod per shard, and its development must still be open; it is checked again before
+# each step that writes results (AUD-020-FUN018).
+mkdir -p "$WORK" || exit 2
+if [ -n "${SHARD:-}" ]; then
+  pack_id=$(head -c 16 PACK-IDENTITY 2> /dev/null) || pack_id=
+  lock_work development shared "${STAGE:-main}-of-${SHARD#*/}-${pack_id:-unpacked}" "${SHARD%/*}" || exit 2
+else
+  lock_work development || exit 2
 fi
+development_open || exit 2
 locked_python || exit 2
 python3 -I source_roster.py --work "$WORK" --initialize || exit 2
 if [ "${STAGE:-main}" = main ] && [ "${CONTROL:-0}" = 1 ]; then python3 -I source_roster.py --external-control || exit 2; fi
@@ -59,7 +67,13 @@ case "$STAGE" in
     MARK=$WORK/stego-$(sha256sum variants.json | cut -c1-8)-shard ;;
   screen)
     VARIANTS=screen-variants.json
-    [ -f screen-jmipod.json ] && VARIANTS=$VARIANTS,screen-jmipod.json
+    # The follow-up list counts only when the package lists it (watch.sh, optional; AUD-020-BLD001).
+    optional screen-jmipod.json && VARIANTS=$VARIANTS,screen-jmipod.json
+    # The lists are the generator's: the follow-up that of this volume's summary (AUD-021-API001).
+    followup=()
+    optional screen-jmipod.json && followup=(--followup screen-jmipod.json --summary "$WORK/screening/screen/summary.json")
+    python3 -I screen_variants.py --check screen-variants.json "${followup[@]}" ||
+      { say "the screening lists differ from screen_variants.py's: rebuild the package"; exit 2; }
     # The shard markers carry a hash of the variant files, so that a marker of an earlier screening
     # run (the J-MiPOD follow-up adds a file) never counts for this one.
     SWORK=$WORK/screening MARK=$WORK/screen-$(cat ${VARIANTS//,/ } | sha256sum | cut -c1-8)-shard
@@ -78,6 +92,7 @@ setup_spent() {
 # in the logs, and a new run does them, with fewer processes. Any other failure stops the stage.
 stego() {
   local status jobs=$JOBS
+  development_open "the stego" || exit 2
   for attempt in 1 2 3; do
     # make_stego.py rewrites the progress file while it is healthy; a run whose file goes stale is
     # stopped from here with everything it started (watch.sh; AUD-001-BLD003).
@@ -170,7 +185,7 @@ if ! command -v cc > /dev/null || ! command -v curl > /dev/null; then
   setup "$WORK/apt.log" sh -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y build-essential curl ca-certificates procps' ||
     { [ "$SETUP_LEFT" -gt 0 ] || setup_spent "installing the system packages" "$WORK/apt.log"; say "system packages install failed, see $WORK/apt.log"; exit 2; }
 fi
-python3 -c "import jpeglib, numpy" || { say "Python packages missing"; exit 2; }
+python3 -I -c "import jpeglib, numpy" || { say "Python packages missing"; exit 2; }
 LAB=$PACK/stego-core/target/release/stego-lab
 COSTS=$PACK/stego-next/target/release/examples/photo_costs
 SCA=$PACK/stego-next/target/release/examples/sca_dctr
@@ -183,7 +198,16 @@ sources() {
   find stego-next -path stego-next/target -prune -o -type f -print
   find stego-core -path stego-core/target -prune -o -type f -print
 }
-tools_hash=$STAGE-$(sources | LC_ALL=C sort | xargs -d '\n' cat | sha256sum | cut -c1-16)
+# The two builds, as run below: their toolchains and arguments are part of what the tools are.
+BUILD_LAB='cd stego-core && exec cargo +1.100.1 build --locked --release -p stego-lab'
+BUILD_TOOLS='cd stego-next && exec cargo +1.99.1 build --locked --release --example photo_costs --example sca_dctr'
+# The identity of the tools: every source file's SHA-256 and path (two trees whose files concatenate to
+# the same bytes differ here), the installer and the build commands (AUD-021-BLD001).
+tools_hash=$STAGE-$({ sources | LC_ALL=C sort | xargs -d '\n' sha256sum; printf '%s\n' "rustup-init 1.29.3" "$BUILD_LAB" "$BUILD_TOOLS"; } | sha256sum | cut -c1-16)
+# The binaries a build made, by SHA-256 and by their paths in the package: a reused tool must still be the
+# bytes its build wrote, checked where this package runs it, not where an earlier package had it.
+TOOLS_SUMS=$WORK/tools.sha256
+tool_paths() { printf '%s\n' "${LAB#"$PACK"/}" "${COSTS#"$PACK"/}" "${SCA#"$PACK"/}"; }
 # The tools must run on this pod: built on another image (a newer C library, say), a writer that cannot
 # start would be recorded as a failure on every photo. Without arguments each prints its usage.
 runs() {
@@ -192,6 +216,10 @@ runs() {
   [[ "$output" == *"usage:"* || "$output" == *"Usage:"* ]]
 }
 tools_run() { "$LAB" --version | grep -q '^stego-lab ' && runs "$COSTS" && runs "$SCA"; }
+tools_kept() {
+  [ -s "$TOOLS_SUMS" ] && [ "$(cut -c67- "$TOOLS_SUMS")" = "$(tool_paths)" ] &&
+    (cd "$PACK" && sha256sum --quiet -c "$TOOLS_SUMS") > /dev/null 2>&1
+}
 if [ -n "$SHARD" ] && [ "$INDEX" != 0 ]; then
   # A helper pod: the first pod's tools, photos and census, then this share of the stego only.
   # The first pod takes a share over when its helper never started or went silent; a helper that
@@ -210,12 +238,12 @@ if [ -n "$SHARD" ] && [ "$INDEX" != 0 ]; then
       touch "$MARK-$INDEX.alive"
     fi
     sleep "${HEARTBEAT_SECONDS:-300}"
-  done) 9>&- &
+  done) 9>&- 4>&- 3>&- 10>&- &
   # The tools of this stage, built by the first pod from these sources. The markers an earlier stage
   # left do not count: the screening builds no CLI, and a helper that went on with its markers would
   # record an error for every photo of the current program's variants.
   tools_there() {
-    [ "$(cat "$WORK/tools.hash" 2> /dev/null)" = "$tools_hash" ] && [ -f "$WORK/tools.ready" ] && tools_run
+    [ "$(cat "$WORK/tools.hash" 2> /dev/null)" = "$tools_hash" ] && [ -f "$WORK/tools.ready" ] && tools_kept && tools_run
   }
   # The first pod's admission for this stage and variant list (MARK), these tools and this census: it
   # is published once the first pod has passed its own checks (the sizes of the parts among them) and
@@ -280,10 +308,11 @@ fi
 # A first pod's new start admits no helper by an earlier start's marker: the admission is published
 # again below, once this start has passed its own checks.
 [ -n "$SHARD" ] && rm -f "$MARK-admitted"
-if [ "$(cat "$WORK/tools.hash" 2> /dev/null)" = "$tools_hash" ] && tools_run; then
+if [ "$(cat "$WORK/tools.hash" 2> /dev/null)" = "$tools_hash" ] && tools_kept && tools_run; then
   say "tools: built by an earlier run from the same sources, reused"
 else
-  rm -f "$WORK/tools.hash" "$WORK/tools.ready"
+  [ -s "$TOOLS_SUMS" ] && ! tools_kept && say "tools: the binaries an earlier build recorded are not this package's, or one changed; building again"
+  rm -f "$WORK/tools.hash" "$WORK/tools.ready" "$TOOLS_SUMS"
   # rustup, not a system cargo: the builds need the pinned toolchain. Both builds use Rust 1.99.1
   # (mnemocode-rust pins it in rust-toolchain.toml); it is installed explicitly rather than on first
   # use. A slow or broken connection: three tries, each with a time limit, all within the setup time
@@ -291,7 +320,16 @@ else
   rust=0
   for attempt in 1 2 3; do
     if ! command -v rustup > /dev/null && [ ! -x "$HOME/.cargo/bin/rustup" ]; then
-      setup "$WORK/rustup.log" timeout 1200 sh -c 'curl -sSf --retry 5 https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none'
+      # The installer is the published rustup-init 1.29.3 for x86-64 Linux, run only when it has the
+      # SHA-256 pinned here (the value of its .sha256 file at static.rust-lang.org, 18 December 2026),
+      # not a script fetched and piped to a shell (AUD-020-BLD006).
+      setup "$WORK/rustup.log" timeout 1200 sh -c 'set -e
+        dir=$(mktemp -d)
+        curl -sSf --retry 5 -o "$dir/rustup-init" https://static.rust-lang.org/rustup/archive/1.29.3/x86_64-unknown-linux-gnu/rustup-init
+        echo "b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55  $dir/rustup-init" | sha256sum -c -
+        chmod 700 "$dir/rustup-init"
+        "$dir/rustup-init" -y --profile minimal --default-toolchain none
+        rm -rf "$dir"'
     fi
     [ -f "$HOME/.cargo/env" ] && source "$HOME/.cargo/env"
     command -v rustup > /dev/null && setup "$WORK/rustup.log" timeout 3600 rustup toolchain install 1.99.1 --profile minimal && { rust=1; break; }
@@ -303,11 +341,13 @@ else
   done
   [ "$rust" = 1 ] || { say "RUST INSTALL FAILED, see $WORK/rustup.log; rerun this script"; exit 2; }
   setup "$WORK/rustup-core.log" timeout 3600 rustup toolchain install 1.100.1 --profile minimal &&
-    setup "$WORK/build-lab.log" sh -c 'cd stego-core && exec cargo +1.100.1 build --locked --release -p stego-lab' ||
+    setup "$WORK/build-lab.log" sh -c "$BUILD_LAB" ||
     { say "stego-lab build failed, see $WORK/build-lab.log"; exit 2; }
-  setup "$WORK/build-costs.log" sh -c 'cd stego-next && exec cargo +1.99.1 build --locked --release --example photo_costs --example sca_dctr' ||
+  setup "$WORK/build-costs.log" sh -c "$BUILD_TOOLS" ||
     { say "detector tools build failed, see $WORK/build-costs.log"; exit 2; }
   tools_run || { say "THE BUILT TOOLS DO NOT RUN ON THIS POD: see $WORK/build-costs.log and $WORK/build-cli.log"; exit 2; }
+  (cd "$PACK" && tool_paths | xargs -d '\n' sha256sum) > "$TOOLS_SUMS.part" && mv "$TOOLS_SUMS.part" "$TOOLS_SUMS" ||
+    { say "the built tools could not be hashed"; exit 2; }
   echo "$tools_hash" > "$WORK/tools.hash"
 fi
 say "tools: $("$LAB" --version)"
@@ -338,14 +378,14 @@ sys.exit(0 if failures and all(f.get("reason", "error") != "error" for f in fail
 done
 if [ "$fetched" != 1 ]; then
   total=$(wc -l < "$WORK/photos-all.jsonl")
-  failed=$(python3 -c 'import hashlib, json, sys
+  failed=$(python3 -I -c 'import hashlib, json, sys
 report = json.load(open(sys.argv[1]))
 roster = hashlib.sha256(open(sys.argv[2], "rb").read()).hexdigest()
 assert report["roster_sha256"] == roster and report["photos"] == int(sys.argv[3])
 assert sum(report["status"].values()) == report["photos"]
 print(len(report["failures"]))' "$PHOTOS/fetch-report.json" "$WORK/photos-all.jsonl" "$total" 2> /dev/null)
   failed=${failed:-$total}
-  reasons=$(python3 -c 'import json, sys
+  reasons=$(python3 -I -c 'import json, sys
 with open(sys.argv[1]) as stream:
     reasons = json.load(stream).get("failure_reasons", {})
 print(", ".join(f"{reason} {count}" for reason, count in sorted(reasons.items())))' "$PHOTOS/fetch-report.json" 2> /dev/null)
@@ -359,16 +399,16 @@ python3 -I source_roster.py --work "$WORK" --photos "$PHOTOS" --create-receipt |
 # 2. Census and split, once: a rerun keeps it, so that late downloads cannot move a photo between
 #    training and test or change which photos a capped variant uses. Delete census.csv to redo it.
 census_recipe() {
-  { sha256sum exposed.json census.py scenes.py base.py camera-identities.tsv "$WORK/scenes.json" "$WORK/photos-used.jsonl" \
+  { sha256sum exposed.json census.py scenes.py base.py fetch_photos.py camera-identities.tsv "$WORK/scenes.json" "$WORK/photos-used.jsonl" \
       "$WORK/photo-digests.json" "$WORK/photos-all.jsonl" &&
-    python3 -I -c 'import json,sys; sys.path.insert(0, "."); from base import partition_settings; print(json.dumps(partition_settings(), sort_keys=True))'; } |
+    python3 -I -c 'import json,sys; sys.path.append("."); from base import partition_settings; print(json.dumps(partition_settings(), sort_keys=True))'; } |
     sha256sum | cut -d' ' -f1
 }
 if [ ! -f "$WORK/census.csv" ]; then
   # Scene twins first (protocol, section 5.2): perceptual hashes of every photo; the census quarantines
   # every group of near-identical photos that would fall into different parts, or onto different
   # devices of the training part.
-  if ! python3 -I -c 'import json,sys; sys.path.insert(0, "."); from scenes import HASH_VERSION, SCENE_DISTANCE; from seal import digest_of; cached=json.load(open(sys.argv[1])); sys.exit((cached.get("version"), cached.get("distance"), cached.get("corpus_sha256")) != (HASH_VERSION, SCENE_DISTANCE, digest_of(sys.argv[2])))' "$WORK/scenes.json" "$WORK/photo-digests.json" 2>/dev/null; then
+  if ! python3 -I -c 'import json,sys; sys.path.append("."); from scenes import HASH_VERSION, SCENE_DISTANCE; from seal import digest_of; cached=json.load(open(sys.argv[1])); sys.exit((cached.get("version"), cached.get("distance"), cached.get("corpus_sha256")) != (HASH_VERSION, SCENE_DISTANCE, digest_of(sys.argv[2])))' "$WORK/scenes.json" "$WORK/photo-digests.json" 2>/dev/null; then
     supervised "$WORK/scenes.log" "$WORK/progress/scenes.json" "${IDLE_MINUTES:-60}" "$((${SCENES_HOURS:-12} * 60))" \
       python3 -I scenes.py --list "$WORK/photos-used.jsonl" --photos "$PHOTOS" --out "$WORK/scenes.json" \
       --photo-digests "$WORK/photo-digests.json" --jobs "$JOBS" || { say "scene hashes failed or stopped, see $WORK/scenes.log; rerun this script"; exit 4; }
@@ -387,6 +427,11 @@ fi
   say "THE CENSUS DOES NOT MATCH THIS PACK'S EXCLUSION LIST AND CENSUS RULES: the census is made once, so stop here; remove $WORK/census.csv and everything built on it only by a recorded decision"
   exit 2
 }
+# The partition settings the census was cut with (its recipe binds them): every training run and the
+# seal compare theirs with these (AUD-020-FUN008).
+python3 -I -c 'import json,sys; sys.path.append("."); from base import partition_settings; print(json.dumps(partition_settings(), sort_keys=True))' \
+  > "$WORK/census-partition.json.part" && mv "$WORK/census-partition.json.part" "$WORK/census-partition.json" ||
+  { say "the census's partition settings could not be recorded"; exit 2; }
 # The sizes of the parts (protocol 3.4, section 9.2). The admission is decided at 1 % false alarms,
 # which needs half B to hold at least 1,000 clean photos and 30 device groups: the screening only
 # warns (the shortfall shows a day early); the main stage stops here, before any stego, unless
@@ -394,19 +439,50 @@ fi
 python3 -I parts.py "$WORK/census.csv" > "$WORK/parts.log" 2>&1
 parts=$?
 say "parts: $(head -1 "$WORK/parts.log")"
+if [ "$parts" != 0 ] && [ "$parts" != 3 ]; then
+  say "the parts check failed, see $WORK/parts.log"
+  exit 2
+fi
+# STOP_AFTER_CENSUS=1: the stage stops here, after the census and the parts check and before any stego, so
+# that the census is checked before anything is built on it (RUN.md, section 4; protocol, section 5.2): the
+# exclusions by reason, the scene groups (a sample, and every group wider than the hash distance, listed
+# under "wide" in scenes.json) and the sizes of the parts. Started again without it, the stage goes on with
+# the same census (AUD-020-DOC008).
+if [ "${STOP_AFTER_CENSUS:-0}" = 1 ]; then
+  python3 -I -c 'import collections, csv, json, sys
+with open(sys.argv[1], newline="") as stream:
+    rows = list(csv.DictReader(stream))
+excluded = collections.Counter(r.get("reason") or "no reason" for r in rows if r.get("split") == "excluded")
+print(f"census: {len(rows)} photos, {sum(excluded.values())} excluded, by reason: "
+      + (", ".join(f"{reason} {n}" for reason, n in sorted(excluded.items())) or "none"))
+with open(sys.argv[2]) as stream:
+    scenes = json.load(stream)
+groups, diameters, wide = scenes.get("groups") or [], scenes.get("diameters") or [], scenes.get("wide") or []
+distance = scenes.get("distance")
+print(f"scene groups: {len(groups)}; wider than the hash distance {distance}: {len(wide)}")
+for i in sorted(wide, key=lambda i: (-len(groups[i]), i))[:20]:
+    print(f"  wide scene group {i}: {len(groups[i])} photos, diameter {diameters[i]} bits")
+if len(wide) > 20:
+    print(f"  and {len(wide) - 20} more wide scene groups")' "$WORK/census.csv" "$WORK/scenes.json" |
+    while IFS= read -r line; do say "$line"; done
+  [ "$parts" != 3 ] || say "$(tail -1 "$WORK/parts.log")"
+  say "STOPPED AFTER THE CENSUS (STOP_AFTER_CENSUS=1), before any stego: check the exclusions by reason in $WORK/census.csv, a sample of the scene groups in $WORK/scenes.json and every wide group listed above, and the parts in $WORK/parts.log; then start this stage again without STOP_AFTER_CENSUS"
+  exit 0
+fi
 if [ "$parts" = 3 ]; then
   if [ "$STAGE" = main ] && [ "${ALLOW_SMALL_B:-0}" != 1 ]; then
     say "$(tail -1 "$WORK/parts.log"); decide as RUNPOD.md says, then rerun, with ALLOW_SMALL_B=1 to go on"
     exit 2
   fi
   say "WARNING: $(tail -1 "$WORK/parts.log")"
-elif [ "$parts" != 0 ]; then
-  say "the parts check failed, see $WORK/parts.log"
-  exit 2
 fi
+# From here on the stage writes on the census: development must still be open (AUD-020-FUN018).
+development_open "the stego" || exit 2
 if [ "$STAGE" = main ]; then
   cp variants.json families.json "$WORK/" || { say "cannot copy the registered main manifests"; exit 2; }
   if [ -d requests ]; then
+    # The development records that the package lists, and no other (watch.sh, optional; AUD-020-BLD001).
+    for request in requests/*.json; do optional "$request" || :; done
     mkdir -p "$WORK/requests" && cp requests/*.json "$WORK/requests/" ||
       { say "cannot copy the development records of the added rungs"; exit 2; }
   fi
@@ -512,16 +588,17 @@ case $plan in
   8) say "THE WRITTEN JOBS DO NOT MATCH THE PLAN: records outside the plan (see the lines above); keep this log and start a new work folder"; exit 3 ;;
   *) say "THE WRITTEN JOBS DO NOT MATCH THE PLAN (exit $plan): see the lines above; rerun this script"; exit 3 ;;
 esac
-say "stego: $(python3 -I -c 'import collections, sys; sys.path.insert(0, "."); from logs import read_jsonl
+say "stego: $(python3 -I -c 'import collections, sys; sys.path.append("."); from logs import read_jsonl
 print(collections.Counter(r.get("status") for r in read_jsonl(sys.argv[1])))' "$SWORK/stego.jsonl")"
 
 if [ "$STAGE" = screen ]; then
   # Screening: DCTR features per photo (a rerun adds only what is missing), then the assessment.
   # sealwatch requires torch and torchvision; the CPU builds first, or pip would fetch the CUDA ones
   # (gigabytes a CPU pod does not use).
-  python3 -c "import sealwatch" || { say "sealwatch missing, see $WORK/pip.log"; exit 2; }
+  python3 -I -c "import sealwatch" || { say "sealwatch missing, see $WORK/pip.log"; exit 2; }
   # One BLAS thread per process: JOBS processes with a pool of the host's threads each crawl.
   export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+  development_open "the screening features and assessment" || exit 2
   say "screen features: $(free_gb) GB free"
   ok=0
   # The second run accepts up to 0.5 % of photos failing for good (a damaged file, say), with half the
@@ -563,6 +640,7 @@ fi
 
 # 4. Windows. 7. Targeted tests (CPU; they share the report code of evaluate.py, which needs torch).
 # A photo that fails is recorded in errors.jsonl and retried by a second run.
+development_open "the windows" || exit 2
 say "windows: $(free_gb) GB free"
 ok=0
 # The second run accepts up to 0.5 % of photos failing for good (a damaged file, say): they get no
@@ -591,6 +669,14 @@ done
 # number beside a marker of the old one.
 dctr_train_photos() {
   local record=$WORK/dctr/train-photos asked=${DCTR_TRAIN_PHOTOS:-} known= marker
+  # The protocol's two sizes only, outside a rehearsal marked by partition overrides (AUD-021-FUN012).
+  case "${asked:-10000}" in
+    5000 | 10000) ;;
+    *) if ! env | grep -q '^REHEARSAL_\(VAL\|TRAIN\|ASSESS\|TEST\)_'; then
+         say "JUDGES D AND E: DCTR_TRAIN_PHOTOS must be 5000 or 10000, not ${asked}" >&2
+         return 1
+       fi ;;
+  esac
   [ -f "$record" ] && known=$(cat "$record")
   if [ -z "$known" ] && ls "$WORK"/dctr/*/*.done > /dev/null 2>&1; then known="not recorded"; fi
   if [ -z "$known" ]; then
@@ -615,8 +701,9 @@ dctr_train_photos() {
   echo "$known"
 }
 if [ "${DCTR_JUDGES:-1}" = 1 ]; then
+  development_open "judges D and E" || exit 2
   DCTR_N=$(dctr_train_photos) || exit 2
-  python3 -c "import sealwatch" || { say "sealwatch missing, see $WORK/pip.log"; exit 2; }
+  python3 -I -c "import sealwatch" || { say "sealwatch missing, see $WORK/pip.log"; exit 2; }
   export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
   for f in $(python3 -I -c "import json,sys;print(' '.join(f['name'] for f in json.load(open(sys.argv[1]))))" "$WORK/families.json"); do
     # A step is done for the family's rungs at that time: the bracket's added rungs rerun it (each
@@ -636,7 +723,8 @@ if [ "${DCTR_JUDGES:-1}" = 1 ]; then
     done
   done
 fi
-python3 -c "import torch, timm" || exit 2
+python3 -I -c "import torch, timm" || exit 2
+development_open "the targeted tests" || exit 2
 ok=0
 for attempt in 1 2; do
   supervised "$WORK/targeted.log" "$WORK/progress/targeted.json" "${IDLE_MINUTES:-60}" "$((${TARGETED_HOURS:-48} * 60))" \
@@ -649,7 +737,8 @@ done
 #    it. The first pod only; CONTROL=0 skips it. Each step resumes; a hang is cut by its time limit.
 CONTROL_DIR=${CONTROL_DIR:-"$VOLUME/control"}
 if [ "${CONTROL:-0}" = 1 ] && { [ -z "$SHARD" ] || [ "$INDEX" = 0 ]; }; then
-  python3 -c "import torch, sealwatch, conseal, scipy" || { say "control experiment: Python packages missing, see $WORK/pip.log"; exit 2; }
+  python3 -I -c "import torch, sealwatch, conseal, scipy" || { say "control experiment: Python packages missing, see $WORK/pip.log"; exit 2; }
+  development_open "the control experiment's data" || exit 2
   mkdir -p "$CONTROL_DIR"
   for step in fetch prepare features; do
     # prepare returns at once when its arrays and tables are

@@ -28,7 +28,6 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import struct
 import subprocess
 import sys
@@ -52,6 +51,20 @@ LOCAL_HEADER_ROOM = 30 + 1024
 # The largest response taken for a row without a listed size, and the largest file read whole: above
 # Flickr's 200 MB upload limit and five times the largest listed photo (48 MB).
 MAX_PHOTO_BYTES = 256 << 20
+# The largest frame a photo may declare: the frozen Flickr list holds originals of up to 169 MP, and phone
+# sensors reach 200 MP (16,320 x 12,240). A header that declares more is refused before any decoder
+# allocates for it (AUD-020-SEC002); scenes.py and census.py give Pillow the same limit.
+MAX_PHOTO_PIXELS = 220_000_000
+# The JPEG processes the study reads: baseline, extended sequential and progressive Huffman coding.
+# Lossless, hierarchical and arithmetic-coded frames are refused before any decoder sees them
+# (AUD-021-SEC001).
+SUPPORTED_FRAMES = {0xC0: "baseline", 0xC1: "extended sequential", 0xC2: "progressive"}
+# Address space one decoding process may add for a photo: the coefficients of the largest frame, libjpeg's
+# whole-image buffers and jpeglib's arrays.
+DECODE_MEMORY = 4 << 30
+# Pillow before 13.0.0 overflows a heap buffer when draft() scales a lossless frame (PYSEC-2026-4332) and
+# carries 97 other advisories; every program that opens photos with Pillow refuses an older one.
+PILLOW_FLOOR = (13, 0, 0)
 
 
 class Permanent(RuntimeError):
@@ -68,18 +81,33 @@ def host_of(url):
 
 def ca_bundle(dest, extra):
     """The system CA bundle plus one intermediate certificate that a site leaves out of its chain
-    (verification stays on; the intermediate itself must chain to a system root)."""
-    out = os.path.join(dest, ".ca", os.path.basename(extra) + ".bundle.pem")
+    (verification stays on). The intermediate must be a file beside this script, named bare, and must
+    chain to a system root (openssl verify) before the bundle is written: curl takes every certificate of
+    the bundle as an anchor. The bundle is named by the digest of both inputs, so a changed system store
+    or intermediate makes a new one (AUD-020-SEC005)."""
+    if not extra or os.path.basename(extra) != extra or extra in (".", ".."):
+        raise Permanent("bad-ca", f"ca_extra must name a file beside fetch_photos.py, not {extra!r}")
+    system = next(p for p in ("/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt")
+                  if os.path.exists(p))
+    intermediate = os.path.join(os.path.dirname(os.path.abspath(__file__)), extra)
+    # openssl verify checks the first certificate of the file alone, while curl would trust every one:
+    # the file must hold exactly one (CORE-55).
+    pinned = read_text(intermediate)
+    if pinned.count("-----BEGIN CERTIFICATE-----") != 1 or pinned.count("-----BEGIN") != 1:
+        raise Permanent("bad-ca", f"{extra} must hold exactly one certificate and nothing else")
+    content = read_text(system) + "\n" + pinned
+    digest = hashlib.sha256(content.encode()).hexdigest()[:24]
+    out = os.path.join(dest, ".ca", f"{extra}.{digest}.bundle.pem")
     if not os.path.exists(out):
+        checked = subprocess.run(["openssl", "verify", "-CAfile", system, intermediate], capture_output=True, text=True)
+        if checked.returncode:
+            raise Permanent("bad-ca", f"{extra} does not chain to a system root: {checked.stdout[-200:]}{checked.stderr[-200:]}")
         os.makedirs(os.path.dirname(out), exist_ok=True)
-        system = next(p for p in ("/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt")
-                      if os.path.exists(p))
-        here = os.path.dirname(os.path.abspath(__file__))
         # Workers of one host can get here together: each writes its own file and publishes it whole.
         fd, part = tempfile.mkstemp(dir=os.path.dirname(out), prefix=".bundle-")
         try:
             with os.fdopen(fd, "w") as f:
-                f.write(read_text(system) + "\n" + read_text(os.path.join(here, extra)))
+                f.write(content)
             os.replace(part, out)
         except BaseException:
             if os.path.exists(part):
@@ -165,41 +193,139 @@ def sha1_of(path):
 FRAME_MARKERS = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
 
 
+def header_segments(stream):
+    """(marker, payload) of every segment of a JPEG header in file order, read one segment at a time, up
+    to the first scan (SOS) included; (None, b"") ends a file that breaks the structure. Every header
+    reader of the study walks the markers with this one function (AUD-020-FUN012)."""
+    if stream.read(2) != b"\xff\xd8":
+        yield None, b""
+        return
+    while True:
+        if stream.read(1) != b"\xff":
+            yield None, b""
+            return
+        marker = stream.read(1)
+        while marker == b"\xff":  # fill bytes
+            marker = stream.read(1)
+        if not marker or marker[0] == 0xD9:  # the end, or an end of image before any scan
+            yield None, b""
+            return
+        code = marker[0]
+        if code == 0x01 or 0xD0 <= code <= 0xD7:  # TEM and RSTn stand alone
+            continue
+        length = int.from_bytes(stream.read(2), "big")
+        payload = stream.read(length - 2) if length >= 2 else b""
+        if length < 2 or len(payload) != length - 2:
+            yield None, b""
+            return
+        yield code, payload
+        if code == 0xDA:
+            return
+
+
 def jpeg_header(path):
     """(complete, size, exif) of a JPEG. Complete: its header segments are whole and its first image
     ends (the markers are walked to the first scan, and an end-of-image marker must follow it; inside
     the entropy-coded data every 0xFF is stuffed, so FF D9 is a real marker). A truncated download
     fails this. Size: (width, height) from the first frame header before the scan, or None. Exif:
     the payload of the first APP1 segment that starts with "Exif\\0\\0", or b"". A file larger than
-    MAX_PHOTO_BYTES is not read and fails."""
+    MAX_PHOTO_BYTES is not read and fails. The file is read in pieces, never whole."""
     if os.path.getsize(path) > MAX_PHOTO_BYTES:
         return False, None, b""
-    with open(path, "rb") as f:
-        data = f.read()
-    if data[:3] != b"\xff\xd8\xff":
-        return False, None, b""
-    i, size, exif = 2, None, b""
-    while i + 4 <= len(data):
-        if data[i] != 0xFF:
-            return False, size, exif
-        marker = data[i + 1]
-        if marker == 0xFF:  # fill byte
-            i += 1
-            continue
-        if marker in (0x01,) or 0xD0 <= marker <= 0xD7:
-            i += 2
-            continue
-        length = int.from_bytes(data[i + 2:i + 4], "big")
-        if length < 2 or i + 2 + length > len(data):
-            return False, size, exif
-        if marker in FRAME_MARKERS and size is None and length >= 8:
-            size = (int.from_bytes(data[i + 7:i + 9], "big"), int.from_bytes(data[i + 5:i + 7], "big"))
-        if marker == 0xE1 and not exif and data[i + 4:i + 10] == b"Exif\0\0":
-            exif = data[i + 10:i + 2 + length]
-        if marker == 0xDA:
-            return data.find(b"\xff\xd9", i + 2 + length) >= 0, size, exif
-        i += 2 + length
+    size, exif = None, b""
+    with open(path, "rb") as stream:
+        for marker, payload in header_segments(stream):
+            if marker is None:
+                return False, size, exif
+            if marker in FRAME_MARKERS and size is None and len(payload) >= 6:
+                size = (int.from_bytes(payload[3:5], "big"), int.from_bytes(payload[1:3], "big"))
+            if marker == 0xE1 and not exif and payload[:6] == b"Exif\0\0":
+                exif = payload[6:]
+            if marker == 0xDA:
+                tail = b""
+                for chunk in iter(lambda: stream.read(1 << 20), b""):
+                    if b"\xff\xd9" in tail + chunk:
+                        return True, size, exif
+                    tail = chunk[-1:]
+                return False, size, exif
     return False, size, exif
+
+
+def frame_header(path):
+    """The header facts the study decides on, or None for a header that breaks the structure:
+    marker of the first frame (SOFn), its width, height and components [(id, h, v, table)], the number
+    of frame headers before the first scan, whether a JFIF segment is present, the Adobe colour
+    transform (None without an Adobe segment) and whether DAC or DHP (arithmetic or hierarchical coding)
+    appear."""
+    info = dict(marker=None, width=None, height=None, components=[], frames=0, jfif=False,
+                adobe_transform=None, coding_tables=False)
+    with open(path, "rb") as stream:
+        for marker, payload in header_segments(stream):
+            if marker is None:
+                return None
+            if marker in FRAME_MARKERS:
+                info["frames"] += 1
+                if info["marker"] is None:
+                    count = payload[5] if len(payload) >= 6 else 0
+                    if len(payload) < 6 + 3 * count:
+                        return None
+                    info.update(marker=marker, height=int.from_bytes(payload[1:3], "big"),
+                                width=int.from_bytes(payload[3:5], "big"),
+                                components=[(payload[6 + 3 * k], payload[7 + 3 * k] >> 4, payload[7 + 3 * k] & 15,
+                                             payload[8 + 3 * k]) for k in range(count)])
+            elif marker == 0xE0 and payload[:5] == b"JFIF\0":
+                info["jfif"] = True
+            elif marker == 0xEE and payload[:5] == b"Adobe" and len(payload) >= 12:
+                info["adobe_transform"] = payload[11]
+            elif marker in (0xCC, 0xDE):
+                info["coding_tables"] = True
+            if marker == 0xDA:
+                return info
+    return None
+
+
+def frame_problem(path):
+    """Why a photo's frame is outside what the study decodes, or None: a broken header, a process other
+    than baseline, extended or progressive Huffman coding (AUD-021-SEC001), more than one frame header,
+    or a declared frame without size or larger than MAX_PHOTO_PIXELS (AUD-020-SEC002). Only the header
+    is read."""
+    try:
+        info = frame_header(path)
+    except OSError as error:
+        return f"unreadable header: {error}"
+    if info is None or info["marker"] is None:
+        return "no complete frame header before the first scan"
+    if info["marker"] not in SUPPORTED_FRAMES or info["coding_tables"]:
+        return f"SOF{info['marker'] - 0xC0} coding (lossless, hierarchical or arithmetic) is not read"
+    if info["frames"] != 1:
+        return f"{info['frames']} frame headers before the first scan"
+    if not info["width"] or not info["height"]:
+        return "the frame declares no size"
+    if info["width"] * info["height"] > MAX_PHOTO_PIXELS:
+        return f"the frame declares {info['width']} x {info['height']} pixels, more than {MAX_PHOTO_PIXELS:,}"
+    return None
+
+
+def colour_problem(info):
+    """Why a three-component frame is not YCbCr as libjpeg reads it, or None: with a JFIF segment it is
+    YCbCr; otherwise an Adobe segment with transform 0, or without one the component ids R, G, B, mean
+    RGB coding, whose first component is red, not luminance (AUD-021-FUN009)."""
+    if len(info["components"]) != 3 or info["jfif"]:
+        return None
+    ids = tuple(c[0] for c in info["components"])
+    if info["adobe_transform"] == 0 or (info["adobe_transform"] is None and ids == (0x52, 0x47, 0x42)):
+        return "RGB-coded JPEG: its first component is not luminance"
+    return None
+
+
+def require_fixed_pillow():
+    """Refuse a Pillow older than PILLOW_FLOOR before it opens any photo (AUD-021-SEC001)."""
+    import PIL
+
+    found = tuple(int(x) for x in re.findall(r"\d+", PIL.__version__)[:3])
+    if found < PILLOW_FLOOR:
+        sys.exit(f"Pillow {PIL.__version__} has known JPEG decoder flaws: install Pillow "
+                 f"{'.'.join(map(str, PILLOW_FLOOR))} or later")
 
 
 def jpeg_frame(path):
@@ -268,20 +394,70 @@ def decode_components(path):
     return True
 
 
-def decodes(path):
-    decoder = shutil.which("djpeg")
-    command = ([decoder, "-outfile", os.devnull, path] if decoder else
-               [sys.executable, "-I", os.path.abspath(__file__), "--decode-file", path])
+def decode_in_child(path):
+    """In the decoding process: limit the address space to what is in use plus DECODE_MEMORY, decode
+    every component's coefficients with jpeglib and catch libjpeg's messages, which it writes to the
+    standard error stream. Prints one JSON line: ok, the messages and the decoder."""
+    import resource
+    import jpeglib
+
+    with open("/proc/self/statm") as stream:
+        in_use = int(stream.read().split()[0]) * os.sysconf("SC_PAGE_SIZE")
+    resource.setrlimit(resource.RLIMIT_AS, (in_use + DECODE_MEMORY, in_use + DECODE_MEMORY))
+    ok, failure = False, ""
+    sys.stderr.flush()
+    saved = os.dup(2)
+    with tempfile.TemporaryFile() as messages:
+        os.dup2(messages.fileno(), 2)
+        try:
+            ok = decode_components(path)
+        except Exception as error:  # noqa: BLE001 - any failure of the decoder fails the file
+            failure = f"{type(error).__name__}: {error}"
+        finally:
+            sys.stderr.flush()
+            os.dup2(saved, 2)
+            os.close(saved)
+        messages.seek(0)
+        text = messages.read(4096).decode(errors="replace")
+    notes = [line.strip() for line in text.splitlines() if line.strip()] + ([failure] if failure else [])
+    print(json.dumps(dict(ok=ok and not failure, messages=notes,
+                          decoder=f"jpeglib {jpeglib.__version__} (libjpeg {jpeglib.version.get()})")))
+
+
+# What the decoding process inherits of the environment: it runs C code on bytes from the network, so it
+# gets no secret of the stage (a provider's instance key among them, provider.sh) and no standard input.
+DECODE_ENVIRONMENT = ("PATH", "LD_LIBRARY_PATH", "TMPDIR")
+
+
+def decode_check(path):
+    """(ok, messages, decoder): one decoder on every machine, jpeglib in a separate process under an
+    address-space limit, whatever else is installed. A photo decodes only when libjpeg completes
+    without any message: a warning fails the file as djpeg's exit status did (AUD-020-FUN011). The
+    decoder is None when the process did not run or report (a start failure, the time limit, a crash):
+    that says nothing about the file, and the caller tries again."""
+    command = [sys.executable, "-I", os.path.abspath(__file__), "--decode-file", path]
+    env = {k: os.environ[k] for k in DECODE_ENVIRONMENT if k in os.environ}
+    env.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1")
     with DECODE_SLOTS:
         try:
-            run = subprocess.run(command, capture_output=True, timeout=180)
+            run = subprocess.run(command, capture_output=True, timeout=180, env=env, stdin=subprocess.DEVNULL)
         except (OSError, subprocess.TimeoutExpired) as error:
-            print(f"JPEG verification failed for {path}: {error}", file=sys.stderr, flush=True)
-            return False
-    if run.returncode:
-        print(f"JPEG verification failed for {path}: {command[0]} exit {run.returncode}, "
-              f"SHA-256 {sha256_of(path)}, {run.stderr[-300:].decode(errors='replace')}", file=sys.stderr, flush=True)
-    return run.returncode == 0
+            return False, [str(error)], None
+    try:
+        report = json.loads(run.stdout.decode().strip().splitlines()[-1])
+        messages = [str(m) for m in report["messages"]]
+        clean = run.returncode == 0 and report["ok"] is True and not messages
+        return clean, messages, str(report["decoder"])
+    except (ValueError, IndexError, KeyError, TypeError):
+        return False, [f"decoder exit {run.returncode}: {run.stderr[-300:].decode(errors='replace')}"], None
+
+
+def decodes(path):
+    ok, messages, _ = decode_check(path)
+    if not ok:
+        print(f"JPEG verification failed for {path}: {'; '.join(messages)[-300:] or 'not decodable'}, "
+              f"SHA-256 {sha256_of(path)}", file=sys.stderr, flush=True)
+    return ok
 
 
 def verified(row, path):
@@ -302,7 +478,7 @@ def verified(row, path):
             for chunk in iter(lambda: f.read(1 << 20), b""):
                 crc = zlib.crc32(chunk, crc)
         return crc == row["crc"]
-    return is_complete_jpeg(path) and decodes(path)
+    return is_complete_jpeg(path) and not frame_problem(path) and decodes(path)
 
 
 def needs_download_receipt(row):
@@ -310,11 +486,13 @@ def needs_download_receipt(row):
 
 
 def download_receipt_holds(row, path, digest=None):
-    """Check the first acquisition of a source without a published content digest."""
+    """Check the first acquisition of a source without a published content digest. Receipts written
+    since AUD-020-FUN011 also name the decoder that checked the file."""
     try:
         with open(os.fspath(path) + ".download.json") as stream:
             receipt = json.load(stream)
-        return receipt == dict(url=row["url"], sha256=digest or sha256_of(path))
+        return (isinstance(receipt, dict) and set(receipt) <= {"url", "sha256", "decoder"}
+                and receipt.get("url") == row["url"] and receipt.get("sha256") == (digest or sha256_of(path)))
     except (OSError, ValueError):
         return False
 
@@ -386,16 +564,22 @@ def get(row, dest, resolve):
                 raise RuntimeError("SHA-1 mismatch")
             if not is_complete_jpeg(part):
                 raise RuntimeError("not a complete JPEG")
-            # The frame size and EXIF are read from the header; a file that is not the original is
-            # refused before the full decode.
+            # The frame size and EXIF are read from the header; a file that is not the original, or
+            # whose frame the study does not decode, is refused before the full decode.
             if problem := original_problem(row, part):
                 raise Permanent("not-original", problem)
-            if not decodes(part):
-                raise RuntimeError("not a decodable JPEG")
+            if problem := frame_problem(part):
+                raise Permanent("unsupported-frame", problem)
+            ok, messages, decoder = decode_check(part)
+            if not ok:
+                problem = f"not a cleanly decodable JPEG: {'; '.join(messages)[-300:] or 'no decoder report'}"
+                # Bytes that match a published digest come back the same from another download; a decoder
+                # that did not run or report (decoder None) says nothing about them, and is tried again.
+                raise (RuntimeError(problem) if unbound or decoder is None else Permanent("damaged-jpeg", problem))
             if unbound:
                 receipt = target + ".download.json"
                 with open(receipt + ".part", "w") as stream:
-                    json.dump(dict(url=row["url"], sha256=sha256_of(part)), stream)
+                    json.dump(dict(url=row["url"], sha256=sha256_of(part), decoder=decoder), stream)
                 os.replace(receipt + ".part", receipt)
             os.replace(part, target)
             return "new"
@@ -482,5 +666,6 @@ def main():
 
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--decode-file":
-        sys.exit(0 if decode_components(sys.argv[2]) else 1)
+        decode_in_child(sys.argv[2])
+        sys.exit(0)
     main()

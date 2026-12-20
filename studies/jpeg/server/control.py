@@ -54,6 +54,7 @@ SOURCES = {  # address, size in bytes (read 2026-11-13); the SHA-256 is recorded
 QUALITIES = (75, 95)
 RATE = 0.4
 SIDE = 256
+PGM_LIMIT = 512 * 512 + 1024  # bytes of a source image: an 8-bit 512 x 512 PGM and its header
 PRODUCTION_SPLIT = (4000, 1000, 5000)
 SPLIT = tuple(int(x) for x in os.environ["REHEARSAL_CONTROL_SPLIT"].split(",")) \
     if os.environ.get("REHEARSAL_CONTROL_SPLIT") else PRODUCTION_SPLIT
@@ -61,6 +62,10 @@ GFR_STEPS = {75: (2, 4, 6, 8), 95: (0.1, 1, 1.5, 2)}  # sealwatch's documented s
 MARGIN = 0.02
 LEARN = 0.45
 PUBLISHED_SRNET = {75: 0.067, 95: 0.176}
+# "Both reliably catch the high-load case" (protocol section 10): each network's test P_E at the control's
+# one load, 0.4 bits per non-zero AC, at most this at each quality (AUD-021-DOC002). Provisional values,
+# about two to three times the published SRNet error; their choice is open (TODO.md at the repository root).
+RELIABLE_PE = {75: 0.20, 95: 0.35}
 
 
 def sha256(path):
@@ -85,10 +90,12 @@ def fetch(a):
             if sha256(path) == prior:
                 continue
             os.replace(path, path + ".corrupt")
-        if not prior and os.path.isfile(path) and os.path.getsize(path) >= size:
+        if not prior and os.path.isfile(path):
+            # A first download takes every byte from the source: a file already here, complete or partial,
+            # has no receipt to vouch for it and is set aside (AUD-020-SEC009).
             os.replace(path, path + ".unverified")
         for attempt in range(1, 6):
-            # -C - resumes a partial file; a broken connection is tried again.
+            # -C - resumes the partial file of an earlier attempt of this run; a broken connection is tried again.
             fetched = subprocess.run(["curl", "-sSfL", "--retry", "5", "--retry-delay", "30", "--max-time", "7200",
                             "-C", "-", "-o", path, url], check=False)
             if fetched.returncode == 0 and os.path.exists(path) and os.path.getsize(path) == size:
@@ -169,7 +176,7 @@ def split_of(keys):
 
 def pgm_pixels(data):
     from PIL import Image
-    img = Image.open(io.BytesIO(data))
+    img = Image.open(io.BytesIO(data), formats=("PPM",))  # Pillow's reader of PGM files
     if img.mode != "L" or img.size != (512, 512):
         raise ValueError(f"not a grey 512 x 512 image: {img.mode} {img.size}")
     return img
@@ -272,6 +279,32 @@ def production_cohort(index):
     return all(expected[k] == part for k, part in zip(order, parts, strict=True))
 
 
+def bounded(size, name):
+    """A member is read only when its header declares at most a 512 x 512 PGM (AUD-020-SEC009)."""
+    if not 0 <= size <= PGM_LIMIT:
+        raise ValueError(f"control archive member {name!r} declares {size} bytes, more than a 512 x 512 PGM")
+
+
+def source_images(data, images, done):
+    """(key, bytes) of every listed source image not yet done, each read only after its size check."""
+    with zipfile.ZipFile(os.path.join(data, "raw", "BOSSbase_1.01.zip")) as z:
+        for m in images["boss"]:
+            k = key_of("boss", m)
+            if k not in done:
+                bounded(z.getinfo(m).file_size, m)
+                yield k, z.read(m)
+    wanted = {m for _, m in images["bows"]}
+    for archive in sorted({x for x, _ in images["bows"]}):
+        with tarfile.open(os.path.join(data, "raw", archive)) as t:
+            for m in t.getmembers():
+                if m.isfile() and m.name in wanted:
+                    k = key_of("bows", m.name)
+                    if k not in done:
+                        bounded(m.size, m.name)
+                        with t.extractfile(m) as stream:
+                            yield k, stream.read(PGM_LIMIT + 1)
+
+
 def prepare(a):
     from workdone import tick
     with open(os.path.join(a.data, "sources.json")) as source:
@@ -313,25 +346,10 @@ def prepare(a):
     qts = {}
     qts_path = os.path.join(out_dir, "qts.json")
 
-    def tasks():
-        with zipfile.ZipFile(os.path.join(a.data, "raw", "BOSSbase_1.01.zip")) as z:
-            for m in images["boss"]:
-                k = key_of("boss", m)
-                if k not in done:
-                    yield k, z.read(m)
-        wanted = {m for _, m in images["bows"]}
-        for archive in sorted({x for x, _ in images["bows"]}):
-            with tarfile.open(os.path.join(a.data, "raw", archive)) as t:
-                for m in t.getmembers():
-                    if m.isfile() and m.name in wanted:
-                        k = key_of("bows", m.name)
-                        if k not in done:
-                            yield k, t.extractfile(m).read()
-
     started, n = time.time(), 0
     with ProcessPoolExecutor(a.jobs) as pool, open(done_path, "w") as log:
         pending = set()
-        for task in tasks():
+        for task in source_images(a.data, images, done):
             pending.add(pool.submit(prepare_job, task))
             if len(pending) >= 4 * a.jobs:
                 finished = next(as_completed(pending))
@@ -658,7 +676,7 @@ def evaluate(a):
     expected_recipe = feature_recipe(index)
     production = production_cohort(index) and not os.environ.get("REHEARSAL_CONTROL_SPLIT")
     counts = dict(collections.Counter(index["parts"]))
-    out = dict(published_srnet=PUBLISHED_SRNET, margin=MARGIN, learn=LEARN, qualities={},
+    out = dict(published_srnet=PUBLISHED_SRNET, margin=MARGIN, learn=LEARN, reliable_pe=RELIABLE_PE, qualities={},
                prepared_identity=prepared, cohort_counts=counts, rehearsal=not production)
     ens = read_json(os.path.join(a.data, "ensembles.json")) if os.path.exists(os.path.join(a.data, "ensembles.json")) else {}
     accepted = {}
@@ -714,7 +732,8 @@ def evaluate(a):
             first = res["history"][0]["val_pe"]
             learned = bool(res["val_pe"] < LEARN)
             nets[model] = dict(test_pe=pe, test_auc=auc, selection_pe=res["val_pe"], first_epoch_pe=first,
-                               learned=learned, epochs=res["epochs_run"], stopped=res["stopped"], cs=cs, ss=ss)
+                               learned=learned, reliable=bool(pe <= RELIABLE_PE[qf]), epochs=res["epochs_run"],
+                               stopped=res["stopped"], cs=cs, ss=ss)
         q = dict(networks={m: {k: v for k, v in n.items() if k not in ("cs", "ss")} for m, n in nets.items()},
                  ensembles={k: v for k, v in ens.items() if k.startswith(f"q{qf}-")})
         if len(nets) == 2:
@@ -729,7 +748,8 @@ def evaluate(a):
                 diffs.append(pe_of(e["cs"], e["ss"], idx) - pe_of(s["cs"], s["ss"], idx))
             upper = float(np.quantile(diffs, 0.95))
             q.update(pe_difference=e["test_pe"] - s["test_pe"], pe_difference_upper=upper,
-                     efficientnet_not_weaker=bool(upper < MARGIN), both_learn=bool(e["learned"] and s["learned"]))
+                     efficientnet_not_weaker=bool(upper < MARGIN), both_learn=bool(e["learned"] and s["learned"]),
+                     both_reliable=bool(e["reliable"] and s["reliable"]))
             lines += [f"## Quality {qf}", "",
                       f"- EfficientNet-B4: test P_E {e['test_pe']:.4f}, AUC {e['test_auc']:.4f}; selection P_E {e['selection_pe']:.4f} "
                       f"(first epoch {e['first_epoch_pe']:.4f}), {e['epochs']} epochs ({e['stopped']}); learns: {e['learned']}",
@@ -739,6 +759,8 @@ def evaluate(a):
                       f"- P_E difference (EfficientNet - SRNet) {q['pe_difference']:+.4f}, one-sided 95 % upper bound {upper:+.4f}: "
                       + ("EfficientNet is not weaker than SRNet (bound < 0.02)" if q["efficientnet_not_weaker"]
                          else "NOT SHOWN: recorded as a limitation of the main detector"),
+                      f"- Both catch the high load reliably (test P_E at most {RELIABLE_PE[qf]}, provisional): "
+                      + ("yes" if q["both_reliable"] else f"NO (EfficientNet {e['test_pe']:.4f}, SRNet {s['test_pe']:.4f})"),
                       "- Ensembles: " + (", ".join(f"{k} P_E {v['pe']:.4f}" for k, v in q["ensembles"].items())
                                          or f"none on the current features ({FEATURES}): run `control.py features`"), ""]
         else:
@@ -750,6 +772,11 @@ def evaluate(a):
         lines.append(f"Memory and throughput at 8 pairs of 512 x 512 (FP32): {json.dumps(out['bench'])}")
     out["complete"] = production and ok and len(ens) == 2 * len(QUALITIES) and all(
         len(q.get("networks", {})) == 2 for q in out["qualities"].values())
+    # The success criterion of section 10: both networks learn and both catch the high load reliably, at
+    # every quality; "not weaker" is the margin test's own claim beside it.
+    out["success"] = all(q.get("both_learn") and q.get("both_reliable") for q in out["qualities"].values())
+    lines.append(f"Success criterion (both learn, both reliable at the high load, every quality): "
+                 f"{'met' if out['success'] else 'NOT MET'}")
     write_json(os.path.join(a.runs, "control.json"), out)
     write_text(os.path.join(a.runs, "control.md"), "\n".join(lines) + "\n")
     print("\n".join(lines))

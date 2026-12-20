@@ -14,7 +14,9 @@ assigned it (10,000 by default, using the same photo list as the networks), as c
 writer refused stays missing. Scoring: every photo of the chosen parts, the original and the rung's stego, on the grid of
 score_grid.py (the same windows as judges B and C); per photo the window confidences and their pooling,
 one line per photo and variant in scores/D-<family>-<load>.jsonl and scores/E-<family>-<load>.jsonl,
-the format admit.py reads. The test is scored only with --open-test. Every step resumes after a stop.
+the format admit.py reads. The test is scored only with --open-test, with the reported processed and
+diagnostic photos beside the cohort (base.scored_photos), whose rows decide nothing. Every step resumes
+after a stop.
 
   python3 -I dctr_judge.py features --work W --photos P --census C --family F --lab LAB --sca-tool SCA [--jobs N]
   python3 -I dctr_judge.py train --work W --family F [--jobs N]
@@ -38,7 +40,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
 from seal import test_scopes
-from base import representatives, budgeted, common_training, ensemble_gb, luma_qt, memory_budget, memory_of, part_of  # noqa: E402
+from base import budgeted, common_training, ensemble_gb, luma_qt, memory_budget, memory_of, part_of, scored_photos  # noqa: E402
 from base import partition_settings
 from make_stego import file_hash, lab_profile
 from logs import (  # noqa: E402
@@ -60,6 +62,8 @@ KINDS = ("dc", "ds", "ec", "es")
 # an empty array of this name, and an ensemble's record states it, so that neither a file nor a model
 # of another precision is taken for a current one.
 PRECISION = "float32"
+TICK_SECONDS = 10  # at most this long between ticks while inputs are hashed (AUD-021-FUN001)
+TRAIN_COUNTS = (5000, 10000)  # the training sizes of judges D and E the protocol allows (section 8.1)
 FEATURES = 8000  # DCTR's and SCA-DCTR's feature count, for the memory estimate of an ensemble's training
 # The subspace width the memory of an ensemble's training is planned for. The search of the subspace
 # size starts at 200 features and may widen up to all of them, and how far it goes depends on the data;
@@ -281,7 +285,13 @@ def features(a):
     # a photo whose file was written before a rung was appended.
     tasks, patched = [], 0
     recipe = features_recipe(a, fam)
-    for p in photos:
+    # Every input is hashed before the pool starts: tick at the first photo and every TICK_SECONDS, so
+    # that the stage's idle limit cannot stop a step that is still hashing (AUD-021-FUN001).
+    ticked = None
+    for count, p in enumerate(photos, 1):
+        if ticked is None or time.monotonic() - ticked >= TICK_SECONDS:
+            tick(count, len(photos), "D/E features: inputs checked")
+            ticked = time.monotonic()
         have = loads_in(file_for_features(folder, p))
         try:
             identities = inputs_by_load(a, recipe, p, quality[p], windows[p])
@@ -574,7 +584,9 @@ def score(a):
         if not loads or not {variants[load] for load in loads}.issubset(scopes):
             sys.exit("requested test loads are outside the sealed family plan")
     scenes = os.path.join(a.work, "scenes.json")
-    cohort = representatives(a.census, scenes)
+    # The cohort of each part and, in the test, the reported photos beside it (base.scored_photos), which the
+    # confirmation's receipts expect and no decision reads (AUD-021-FUN011).
+    chosen = scored_photos(a.census, scenes)
     receipt = os.path.join(a.work, "photo-digests.json")
     corpus = read_json(receipt) if os.path.isfile(receipt) or "test" in parts else {}
     ok = {}
@@ -615,9 +627,13 @@ def score(a):
         from seal import recorded_plan
         recorded_plan(a.work, opening=True)
     tasks, count = [], {}
-    for row in read_rows(a.census):
+    census_rows, ticked = read_rows(a.census), None
+    for checked, row in enumerate(census_rows, 1):
+        if ticked is None or time.monotonic() - ticked >= TICK_SECONDS:
+            tick(checked, len(census_rows), "D/E scores: inputs checked")  # AUD-021-FUN001
+            ticked = time.monotonic()
         part = part_of(row["split"], row["device"])
-        if part not in parts or row["path"] not in cohort.get(part, {}):
+        if part not in parts or row["path"] not in chosen.get(part, {}):
             continue
         count[part] = count.get(part, 0) + 1
         if a.limit and count[part] > a.limit:
@@ -696,6 +712,11 @@ def main():
     a = ap.parse_args()
     if a.jobs < 1 or a.train_photos < 1 or a.limit < 0 or not 0 <= a.max_failed_share <= 1:
         ap.error("invalid job, training, limit or failure-share option")
+    # The protocol's two training sizes; another only in a rehearsal marked by its partition overrides
+    # (AUD-021-FUN012).
+    from base import partition_settings
+    if a.train_photos not in TRAIN_COUNTS and not partition_settings():
+        ap.error(f"--train-photos must be one of {', '.join(map(str, TRAIN_COUNTS))}, not {a.train_photos}")
     if not set(a.parts.split(",")) <= {"A", "B", "test"}:
         ap.error("--parts allows only A, B and test")
     a.census = a.census or os.path.join(a.work, "census.csv")

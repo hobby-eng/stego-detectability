@@ -11,10 +11,15 @@ fine-tune epochs; failed and inconclusive rungs kept), the development bracket o
 denominators (assigned, accepted, fitted, passed, scored) per variant and part, the comparison of
 finalists on half A (difference of the share caught at 1 % false alarms, paired by photo, bootstrap
 over devices; 2 pp is the practical threshold; descriptive), P_E with a threshold tuned on the test
-itself (labelled) and AUC, false alarms on clean test photos by size band and by source, the null
+itself (labelled) and AUC, false alarms on clean test photos by size band and by source, the report
+groups of protocol section 5.3 for every judge at each confirmed rung (E, TPR, FPR, photos, physical
+devices, indicative mark; the processed and diagnostic photos outside the cohort among them), the null
 tests, the learning curve, coverage and power, the targeted tests and the data volume.
 
-  python3 -I final_report.py --work results/real-stego
+  python3 -I final_report.py --work results/real-stego --expected-package PACK_IDENTITY [--expected-seal SEAL]
+
+The package identity and, for a confirmation, the development seal are the values recorded at deployment
+and sealing (EXPECTED_PACK_IDENTITY and EXPECTED_DEV_SEAL by default), not values read from the folder.
 """
 import argparse
 import hashlib
@@ -28,15 +33,21 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
 from merge_shards import writer_identity  # noqa: E402
-from base import bootstrap, part_of, pe_auc, representatives, threshold_at  # noqa: E402
+from base import bootstrap, part_of, pe_auc, representatives, reported_photos, threshold_at  # noqa: E402
 from logs import (  # noqa: E402
     jsonl_records, read_bytes, read_json, read_rows, read_text, score_rows, write_json, write_text)
-from report import size_band  # noqa: E402
+from report import (  # noqa: E402
+    COHORT, INDICATIVE_DEVICES, INDICATIVE_PHOTOS, coded_progressive, group_cells, group_members, size_band)
 from science_index import require_report_archive  # noqa: E402
 
-FA = 0.01
-PRACTICAL = 0.02
-SIDE = 64  # blocks per window side
+# One definition each of the 1 % false-alarm level and the window side in blocks (AUD-020-ARC003).
+from admit import FA, OPEN_ENDPOINT, open_endpoint  # noqa: E402
+from windows import SIDE  # noqa: E402
+
+PRACTICAL = 0.02  # the practical threshold of the descriptive finalist comparison: 2 pp (protocol 3.9)
+# The published sets the volume table is compared with, in the protocol's own words (section 9.3).
+PUBLISHED_SETS = ("BOSSbase 1.01 and BOWS2, 10,000 grey 512 x 512 images each", "ALASKA2",
+                  "ImageNet-based sets of up to 5 million images", "LSSD of about 2 million images")
 
 
 # The report runs on a laptop over a hundred score files and half a million writer's records: it holds a
@@ -80,6 +91,11 @@ class Run:
             self.census[r["path"]] = r
         # The admission's cohort (base.representatives): one photo per scene and part.
         self.cohort = representatives(os.path.join(work, "census.csv"), os.path.join(work, "scenes.json"))
+        # The processed and diagnostic test photos the confirmation scores beside the cohort
+        # (base.reported_photos), and the report groups of every test photo (report.group_members): read by
+        # the group table alone, never by the admission's tables (AUD-021-FUN011).
+        self.reported = reported_photos(os.path.join(work, "census.csv"), os.path.join(work, "scenes.json"))
+        self.report_groups = group_members(list(self.census.values()))
         records = {}
         for record, _ in jsonl_records(os.path.join(work, "stego.jsonl"), strict=True):
             key = record["path"], record["variant"]
@@ -136,15 +152,22 @@ class Run:
         return ((self.dev or {}).get("pooling", {}).get(f"{family}|{judge}") or {}).get("pool")
 
 
-def judge_scores(run, model, variant, pool, part, band=None):
-    """(clean, stego) lists of (score, device, path) of the cohort of `part`: the photos that have a clean
-    and a stego score, in one order, as the admission reads them."""
-    chosen = run.cohort.get(part, {})
+def judge_scores(run, model, variant, pool, part, band=None, photos=None):
+    """(clean, stego) lists of (score, device, path) of the cohort of `part`, or of `photos` ({path: census
+    row}) when given: the photos that have a clean and a stego score, in one order, as the admission reads
+    them."""
+    chosen = run.cohort.get(part, {}) if photos is None else photos
     rows = [r for r in run.scores(model) if r["part"] == part and r["path"] in chosen and (band is None or r["band"] == band)]
     clean = {r["path"]: r for r in rows if r["variant"] == "original"}
     stego = {r["path"]: r for r in rows if r["variant"] == variant}
     both = sorted(set(clean) & set(stego))
     return ([(clean[p][pool], clean[p]["device"], p) for p in both], [(stego[p][pool], stego[p]["device"], p) for p in both])
+
+
+def b_clean_photos(run, model):
+    """The half-B cohort photos with a clean score of `model`: what its threshold is taken from."""
+    chosen = run.cohort.get("B", {})
+    return sorted({r["path"] for r in run.scores(model) if r["part"] == "B" and r["path"] in chosen and r["variant"] == "original"})
 
 
 def b_threshold(run, model, pool):
@@ -184,7 +207,7 @@ def scope(run):
                                                  quality=set()))
         d["set"].add(r.get("set", "?"))
         d["photos"] += 1
-        progressive = str(r.get("progressive", "")).lower() in ("true", "1", "yes")
+        progressive = coded_progressive(r)
         d["progressive"] += progressive
         d["cohort"] += path in run.cohort.get("test", {})
         d["cohort_progressive"] += progressive and path in run.cohort.get("test", {})
@@ -254,14 +277,18 @@ def admission(run):
     elif not run.conf:
         lines += ["The test has not been opened: only the development results below.", ""]
     elif run.conf.get("nothing_to_confirm"):
-        lines += ["Nothing to confirm: no winner on development reached its power target, so the conclusions stay "
-                  "inconclusive.", ""]
+        from seal import empty_plan
+
+        lines += ["Nothing to confirm, so the conclusions stay inconclusive. From the development record, by mode "
+                  "and scope:", ""] + [f"- {sentence}" for sentence in empty_plan(run.dev or {})] + [""]
     for key, d in ((run.conf or {}).get("decisions") or {}).items():
         mode, _, band = key.partition("|")
         band = None if band in ("", "all bands") else band
         winner = d.get("winner")
         lines += [f"### Mode {mode}, {band or 'all bands'}: {winner}; admitted rung {d.get('admitted')} "
                   f"(alpha {d.get('alpha')}){'; ' + d['note'] if d.get('note') else ''}", ""]
+        if open_endpoint(d):
+            lines += [OPEN_ENDPOINT, ""]
         if not d.get("steps"):
             continue
         lines += ["| rung | status | coded bits, typical photo | capacity refusals | judge | E | U (widened) | bound with m | "
@@ -305,24 +332,20 @@ JUDGES = ("B1", "B2", "C", "D", "E")
 
 
 def assignments(run):
-    """(variant, part) -> the photos the run's variants.json and census give the writer (make_stego.py:
-    a variant's splits, narrowed by its max_photos), or None for a folder without variants.json."""
+    """(variant, part) -> the photos the writer's own plan gives each variant (make_stego.allowed_photos and
+    in_plan, not a copy of them; AUD-020-ARC003), or None for a folder without variants.json."""
     path = os.path.join(run.work, "variants.json")
     if not os.path.exists(path):
         return None
-    from base import capped, training_eligible
+    from make_stego import allowed_photos, in_plan
 
     rows = read_rows(os.path.join(run.work, "census.csv"))
+    variants = read_json(path)
+    allowed = allowed_photos(rows, variants)
     out = {}
-    for v in read_json(path):
-        allowed = {}
-        for split, count in (v.get("max_photos") or {}).items():
-            allowed["train" if split in ("screen", "B") else split] = capped(rows, split, count)
+    for v in variants:
         for r in rows:
-            if r["split"] == "train" and not training_eligible(r):
-                continue
-            chosen = allowed.get(r["split"])
-            if r["split"] in v["splits"] and (chosen is None or r["path"] in chosen):
+            if in_plan(r, v, allowed):
                 out.setdefault((v["name"], run.census[r["path"]]["part"]), set()).add(r["path"])
     return out
 
@@ -419,8 +442,18 @@ def comparisons(run):
     1 % false alarms (each model's threshold from B's clean photos), paired by photo, with a bootstrap
     over devices. Descriptive."""
     out, lines = [], ["## Comparison of finalists (half A, descriptive)", "",
-                      f"Difference of the share caught at 1 % false alarms, paired by photo; practical threshold {PRACTICAL:.0%}.", "",
-                      "| mode | rung | judge | finalists | difference | 95 % interval | photos | devices |", "|" + " --- |" * 8]
+                      # One unit in the header and the rows (AUD-021-DOC004); every cell in the table or listed
+                      # below it with its reason (AUD-020-DOC005).
+                      f"Difference of the share caught at 1 % false alarms, paired by photo; practical threshold "
+                      f"{PRACTICAL * 100:g} pp. For each finalist: the half-A photos the writer was "
+                      "assigned, those with a stego score from the judge, and those the writer refused for capacity; "
+                      "a cell with fewer than 30 photos common to both is listed below the table.", "",
+                      "| mode | rung | judge | finalists | difference | 95 % interval | photos | devices | "
+                      "assigned (first; second) | scored (first; second) | capacity refusals (first; second) |", "|" + " --- |" * 11]
+
+    def share(x):
+        return "-" if x is None else f"{x:.3f}"
+    omitted = []
     dev = run.dev or {}
     by_mode = {}
     for name, fam in (dev.get("families") or {}).items():
@@ -431,7 +464,7 @@ def comparisons(run):
                 loads = [x for x in dev["families"][f1]["loads"] if x in dev["families"][f2]["loads"]]
                 for load in loads:
                     for judge in ("B", "C", "D", "E"):
-                        caught = []
+                        caught, coverage = [], []
                         for f in (f1, f2):
                             model = dev["families"][f]["chosen_models"].get(str(load), {}).get(judge)
                             pool = run.pool(f, judge)
@@ -441,19 +474,33 @@ def comparisons(run):
                                 break
                             _, stego = judge_scores(run, model, variant, pool, "A")
                             caught.append({p: (s > t, d) for s, d, p in stego})
+                            coverage.append((len((run.assigned or {}).get((variant, "A"), ())), len(caught[-1]),
+                                             refusals(run, variant, "A")))
                         if len(caught) < 2:
+                            omitted.append(f"mode {mode}, rung {load}, judge {judge}, {f1} - {f2}: a model or its threshold is missing")
                             continue
                         common = sorted(set(caught[0]) & set(caught[1]))
                         if len(common) < 30:
+                            omitted.append(f"mode {mode}, rung {load}, judge {judge}, {f1} - {f2}: {len(common)} common photos "
+                                           f"(assigned {coverage[0][0]}; {coverage[1][0]}, scored {coverage[0][1]}; "
+                                           f"{coverage[1][1]}, capacity refusals {share(coverage[0][2])}; {share(coverage[1][2])})")
                             continue
                         diff = np.array([float(caught[0][p][0]) - float(caught[1][p][0]) for p in common])
                         devices = np.array([caught[0][p][1] for p in common])
                         low, high = bootstrap(lambda idx: float(diff[idx].mean()), devices, rounds=10000, seed=31)
                         row = dict(mode=mode, load=load, judge=judge, first=f1, second=f2, difference=float(diff.mean()),
-                                   ci=[low, high], photos=len(common), devices=int(np.unique(devices).size))
+                                   ci=[low, high], photos=len(common), devices=int(np.unique(devices).size),
+                                   assigned=[c[0] for c in coverage], scored=[c[1] for c in coverage],
+                                   capacity_refusals=[c[2] for c in coverage])
                         out.append(row)
-                        lines.append(f"| {mode} | {load} | {judge} | {f1} - {f2} | {row['difference']:+.4f} | "
-                                     f"{low:+.4f}..{high:+.4f} | {row['photos']} | {row['devices']} |")
+                        # In percentage points, as the practical threshold in the header (AUD-021-DOC004).
+                        lines.append(f"| {mode} | {load} | {judge} | {f1} - {f2} | {100 * row['difference']:+.2f} pp | "
+                                     f"{100 * low:+.2f}..{100 * high:+.2f} pp | {row['photos']} | {row['devices']} | "
+                                     f"{coverage[0][0]}; {coverage[1][0]} | {coverage[0][1]}; {coverage[1][1]} | "
+                                     f"{share(coverage[0][2])}; {share(coverage[1][2])} |")
+    if omitted:
+        lines += ["", "Cells left out of the comparison:", ""] + [f"- {cell}" for cell in omitted]
+        out.append(dict(omitted=omitted))
     return out, lines + [""]
 
 
@@ -462,8 +509,9 @@ def descriptive(run):
     band and by source at the frozen threshold, for every judge at each confirmed rung."""
     out, lines = [], ["## Descriptive measures on the test", "",
                       "P_E here uses a threshold tuned on the test itself (labelled as such); it decides nothing.", "",
-                      "| mode | rung | judge | P_E (tuned on the test) | AUC | false alarms by size band | false alarms by source |",
-                      "|" + " --- |" * 7]
+                      "| mode | rung | judge | P_E (tuned on the test) | AUC | false alarms by size band | false alarms by source | "
+                      "half-B photos by size band (the threshold's support) |",
+                      "|" + " --- |" * 8]
     for key, d in ((run.conf or {}).get("decisions") or {}).items():
         if not d.get("steps"):
             continue
@@ -488,10 +536,69 @@ def descriptive(run):
                         n, k_ = table.get(k, (0, 0))
                         table[k] = (n + 1, k_ + (s > t))
                 fmt = lambda tab: "; ".join(f"{k} {a / n:.3f} ({n})" for k, (n, a) in sorted(tab.items()))  # noqa: E731
+                # The calibration support of each size band: the half-B clean photos the threshold came from
+                # (AUD-020-DOC006).
+                calibration = {}
+                for p in b_clean_photos(run, j["model"]):
+                    k = size_band(run.census[p].get("megapixels"))
+                    calibration[k] = calibration.get(k, 0) + 1
                 out.append(dict(key=key, load=step["load"], judge=judge, pe_tuned_on_test=pe, auc=auc,
                                 fpr_by_size={k: a / n for k, (n, a) in by_size.items()},
-                                fpr_by_source={k: a / n for k, (n, a) in by_set.items()}))
-                lines.append(f"| {key.split('|')[0]} | {step['load']} | {judge} | {pe:.4f} | {auc:.4f} | {fmt(by_size)} | {fmt(by_set)} |")
+                                fpr_by_source={k: a / n for k, (n, a) in by_set.items()},
+                                b_photos_by_size=calibration))
+                lines.append(f"| {key.split('|')[0]} | {step['load']} | {judge} | {pe:.4f} | {auc:.4f} | {fmt(by_size)} | "
+                             f"{fmt(by_set)} | {'; '.join(f'{k} {n}' for k, n in sorted(calibration.items()))} |")
+    return out, lines + [""]
+
+
+def group_table(run):
+    """The report groups fixed in advance (protocol section 5.3; report.group_members) for every judge at each
+    rung of the confirmation, as `descriptive` walks it, within each decision's scope: per group E = TPR -
+    FPR at the judge's threshold frozen on half B, TPR, FPR, the photos with both scores of those assigned,
+    their physical devices and model keys, and the indicative mark (report.group_cells). The whole primary
+    cohort leads, its E the admission's; its registered groups follow, then the processed and diagnostic
+    photos outside it, which the confirmation scores and no decision reads (AUD-021-FUN011). Descriptive."""
+    out, lines = [], ["## Report groups on the test (descriptive)", "",
+                      "The groups fixed in advance (protocol section 5.3) for every judge at each rung of the confirmation: "
+                      "E = TPR - FPR at the judge's threshold frozen on half B, on the photos with both a clean and a stego "
+                      "score. The first row of a judge is the whole primary cohort, whose E the admission reads. Processed "
+                      "and diagnostic photos are outside the primary cohort: scored with the confirmation, they decide "
+                      "nothing. Model keys stand for a camera model, not a physical unit, and are not counted as physical "
+                      f"devices (section 9.2). A group with fewer than {INDICATIVE_DEVICES} physical devices or "
+                      f"{INDICATIVE_PHOTOS} photos is marked indicative (sections 5.3 and 9.3); a group without photos in "
+                      "the scope is left out.", "",
+                      "| mode | scope | rung | judge | group | E | TPR | FPR | photos with both scores / assigned | "
+                      "physical devices | model keys | indicative |", "|" + " --- |" * 12]
+
+    def number(x):
+        return "-" if x is None else f"{x:.4f}"
+    cohort = run.cohort.get("test", {})
+    for key, d in ((run.conf or {}).get("decisions") or {}).items():
+        if not d.get("steps"):
+            continue
+        mode, scope = key.split("|", 1)
+        band = None if scope == "all bands" else scope
+        photos = {p: r for p, r in {**cohort, **run.reported}.items() if band is None or r["band"] == band}
+        members = {p: ((COHORT,) if p in cohort else ()) + run.report_groups.get(p, ()) for p in photos}
+        rungs = {v.rsplit("-", 1)[1]: v for v in run.families[d["winner"]]["rungs"]}
+        for step in d["steps"]:
+            for judge, j in step["judges"].items():
+                if not j.get("model"):
+                    continue
+                pool = run.pool(d["winner"], judge)
+                t = b_threshold(run, j["model"], pool)
+                if t is None:
+                    continue
+                clean, stego = judge_scores(run, j["model"], rungs[str(step["load"])], pool, "test", band, photos)
+                pairs = {p: (c, s, device) for (c, device, p), (s, _, _) in zip(clean, stego, strict=True)}
+                for cell in group_cells(members, pairs, t):
+                    out.append(dict(key=key, load=step["load"], judge=judge, model=j["model"], threshold=float(t), **cell))
+                    lines.append(f"| {mode} | {scope} | {step['load']} | {judge} | {cell['group']} | "
+                                 f"{number(cell.get('excess'))} | {number(cell.get('tpr'))} | {number(cell.get('fpr'))} | "
+                                 f"{cell['photos']} / {cell['assigned']} | {cell['physical_devices']} | {cell['model_keys']} | "
+                                 f"{'indicative' if cell['indicative'] else ''} |")
+    if not out:
+        lines = lines[:2] + ["No rung of a confirmation was judged: no group to report."]
     return out, lines + [""]
 
 
@@ -612,6 +719,28 @@ def side_results(run):
     return out, lines + [""]
 
 
+def eligibility_section(run):
+    """The census's eligibility and exclusions (AUD-021-DOC001): parts.eligibility over every census row."""
+    from parts import eligibility
+
+    table = eligibility(list(run.census.values()))
+    lines = ["## Eligibility and exclusions (census)", "",
+             "| reason | photos | devices | sets | parts of their devices |", "| --- | --- | --- | --- | --- |"]
+    for reason, e in table["exclusions"].items():
+        lines.append(f"| {reason} | {e['photos']} | {e['devices']} | "
+                     f"{'; '.join(f'{k} {n}' for k, n in sorted(e['sets'].items()))} | "
+                     f"{'; '.join(f'{k} {n}' for k, n in sorted(e['parts'].items()))} |")
+    groups = table["quarantine_groups"]
+    lines += ["", f"Scene quarantine: {sum(g['photos'] for g in groups)} photos in {len(groups)} groups"
+              + (" (photos, devices, parts: " + "; ".join(f"{g['photos']}, {g['devices']}, "
+                                                          + ", ".join(f"{k} {n}" for k, n in sorted(g['parts'].items()))
+                                                          for g in groups) + ")" if groups else "") + ".", "",
+              "| part | quality band | group | photos | physical units | model keys |", "| --- | --- | --- | --- | --- | --- |"]
+    for c in table["eligible"]:
+        lines.append(f"| {c['part']} | {c['band']} | {c['group']} | {c['photos']} | {c['physical_units']} | {c['model_keys']} |")
+    return table, lines + [""]
+
+
 def volume(run):
     """Photos, devices, megapixels and 512 x 512 windows of the full grid per part (primary cohort)."""
     def windows(n):
@@ -630,20 +759,47 @@ def volume(run):
         p["megapixels"] += float(r.get("megapixels") or 0)
         if r.get("width") and r.get("height"):
             p["windows"] += windows(int(r["height"]) // 8) * windows(int(r["width"]) // 8)
-    lines = ["## Data volume (for the comparison with published sets in the paper)", "",
-             "| part | photos | devices | megapixels | 512 x 512 windows (full grid) |", "| --- | --- | --- | --- | --- |"]
+    # Scenes: groups of near-identical photos (scenes.py) count once; a photo outside every group is a
+    # scene of its own (AUD-021-DOC002).
+    scene_of = {}
+    scenes_path = os.path.join(run.work, "scenes.json")
+    if os.path.isfile(scenes_path):
+        for i, group in enumerate(read_json(scenes_path).get("groups") or []):
+            for path in group:
+                scene_of[path] = i
+    counted = {part: set() for part in parts}
+    for path, r in run.census.items():
+        if r["part"] in counted and (path in run.cohort.get(r["part"], {}) or (r["part"] == "train" and path in train)):
+            if (r.get("group") or "primary") == "primary":
+                counted[r["part"]].add(scene_of.get(path, path))
     for part, p in parts.items():
-        lines.append(f"| {part} | {p['photos']} | {len(p['devices'])} | {p['megapixels']:.0f} | {p['windows']} |")
-    lines += ["", "Windows of one photo are dependent and the scenes are fewer than in sets of millions of "
-              "small images; the paper compares these numbers with BOSSbase, BOWS2, ALASKA2, ImageNet-based "
-              "sets and LSSD from their sources.", ""]
+        p["scenes"] = len(counted[part])
+    lines = ["## Data volume (for the comparison with published sets in the paper)", "",
+             "| part | photos | devices | scenes | megapixels | 512 x 512 windows (full grid) |", "| --- | --- | --- | --- | --- | --- |"]
+    for part, p in parts.items():
+        lines.append(f"| {part} | {p['photos']} | {len(p['devices'])} | {p['scenes']} | {p['megapixels']:.0f} | {p['windows']} |")
+    lines += ["", "Published sets, as the protocol cites them (section 9.3): " + "; ".join(PUBLISHED_SETS) + ". "
+              "Windows of one photo are dependent and the scenes are fewer than in sets of millions of small "
+              "images; the paper gives the pixels, devices and scene diversity of each set from its source.", ""]
     return {k: dict(v, devices=len(v["devices"])) for k, v in parts.items()}, lines
 
 
-def public_summary(work, out):
+def decision_reason(decision):
+    """A coded reason for a confirmation decision, so that a public summary says why nothing was admitted
+    (AUD-020-FUN016): admitted; no-proposal (nothing proposed on development); first-rung-fails;
+    first-rung-inconclusive; or not-admitted."""
+    if decision.get("admitted") is not None:
+        return "admitted"
+    if decision.get("winner") is None:
+        return "no-proposal"
+    first = (decision.get("steps") or [{}])[0].get("status")
+    return {"fail": "first-rung-fails", "inconclusive": "first-rung-inconclusive"}.get(first, "not-admitted")
+
+
+def public_summary(work, out, expected_package, expected_seal):
     """Publish the numerical confirmation outcomes without any per-file or host records."""
-    index = require_report_archive(work, {"confirm"})
-    from seal import digest_of
+    index = require_report_archive(work, {"confirm"}, expected_package, expected_seal)
+    from seal import digest_of, empty_plan
 
     decision_path = os.path.join(work, "admit-confirm.json")
     expected = next((row["sha256"] for row in index["artifacts"] if row["path"] == "admit-confirm.json"), None)
@@ -660,8 +816,11 @@ def public_summary(work, out):
     for key, value in result["decisions"].items():
         decisions[key] = {k: value[k] for k in ("winner", "alpha", "proposed", "admitted") if k in value}
         decisions[key]["steps"] = [{k: step[k] for k in ("load", "status") if k in step} for step in value.get("steps", ())]
+        decisions[key]["reason"] = decision_reason(value)
     with open(out, "x") as handle:
         json.dump(dict(estimand="Matched JPEG pairs from the declared study population",
+                       nothing_to_confirm=bool(result.get("nothing_to_confirm")),
+                       reasons=empty_plan(read_json(os.path.join(work, "admit-dev.json"))) if result.get("nothing_to_confirm") else [],
                        decisions=decisions), handle, indent=2, allow_nan=False)
 
 
@@ -670,13 +829,17 @@ def main():
     ap.add_argument("--work", required=True, help="the downloaded work folder (results-full or results-confirm)")
     ap.add_argument("--public-summary", metavar="FILE", help="write only aggregate decisions from a verified archive")
     ap.add_argument("--local-preview", action="store_true", help="label a local unverified report as a preview")
+    ap.add_argument("--expected-package", default=os.environ.get("EXPECTED_PACK_IDENTITY", ""),
+                    help="the PACK-IDENTITY recorded at deployment (default: EXPECTED_PACK_IDENTITY)")
+    ap.add_argument("--expected-seal", default=os.environ.get("EXPECTED_DEV_SEAL", ""),
+                    help="the development seal SHA-256 recorded at sealing, for a confirmation (default: EXPECTED_DEV_SEAL)")
     a = ap.parse_args()
     if a.public_summary:
-        public_summary(a.work, a.public_summary)
+        public_summary(a.work, a.public_summary, a.expected_package, a.expected_seal)
         return
     if not a.local_preview:
         scopes = {"confirm"} if os.path.isfile(os.path.join(a.work, "admit-confirm.json")) else {"full", "confirm"}
-        require_report_archive(a.work, scopes)
+        require_report_archive(a.work, scopes, a.expected_package, a.expected_seal)
     run = Run(a.work)
     if not run.dev:
         sys.exit("no admit-dev.json in this folder: the GPU stage has not finished")
@@ -689,7 +852,7 @@ def main():
         lines += ["**REHEARSAL OUTPUT: the admission thresholds were relaxed (REHEARSAL_ADMIT_RELAXED=1). "
                   "Nothing below is a result.**", ""]
     for name, fn in (("scope", scope), ("admission", admission), ("denominators", denominators), ("comparisons", comparisons),
-                     ("descriptive", descriptive)):
+                     ("descriptive", descriptive), ("report_groups", group_table)):
         res[name], part = fn(run)
         lines += part
     res["training"], part = training(run)
@@ -697,6 +860,8 @@ def main():
     res["side"], part = side_results(run)
     lines += part
     res["volume"], part = volume(run)
+    lines += part
+    res["eligibility"], part = eligibility_section(run)
     lines += part
     write_json(os.path.join(a.work, "final-report.json"), res, indent=1, default=str)
     write_text(os.path.join(a.work, "final-report.md"), "\n".join(lines) + "\n")

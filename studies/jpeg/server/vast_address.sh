@@ -20,12 +20,13 @@ else:
 print(host, port)' 2> /dev/null
 }
 # vast_state ID: the instance's actual_status from the provider's record (running, stopped, exited, ...),
-# or "unknown" when there is no record.
+# or "unknown" when there is no record or the status is not a plain word.
 vast_state() {
   timeout 60 vastai show instance "$1" --raw < /dev/null 2> /dev/null | python3 -I -c '
-import json, sys
+import json, re, sys
 d = json.load(sys.stdin)
 d = d.get("instances", d) if isinstance(d, dict) else d
 d = d[0] if isinstance(d, list) and d else d
-print(d.get("actual_status") or "unknown" if isinstance(d, dict) else "unknown")' 2> /dev/null || echo unknown
+state = d.get("actual_status") if isinstance(d, dict) else None
+print(state if isinstance(state, str) and re.fullmatch("[a-z_]{1,32}", state) else "unknown")' 2> /dev/null || echo unknown
 }

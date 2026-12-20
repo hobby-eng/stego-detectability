@@ -54,7 +54,9 @@ covers the archive, while `PACK-FILES.sha256` covers each included source and in
 
 Server stages require `PYTHON_WHEELHOUSE` with an approved `requirements.lock`
 and all of its wheels for the runner's Python ABI and CPU or CUDA environment.
-The lock must pin and hash every dependency, including transitive dependencies.
+The lock must pin and hash every dependency, including transitive dependencies,
+and pin Pillow 13.0.0 or later: the stages, the census and the scene hashes refuse
+an older Pillow, whose JPEG path has a known heap overflow (AUD-021-SEC001).
 Use the same recorded wheel set whenever the same stage is resumed. EfficientNet pretraining uses a verified local checkpoint. Provide its path in `STEGO_IMAGENET_WEIGHTS` and its recorded digest in `STEGO_IMAGENET_SHA256`.
 
 To package the primary comparison, generate the finalized manifests with `server/main_variants.py --screening` from the final screening summary, point `MAIN_VARIANT_DIR` to their directory and `SCREEN_SUMMARY` to that summary. A package without this directory supports screening and local checks.

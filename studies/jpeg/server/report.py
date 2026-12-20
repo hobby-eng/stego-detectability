@@ -11,14 +11,37 @@ that measure). Protocol (EXPERIMENT-FOR-REVIEW, section 9):
   by bootstrap over devices, all versions of an original together;
 - against the whole pre-defined clean cohort of the group and against the stego photos' own
   originals ("matched");
-- broken down by group, quality band, size band and whether the camera model was seen in training.
+- broken down by group (the primary cohort and the processed and diagnostic photos outside it), and the
+  primary cohort by quality band, size band and whether the camera model was seen in training.
+The report groups fixed in advance (protocol section 5.3) are defined here, for every report:
+group_members and group_cells.
 """
 import numpy as np
 
-from base import bootstrap, pe_auc, threshold_at
+from base import PRIMARY, REPORTED_GROUPS, bootstrap, part_of, pe_auc, threshold_at
+from parts import device_kind
 
 FALSE_ALARMS = (0.01, 0.05)
 MIN_B_PHOTOS, MIN_B_DEVICES = 1000, 30
+# The report groups fixed in advance, protocol section 5.3: "same phone model, another unit (CSAFE); a model
+# never seen in training; processed; quality 99–100; progressive coding where present. The 215 ALASKA and 10
+# Unsplash paths contribute diagnostic results outside the primary cohort. The number of physical devices per
+# group is published; where it is small, the result is marked indicative." The other unit, the unseen model,
+# quality 99-100 and progressive coding are parts of the primary test cohort; the processed and diagnostic
+# photos are the reported ones outside it (base.reported_photos). The whole cohort leads every table (COHORT).
+COHORT = "primary cohort"
+ANOTHER_UNIT = "same phone model, another unit (CSAFE)"
+UNSEEN_MODEL = "model never seen in training"
+TOP_QUALITY = "quality 99-100"
+PROGRESSIVE = "progressive coding"
+PROCESSED = "processed"
+DIAGNOSTIC = "diagnostic (ALASKA, Unsplash)"
+REPORT_GROUPS = (ANOTHER_UNIT, UNSEEN_MODEL, TOP_QUALITY, PROGRESSIVE, PROCESSED, DIAGNOSTIC)
+OUTSIDE_COHORT = dict(zip(REPORTED_GROUPS, (PROCESSED, DIAGNOSTIC), strict=True))  # by census group
+TOP_BAND = "99-100"  # the census's highest quality band (census.band)
+# Section 9.3: "Cells below about 10 devices or 100 photos are descriptive only": a group with fewer physical
+# devices, or fewer photos with both scores, is marked indicative.
+INDICATIVE_DEVICES, INDICATIVE_PHOTOS = 10, 100
 
 
 def size_band(megapixels):
@@ -65,10 +88,11 @@ def compare(covers, stego, measure, thresholds):
     return out
 
 
-def summarize(rows, measures, primary_group="primary", on="test"):
+def summarize(rows, measures, primary_group=PRIMARY, on="test"):
     """Per measure: calibration on B, then per variant the comparison on part `on` (the test, opened
-    once; or "A" for development) overall (primary group), against matched originals, and by group,
-    band, size and seen/unseen model."""
+    once; or "A" for development) overall (primary group), against matched originals, by group (every
+    group: the processed and diagnostic photos the confirmation scores beside the cohort as well), and the
+    primary group by band, size and seen/unseen model. The clean false alarms are the primary group's."""
     test = [r for r in rows if r["part"] == on]
     variants = sorted({r["variant"] for r in test if r["variant"] != "original"})
     out = {}
@@ -90,15 +114,17 @@ def summarize(rows, measures, primary_group="primary", on="test"):
                             ("size", lambda r: size_band(r["megapixels"])),
                             ("model", lambda r: "seen model" if r.get("seen_model") else "unseen model")):
                 res[f"by_{key}"] = {}
-                for k in sorted({fn(r) for r in stego}):
-                    pool = [r for r in stego if fn(r) == k]
+                # Only the group breakdown shows the photos outside the primary cohort (AUD-021-FUN011).
+                shown = stego if key == "group" else [r for r in stego if r["group"] == primary_group]
+                for k in sorted({fn(r) for r in shown}):
+                    pool = [r for r in shown if fn(r) == k]
                     own = {r["path"] for r in pool}
                     clean = [r for r in covers if fn(r) == k and r["path"] in own]
                     paired = {r["path"] for r in clean}
                     res[f"by_{key}"][k] = compare(clean, [r for r in pool if r["path"] in paired], m, th)
             entry["variants"][v] = res
-        # Actual false alarms of the clean test photos by size band and source set.
-        entry["clean_false_alarms"] = clean_false_alarms(covers, m, th)
+        # Actual false alarms of the primary group's clean test photos by size band and source set.
+        entry["clean_false_alarms"] = clean_false_alarms([r for r in covers if r["group"] == primary_group], m, th)
         out[m] = entry
     return out
 
@@ -117,46 +143,70 @@ def clean_false_alarms(covers, measure, thresholds):
     return res
 
 
-def choose_pool(rows, pools, variants, fa=0.01):
-    """The pooling chosen on half A (protocol section 9.2): the highest mean share of stego caught at
-    1 % false alarms, the threshold set on A's clean photos, over `variants` (the loads 0.05 and 0.1);
-    ties go to the lower mean P_E. A choice by P_E alone could prefer a pooling that catches less at
-    1 %. Returns (pool, {pool: {caught, pe, false_alarm}})."""
-    a = [r for r in rows if r["part"] == "A"]
-    covers = [r for r in a if r["variant"] == "original"]
-    scores = {}
-    for p in pools:
-        _, all_cs = values(covers, p)
-        if not all_cs.size:
-            continue
-        t = threshold_at(all_cs, fa)
-        caught, pes = [], []
-        for v in variants:
-            stego = [r for r in a if r["variant"] == v]
-            own = {r["path"] for r in stego}
-            _, cs = values([r for r in covers if r["path"] in own], p)
-            _, ss = values(stego, p)
-            if ss.size:
-                caught.append(float((ss > t).mean()))
-            if cs.size and ss.size:
-                pes.append(pe_auc(np.concatenate([cs, ss]), np.concatenate([np.zeros(cs.size), np.ones(ss.size)]))[0])
-        if caught:
-            scores[p] = dict(caught=float(np.mean(caught)), pe=float(np.mean(pes)) if pes else 0.5, false_alarm=fa)
-    if not scores:
-        return pools[0], scores
-    return max(scores, key=lambda p: (scores[p]["caught"], -scores[p]["pe"])), scores
+def camera(row):
+    """The camera model of a photo: its EXIF make and model, as the census records them."""
+    return row.get("make", ""), row.get("model", "")
 
 
-def denominators(stego_records, scored_rows):
-    """Per variant: records by status (stego.jsonl) and photos scored on the test."""
+def trained_models(rows):
+    """The camera models seen in training: those of the photos of the census's training part, halves A and B
+    left out. A photo whose camera is not among them is of a model never seen in training (the targeted tests'
+    seen_model, the report group UNSEEN_MODEL)."""
+    return {camera(r) for r in rows if part_of(r["split"], r["device"]) == "train"}
+
+
+def coded_progressive(row):
+    """Whether the census found progressive coding in a photo (its column "progressive")."""
+    return str(row.get("progressive", "")).lower() in ("true", "1", "yes")
+
+
+def group_members(rows):
+    """The report groups of every test photo of a census, {path: (group, ...)} in the order of REPORT_GROUPS:
+    a primary photo's registered groups (none, one or several), a processed or diagnostic photo's own group.
+    Same model, another unit: a CSAFE unit of the test (units 9 and 10, census.CSAFE_TEST_UNITS) whose model
+    has a unit in the training part; its device key csafe:MODEL_UNIT names both (census.device_of)."""
+    trained = trained_models(rows)
+    training_units = {r["device"].rsplit("_", 1)[0] for r in rows
+                      if r["device"].startswith("csafe:") and part_of(r["split"], r["device"]) == "train"}
     out = {}
-    for r in stego_records:
-        d = out.setdefault(r["variant"], {})
-        d[r.get("status", "?")] = d.get(r.get("status", "?"), 0) + 1
-    for r in scored_rows:
-        if r["part"] == "test" and r["variant"] != "original":
-            d = out.setdefault(r["variant"], {})
-            d["scored"] = d.get("scored", 0) + 1
+    for r in rows:
+        if part_of(r["split"], r["device"]) != "test":
+            continue
+        group = r.get("group") or PRIMARY
+        if group != PRIMARY:
+            out[r["path"]] = (OUTSIDE_COHORT[group],) if group in OUTSIDE_COHORT else ()
+            continue
+        member = {ANOTHER_UNIT: r["device"].startswith("csafe:") and r["device"].rsplit("_", 1)[0] in training_units,
+                  UNSEEN_MODEL: camera(r) not in trained,
+                  TOP_QUALITY: r.get("band") == TOP_BAND, PROGRESSIVE: coded_progressive(r)}
+        out[r["path"]] = tuple(g for g in REPORT_GROUPS if member.get(g))
+    return out
+
+
+def group_cells(members, pairs, threshold):
+    """One judge's group table (protocol sections 5.3 and 9.3): per group with a photo in `members` ({path:
+    groups}, COHORT among the groups of the cohort's photos), in the order COHORT, REPORT_GROUPS, the E =
+    TPR - FPR at `threshold` (the judge's, frozen on half B: a score above it is flagged), TPR and FPR of
+    the group's photos with both scores (`pairs`: {path: (clean score, stego score, device)}); those photos
+    and the photos assigned; their physical devices and model keys (parts.device_kind); and whether the
+    result is indicative: fewer than INDICATIVE_DEVICES physical devices or INDICATIVE_PHOTOS photos. A
+    group without photos with both scores has no E, TPR or FPR."""
+    out = []
+    for group in (COHORT, *REPORT_GROUPS):
+        assigned = [p for p, names in members.items() if group in names]
+        if not assigned:
+            continue
+        scored = [pairs[p] for p in assigned if p in pairs]
+        devices = {device for _, _, device in scored}
+        physical = sum(device_kind(d) == "physical unit" for d in devices)
+        cell = dict(group=group, assigned=len(assigned), photos=len(scored), physical_devices=physical,
+                    model_keys=len(devices) - physical,
+                    indicative=physical < INDICATIVE_DEVICES or len(scored) < INDICATIVE_PHOTOS)
+        if scored:
+            tpr = sum(bool(stego > threshold) for _, stego, _ in scored) / len(scored)
+            fpr = sum(bool(clean > threshold) for clean, _, _ in scored) / len(scored)
+            cell.update(excess=tpr - fpr, tpr=tpr, fpr=fpr)
+        out.append(cell)
     return out
 
 

@@ -13,16 +13,21 @@ under the null and fail a correct implementation too often (as the classic detec
 500 photos, change 10 of version 3.4).
 
   python3 -I null_net.py --work /workspace/real-stego --family FAMILY [--scores scores/B1-FAMILY-null.jsonl]
-Writes null-net-FAMILY.json; exit 0 when it passes, 1 when it fails, 2 when the data are missing.
+Writes null-net-FAMILY.json; exit 0 when it passes, 1 when it fails, 2 when the pairs or devices are too
+few, 3 when the evidence does not identify itself (a score that names no verified pair, scores of
+another checkpoint, a family without a twin): an error of the evidence is not a failed test
+(AUD-020-FUN015). The errors are counted exactly and folded exactly (base.folded, AUD-021-FUN002), and
+admit.py recomputes the judgement with judgement() before it takes it (AUD-021-API002).
 """
 import argparse
 import os
 import sys
+from fractions import Fraction
 
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
-from base import bootstrap, pe_auc, representatives  # noqa: E402
+from base import bootstrap, folded, pe_auc, representatives  # noqa: E402
 from logs import read_json, read_jsonl, score_rows, write_json  # noqa: E402
 
 POOLS = ("max", "mean", "top5")
@@ -34,13 +39,33 @@ REHEARSAL_MIN_PAIRS = int(os.environ.get("REHEARSAL_NULL_MIN_PAIRS", "0"))
 ROUNDS = 10000
 
 
-def rule_error(scores, labels, sign, t):
-    """P_E of the frozen rule "hidden record when sign * score >= t"."""
+class Insufficient(ValueError):
+    """Too few pairs or devices for the test to say anything (exit 2)."""
+
+
+class EvidenceError(ValueError):
+    """The evidence does not identify itself (exit 3)."""
+
+
+def classical_passes(row):
+    """The classical null test at one load (written by screen.py, checked by admit.py): the lower bound of
+    the classifier's folded error at least CRITERION, and the hidden directions' p at least 0.01."""
+    ci = (row.get("classifier") or {}).get("folded_pe_ci")
+    p = (row.get("hidden_directions") or {}).get("p")
+    return bool(ci and ci[0] >= CRITERION and p is not None and p >= 0.01)
+
+
+def rule_error(scores, labels, sign, t, exact=False):
+    """P_E of the frozen rule "hidden record when sign * score >= t", counted exactly: a Fraction with
+    `exact`, else the nearest float."""
     scores, labels = sign * np.asarray(scores, float), np.asarray(labels, bool)
     flagged = scores >= t
     if labels.all() or not labels.any():
-        return 0.5
-    return float(((flagged & ~labels).sum() / (~labels).sum() + (~flagged & labels).sum() / labels.sum()) / 2)
+        error = Fraction(1, 2)
+    else:
+        error = (Fraction(int((flagged & ~labels).sum()), int((~labels).sum()))
+                 + Fraction(int((~flagged & labels).sum()), int(labels.sum()))) / 2
+    return error if exact else float(error)
 
 
 def best_rule(scores, labels):
@@ -85,23 +110,18 @@ def sources_of(work, family, scores, census):
                 writer=digest_of(os.path.join(work, "stego.jsonl")))
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--work", required=True)
-    ap.add_argument("--family", required=True)
-    ap.add_argument("--scores", default="", help="default: WORK/scores/B1-FAMILY-null.jsonl")
-    ap.add_argument("--census", default="", help="default: WORK/census.csv")
-    a = ap.parse_args()
-    families = {f["name"]: f for f in read_json(os.path.join(a.work, "families.json"))}
-    twin = families[a.family].get("null_twin")
-    if not twin:
-        sys.exit(f"{a.family} has no null-test twin (not a mode-2 finalist)")
+def judgement(work, family, twin, scores=None, census=None):
+    """The null test's network judgement of `family` (its twin `twin`) from the bound scores: the record
+    null-net-FAMILY.json holds, without writing it. Insufficient or EvidenceError when it cannot be made."""
     coin = twin[1:]  # main_variants.py names the twin "n" + its coin variant
-    scores = a.scores or os.path.join(a.work, "scores", f"B1-{a.family}-null.jsonl")
-    census = a.census or os.path.join(a.work, "census.csv")
-    scenes = os.path.join(a.work, "scenes.json")
-    writer = os.path.join(a.work, "stego.jsonl")
-    sources = sources_of(a.work, a.family, scores, census)
+    scores = scores or os.path.join(work, "scores", f"B1-{family}-null.jsonl")
+    census = census or os.path.join(work, "census.csv")
+    scenes = os.path.join(work, "scenes.json")
+    writer = os.path.join(work, "stego.jsonl")
+    try:
+        sources = sources_of(work, family, scores, census)
+    except (OSError, ValueError) as error:
+        raise EvidenceError(f"the null scores cannot be bound to their checkpoint and inputs: {error}") from error
     rows = list(score_rows(scores))
     # The same cohort as the admission's (base.representatives): one photo per scene and half.
     cohort = representatives(census, scenes)
@@ -124,7 +144,7 @@ def main():
             continue
         if (row.get("input_sha256") != receipts[path, variant]["jpeg_sha256"]
                 or row.get("device") != census_row["device"] or row.get("band") != census_row["band"]):
-            sys.exit(f"null score does not identify its verified pair: {path}")
+            raise EvidenceError(f"null score does not identify its verified pair: {path}")
         verified.append(row)
     rows = verified
     dev, held = pairs(rows, "A", coin, twin), pairs(rows, "B", coin, twin)
@@ -133,20 +153,16 @@ def main():
                for part, pairs in (("A", dev), ("B", held))]
     if any(n < least or (not REHEARSAL_MIN_PAIRS and (n < 0.95 * eligible or devices < 30))
            for n, eligible, devices in support):
-        print(f"null_net: insufficient pair and device support (matched, eligible, devices): {support}")
-        sys.exit(2)
+        raise Insufficient(f"insufficient pair and device support (matched, eligible, devices): {support}")
 
     # Scores a broken network gave (NaN, infinite) are a failed null test, never a pass (AUD-009-FUN001).
     bad = [p for ps in (dev, held) for p in ps for r in p[1:3] for k in POOLS
            if not (isinstance(r.get(k), (int, float)) and np.isfinite(r[k]))]
     if bad:
-        out = dict(family=a.family, coin=coin, twin=twin, pairs_A=len(dev), pairs_B=len(held), devices_B=None,
-                   pool=None, orientation=None, threshold=None, pe_A_chosen=None, pe_B=None, folded_B=None,
-                   folded_B_95=None, auc_B=None, criterion=CRITERION, passes=False,
-                   reason=f"{len(bad)} non-finite pooled scores: the network is broken")
-        write_json(os.path.join(a.work, f"null-net-{a.family}.json"), out, indent=1, allow_nan=False)
-        print(f"null_net: FAILS, {out['reason']}")
-        sys.exit(1)
+        return dict(family=family, coin=coin, twin=twin, pairs_A=len(dev), pairs_B=len(held), devices_B=None,
+                    pool=None, orientation=None, threshold=None, pe_A_chosen=None, pe_B=None, folded_B=None,
+                    folded_B_95=None, auc_B=None, criterion=CRITERION, passes=False,
+                    reason=f"{len(bad)} non-finite pooled scores: the network is broken")
 
     def arrays(ps, pool):
         scores = np.array([p[1][pool] for p in ps] + [p[2][pool] for p in ps])
@@ -162,23 +178,49 @@ def main():
             choice = (pool, pe, sign, t)
     pool, pe_a, sign, t = choice
     scores, labels, devices = arrays(held, pool)
-    pe_b = rule_error(scores, labels, sign, t)
-    folded = min(pe_b, 1 - pe_b)
-    low, high = bootstrap(lambda i: min(e := rule_error(scores[i], labels[i], sign, t), 1 - e), devices,
+    error = rule_error(scores, labels, sign, t, exact=True)
+    low, high = bootstrap(lambda i: folded(rule_error(scores[i], labels[i], sign, t, exact=True)), devices,
                           rounds=ROUNDS, seed=29)
     _, auc = pe_auc(scores, labels)
-    out = dict(family=a.family, coin=coin, twin=twin, pairs_A=len(dev), pairs_B=len(held),
+    out = dict(family=family, coin=coin, twin=twin, pairs_A=len(dev), pairs_B=len(held),
                cohort_A=len(cohort.get("A", {})), cohort_B=len(cohort.get("B", {})),
                devices_A=support[0][2], devices_B=support[1][2], pool=pool, orientation=sign, threshold=t, pe_A_chosen=pe_a,
-               pe_B=pe_b, folded_B=folded, folded_B_95=[low, high], auc_B=auc, criterion=CRITERION,
+               pe_B=float(error), folded_B=folded(error), folded_B_95=[low, high], auc_B=auc, criterion=CRITERION,
                passes=bool(low >= CRITERION), sources=sources,
                paths_B=sorted(pair[1]["path"] for pair in held))
     if REHEARSAL_MIN_PAIRS:
         out["rehearsal_min_pairs"] = REHEARSAL_MIN_PAIRS
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--work", required=True)
+    ap.add_argument("--family", required=True)
+    ap.add_argument("--scores", default="", help="default: WORK/scores/B1-FAMILY-null.jsonl")
+    ap.add_argument("--census", default="", help="default: WORK/census.csv")
+    a = ap.parse_args()
+    families = {f["name"]: f for f in read_json(os.path.join(a.work, "families.json"))}
+    twin = (families.get(a.family) or {}).get("null_twin")
+    if not twin:
+        print(f"null_net: {a.family} has no null-test twin (not a mode-2 finalist)")
+        sys.exit(3)
+    try:
+        out = judgement(a.work, a.family, twin, a.scores, a.census)
+    except Insufficient as error:
+        print(f"null_net: {error}")
+        sys.exit(2)
+    except EvidenceError as error:
+        print(f"null_net: EVIDENCE ERROR, not a test result: {error}")
+        sys.exit(3)
     write_json(os.path.join(a.work, f"null-net-{a.family}.json"), out, indent=1, allow_nan=False)
-    print(f"null_net {a.family}: pooling {pool} chosen on A (P_E {pe_a:.3f}); on B {len(held)} pairs from "
-          f"{out['devices_B']} devices: folded P_E {folded:.3f} [{low:.3f}, {high:.3f}], AUC {auc:.3f}; "
-          f"{'passes' if out['passes'] else 'FAILS'} (lower bound >= {CRITERION})")
+    if out.get("reason"):
+        print(f"null_net: FAILS, {out['reason']}")
+        sys.exit(1)
+    print(f"null_net {a.family}: pooling {out['pool']} chosen on A (P_E {out['pe_A_chosen']:.3f}); on B {out['pairs_B']} "
+          f"pairs from {out['devices_B']} devices: folded P_E {out['folded_B']:.3f} [{out['folded_B_95'][0]:.3f}, "
+          f"{out['folded_B_95'][1]:.3f}], AUC {out['auc_B']:.3f}; {'passes' if out['passes'] else 'FAILS'} "
+          f"(lower bound >= {CRITERION})")
     sys.exit(0 if out["passes"] else 1)
 
 

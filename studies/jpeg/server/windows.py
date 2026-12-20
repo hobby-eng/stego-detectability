@@ -25,11 +25,11 @@ import csv
 import hashlib
 import json
 import math
-import json
 import os
 import subprocess
 import sys
 import tempfile
+import time
 from contextlib import ExitStack
 from concurrent.futures import ProcessPoolExecutor
 
@@ -182,7 +182,6 @@ def save(path, array):
 
 def one_photo(task):
     a, row, records, peers = task
-    variants = list(records)
     path = row["path"]
     pid = photo_id(path)
     jpeg = jpeglib.read_dct(os.path.join(a.photos, path))
@@ -284,6 +283,10 @@ def verify_completed_windows(a, variants, path):
     expected = {(r["path"], r["variant"]): r for r, _ in jsonl_records(path, strict=True)}
     rows = {}
     known = {}
+    # Every finished window's arrays are hashed here, before the photos are: a tick at least every 10
+    # seconds keeps the supervisor's idle limit from stopping a resume on a large or slow volume
+    # (AUD-020-FUN004).
+    checked, ticked = 0, None
     for name in variants:
         index = os.path.join(root, f"{name}.csv")
         if not os.path.isfile(index):
@@ -292,6 +295,10 @@ def verify_completed_windows(a, variants, path):
             key = row["path"], name
             if key not in expected:
                 continue
+            checked += 1
+            if ticked is None or time.monotonic() - ticked >= 10:
+                tick(checked, None, "windows: finished windows checked")
+                ticked = time.monotonic()
             if window_hash(a.work, name, row["key"], known) != row["arrays_sha256"]:
                 raise ValueError(f"{key}: window arrays changed")
             if a.sca_maps:
@@ -351,22 +358,30 @@ def main():
     done = verify_completed_windows(a, {v for variants in ok.values() for v in variants}, done_path)
     # Hash order spreads the 100 MP photos (a few GB each here) across the run.
     tasks = []
-    for row in rows:
+    # A resume checks every finished photo's files once and ticks while it does, so that the idle limit
+    # of its supervisor cannot stop a run that is still checking a large or slow volume (AUD-020-FUN004).
+    ticked = None
+    for n, row in enumerate(rows, 1):
         path = row["path"]
         records = ok[path]
         completed = {v for v in records if (path, v) in done}
         if completed:
             cover = file_hash(os.path.join(a.photos, path))
+            checked = set()
             for variant in completed:
                 record = records[variant]
                 if cover != record["cover_sha256"]:
                     raise ValueError(f"{path}: cover differs from the writer receipt")
-                verify_writer_files(a.work, record)
                 peer = records.get(a.null_of.get(variant))
-                if peer is not None:
-                    verify_writer_files(a.work, peer)
+                for name, writer in ((variant, record), (a.null_of.get(variant), peer)):
+                    if writer is not None and name not in checked:
+                        verify_writer_files(a.work, writer)
+                        checked.add(name)
                 if done[path, variant].get("inputs_sha256") != writer_generation(record, peer):
                     raise ValueError(f"{path} / {variant}: writer generation changed; use a fresh work directory")
+            if ticked is None or time.monotonic() - ticked >= 10:
+                tick(n, len(rows), "windows: finished photos checked")
+                ticked = time.monotonic()
         pending = {v: records[v] for v in sorted(records.keys() - completed)
                    if v not in a.null_of or a.null_of[v] in records}
         if pending:

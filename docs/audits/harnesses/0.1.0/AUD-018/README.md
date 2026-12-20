@@ -46,3 +46,14 @@ The SHA-256 values in the report are those of the harness as audited, which the 
 On the remediated code, 14 of the 15 checks pass; the remaining one reproduces AUD-011-FUN002, which stays open. Both Rust checks pass.
 
 The full audit report separately records the passing project suites, native builds, numerical oracles, fuzz campaign and integration smoke. Those results do not make the failing expectations above pass.
+
+## Changes after the audit
+
+- 18 December 2026, after the AUD-020 and AUD-021 remediation: `rust-checks/src/lib.rs` passes the
+  height and segment of its calls, 1 and 1, as one `stc::Code` (the coders' new parameter type,
+  AUD-021-API006); the assertions are unchanged. In `study_checks.py`,
+  `test_added_rung_record_digest_must_resolve_to_a_request` gives its development record the rung
+  statuses that request 0.0141 (pass at 0.01, fail from 0.02), because a record's `add_rungs` must
+  now follow from its own statuses (AUD-020-API003); the digest check it makes is unchanged. On the
+  remediated code the harness passes 14 of its 15 tests (AUD-011-FUN002 stays open) and the Rust
+  checks 2 of 2.

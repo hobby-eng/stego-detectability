@@ -165,8 +165,11 @@ class DeclarationChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)
             dev = work / "admit-dev.json"
+            # The record's own rung statuses must request the rung (AUD-020-API003): it passes 0.01 and
+            # fails 0.02, so its bracket asks for 0.0141.
+            statuses = [dict(load=x, status=s) for x, s in zip((0.01, 0.02, 0.05, 0.1, 0.2), ("pass", "fail", "fail", "fail", "fail"))]
             dev.write_text(json.dumps(dict(
-                families={"m1ju-full": {"add_rungs": [0.0141]}}, band_results={},
+                families={"m1ju-full": {"add_rungs": [0.0141], "rungs": statuses}}, band_results={},
             )))
             variants, families = work / "variants.json", work / "families.json"
             generated = self.run_main(

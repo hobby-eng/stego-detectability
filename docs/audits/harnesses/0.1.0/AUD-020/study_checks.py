@@ -35,6 +35,29 @@ def run_server(script, *args, cwd=None, env=None):
                           capture_output=True, text=True, cwd=cwd, env=env)
 
 
+def ranked_summary(mode1, jmipod, mode2):
+    """A screening summary whose finalists follow from its own rows under the rule of section 4.4, as
+    screen.py writes one: the declaration check takes no other since the remediation (AUD-020-API002)."""
+    try:
+        from screen_rule import rank
+    except ImportError:  # the reviewed snapshot kept the rule in screen.py
+        from screen import rank
+    rows = []
+
+    def add(model, mode, profile, pe):
+        for load in (0.02, 0.05, 0.1, 0.2):
+            rows.append(dict(name=f"{model}-{profile}-{load}", model=model, mode=mode, profile=profile, load=load,
+                             map=dict(pe=pe), shift_rms=0.1))
+    for pe, profile in zip((0.45, 0.43), mode1):
+        add("juniward", 1, profile, pe)
+    add("juniward", 1, "frozen1", 0.30)
+    add("jmipod", 1, jmipod, 0.40)
+    add("juniward", 2, mode2, 0.42)
+    summary = dict(rows=rows, null_test=[dict(profile=mode2, load=load, passes=True) for load in (0.02, 0.05)])
+    rank(summary, None)
+    return summary
+
+
 class ArchiveChecks(unittest.TestCase):
     def test_an_archive_cannot_supply_its_own_verification_index(self):
         """A result archive that carries science-index.json and a second manifest must not pass the
@@ -93,7 +116,7 @@ class ArchiveChecks(unittest.TestCase):
 class PhotoChecks(unittest.TestCase):
     def test_a_declared_frame_size_is_bounded_before_the_decode(self):
         """A small digest-less download that declares a huge frame is refused before any decode."""
-        side = 12288
+        side = 16384
 
         def seg(marker, body):
             return b"\xff" + bytes([marker]) + struct.pack(">H", len(body) + 2) + body
@@ -113,6 +136,8 @@ class PhotoChecks(unittest.TestCase):
 
             with mock.patch.object(fetch_photos, "fetch_http", side_effect=download), \
                     mock.patch.object(fetch_photos, "decodes", side_effect=lambda p: decoded.append(p) or True), \
+                    mock.patch.object(fetch_photos, "decode_check", create=True,
+                                      side_effect=lambda p: decoded.append(p) or (True, [], "stub")), \
                     mock.patch.object(fetch_photos, "time"):
                 try:
                     fetch_photos.get(row, directory, [])
@@ -182,8 +207,7 @@ class DecisionChecks(unittest.TestCase):
     def test_declared_rungs_carry_no_undeclared_writer_keys(self):
         """--check refuses a rung variant edited to carry a hidden share or another rung's seeds."""
         mode2 = "grow1,coder=binary"
-        summary = dict(mode1_finalists=["grow1", "hfz8"], mode1_third_finalist="jmipod grow1", mode2_finalist=mode2,
-                       null_test=[dict(profile=mode2, load=load, passes=True) for load in (0.02, 0.05)])
+        summary = ranked_summary(("grow1", "hfz8"), "grow1", mode2)
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory)
             (out / "summary.json").write_text(json.dumps(summary))

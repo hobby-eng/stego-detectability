@@ -12,8 +12,14 @@ import zlib
 from pathlib import Path
 
 MANIFESTS = ("photos.jsonl", "photos-imagine.jsonl", "photos-wikimedia.jsonl", "photos-flickr.jsonl")
+# The locks a stage takes on its work folder (watch.sh, lock_work): a folder that holds only them is new.
+def stage_lock(name):
+    """A lock file of the stages (watch.sh, lock_work): $WORK/.stage.lock and its stage and member locks."""
+    return name.startswith(".stage") and name.endswith(".lock")
 ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT))
+# python3 -I leaves this folder out of the import path. It comes after the interpreter's own folders, so
+# that a module beside this one never stands in for an installed one, such as torch (AUD-020-BLD001).
+sys.path.append(str(ROOT))
 
 
 def verified_manifest(root=ROOT):
@@ -29,6 +35,9 @@ def verified_manifest(root=ROOT):
         combined.extend(data)
     if hashlib.sha256(combined).hexdigest() != policy["combined_sha256"]:
         raise ValueError("combined roster digest mismatch")
+    # Every caller gets canonical paths: a reviewed list with a climbing path is still refused
+    # (AUD-020-SEC006).
+    check_paths(combined)
     return hashlib.sha256(record).hexdigest(), combined
 
 
@@ -58,7 +67,8 @@ def check_work(work, signature, initialize):
             tmp = Path(f.name)
             f.write(f"{signature}\n{uuid.uuid4().hex}\n".encode())
         try:
-            if any(not p.name.startswith(".roster-") and p != mark for p in work.iterdir()) and not mark.exists():
+            if any(not p.name.startswith(".roster-") and not stage_lock(p.name) and p != mark
+                   for p in work.iterdir()) and not mark.exists():
                 raise ValueError("previous work has no source roster identity; use a fresh work directory")
             try:
                 os.link(tmp, mark)
@@ -251,7 +261,11 @@ def stage_recipe(script, work):
         resources = [hardware, len(os.sched_getaffinity(0)), quota.read_text().strip() if quota.exists() else None]
     names = ("STAGE CONTROL SHARD BATCH FAMILIES STAGE_EPOCHS RUNG_EPOCHS CNN_EPOCHS CNN_MINUTES "
              "RUN_HOURS ALLOW_CPU ALLOW_PARTIAL CONTROL_DIR PHOTOS TRAIN_PHOTOS SEED OPEN_TEST "
-             "PART STEGO_IMAGENET_SHA256 DCTR_JUDGES SCORE_BATCH DCTR_PLAN_SUBSPACE ALLOW_SMALL_B B_MODEL C_MODEL STC KEEP_STEGO DCTR_TRAIN_PHOTOS SCREEN_MIN_PHOTOS CNN_EPOCHS B_EPOCHS TRAIN_ARGS").split()
+             "PART STEGO_IMAGENET_SHA256 DCTR_JUDGES SCORE_BATCH DCTR_PLAN_SUBSPACE ALLOW_SMALL_B B_MODEL C_MODEL STC DCTR_TRAIN_PHOTOS SCREEN_MIN_PHOTOS CNN_EPOCHS B_EPOCHS TRAIN_ARGS").split()
+    if stage == "cpu_stage.sh":
+        # A census-only run (cpu_stage.sh, STOP_AFTER_CENSUS=1) is a run of its own; the setting means nothing
+        # to the other stages, whose recipe it must not change.
+        names.append("STOP_AFTER_CENSUS")
     names.extend(k for k in os.environ if k.startswith("REHEARSAL_"))
     inputs = {}
     for name, path in sorted(files.items()):
@@ -288,7 +302,6 @@ def main():
     if a.external_control:
         require_external_control()
     signature, payload = verified_manifest()
-    check_paths(payload)
     if a.work:
         check_work(a.work, signature, a.initialize)
     if a.stage_recipe:

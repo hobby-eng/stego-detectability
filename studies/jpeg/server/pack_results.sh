@@ -101,7 +101,7 @@ fi
   head -n 2 /etc/os-release 2> /dev/null
   python3 --version
   printf 'Python dependency lock SHA-256: %s\n' "${STEGO_PYTHON_LOCK_SHA256:-local}"
-  python3 -m pip freeze 2> /dev/null
+  python3 -I -m pip freeze 2> /dev/null
   python3 -I -c 'import torch; print("torch", torch.__version__, "CUDA", torch.version.cuda, "cuDNN", torch.backends.cudnn.version())' 2> /dev/null
   command -v nvidia-smi > /dev/null && nvidia-smi
   command -v rustc > /dev/null && rustc --version
@@ -124,9 +124,13 @@ if [ "${CHANGES:-0}" != 1 ]; then
   done | LC_ALL=C sort -z | xargs -0 -r sha256sum) > "$WORK/pod-logs/changes.sha256" ||
     fail "the change lists could not be hashed"
 fi
+# The stages' locks of the work folder (watch.sh, lock_work) and the records' lock (logs.records_lock) are not
+# evidence.
 (cd "$WORK" && find . \( -type d \( "${changes[@]}" -name tiles -o -name codes -o -name scratch -o -name features \
   -o -name sets -o -path './dctr/*/train' \) -prune \) -o \( -type f ! -name '*.part' ! -name '*.part.*' ! -name '.results-*' \
-  ! -name 'MANIFEST-*.sha256' ! -name 'science-index.json' ! -name '*.pmap.npy' -print \) | LC_ALL=C sort) > "$list" || fail "the files could not be listed"
+  ! -name 'MANIFEST-*.sha256' ! -name 'science-index.json' ! -name '*.pmap.npy' ! -path './.stage*.lock' \
+  ! -path './.records.lock' -print \) |
+  LC_ALL=C sort) > "$list" || fail "the files could not be listed"
 (cd "$WORK" && xargs -d '\n' sha256sum < "$list") > "$WORK/MANIFEST-$NAME.sha256.part.$stage" &&
   mv "$WORK/MANIFEST-$NAME.sha256.part.$stage" "$WORK/MANIFEST-$NAME.sha256" || fail "a file could not be read"
 echo "./MANIFEST-$NAME.sha256" >> "$list" || fail "the list could not be written"

@@ -23,10 +23,24 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
 from base import hash_order, part_of, training_eligible  # noqa: E402
+from fetch_photos import (  # noqa: E402
+    MAX_PHOTO_PIXELS, colour_problem, frame_header, frame_problem, require_fixed_pillow)
 from logs import read_json, read_lines  # noqa: E402
 
-# Camera photos of 100-200 MP are legitimate; only headers are read here.
-Image.MAX_IMAGE_PIXELS = None
+# Camera photos of up to 200 MP are legitimate. Pillow keeps the study's limit, and frame_problem refuses a
+# larger frame before Pillow opens the file (AUD-021-SEC001); only headers are read here.
+Image.MAX_IMAGE_PIXELS = MAX_PHOTO_PIXELS
+# The largest share of the present photos the census may find unreadable or of an unsupported frame
+# before it stops: past it the inventory, not single files, is in doubt (AUD-020-FUN012).
+UNREADABLE_SHARE = 0.01
+# Camera makes recognized as the first word of an EXIF model that comes without its make: a model is one
+# device key whether or not its photo names the make (AUD-020-FUN013).
+MAKE_WORDS = {"canon": "canon", "nikon": "nikon", "sony": "sony", "fujifilm": "fujifilm", "olympus": "olympus",
+              "panasonic": "panasonic", "pentax": "pentax", "samsung": "samsung", "apple": "apple", "iphone": "apple",
+              "google": "google", "pixel": "google", "xiaomi": "xiaomi", "redmi": "xiaomi", "huawei": "huawei",
+              "leica": "leica", "ricoh": "ricoh", "sigma": "sigma", "hasselblad": "hasselblad", "motorola": "motorola",
+              "oneplus": "oneplus", "htc": "htc", "nokia": "nokia", "kodak": "kodak", "casio": "casio",
+              "gopro": "gopro", "dji": "dji", "oppo": "oppo", "vivo": "vivo", "realme": "realme"}
 
 BASE = [16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16, 24, 40, 57, 69,
         56, 14, 17, 22, 29, 51, 87, 80, 62, 18, 22, 37, 56, 68, 109, 103, 77, 24, 35, 55, 64, 81,
@@ -82,6 +96,14 @@ def canonical_camera(make, model):
     return row.get("canonical_make") or make, row.get("canonical_model") or model, row.get("reason", "")
 
 
+def inferred_make(make, model):
+    """The make of a photo, read from its model's first word when EXIF names a model without a make;
+    "" when it cannot be known."""
+    if clean(make) or not clean(model):
+        return clean(make)
+    return MAKE_WORDS.get(clean(model).casefold().split(" ", 1)[0], "")
+
+
 def device_of(path, make, model, url=""):
     """The physical unit where the dataset names it, else the camera model. VISION and FloreView
     photos reached through other sets (their files under another folder) are recognized by their
@@ -103,7 +125,9 @@ def device_of(path, make, model, url=""):
     if m:
         return "floreview:" + m.group(1)
     make, model, _ = canonical_camera(make, model)
-    make, model = clean(make).casefold(), clean(model).casefold()
+    if not clean(make) and not clean(model):
+        return "unknown:" + parts[0]  # no camera named: one key per set, never shared across sets
+    make, model = inferred_make(make, model).casefold(), clean(model).casefold()
     make = {"pentax corporation": "pentax", "canon inc.": "canon", "canon inc": "canon",
             "nikon corporation": "nikon", "sony corporation": "sony",
             "samsung electronics": "samsung", "apple inc.": "apple"}.get(make, make)
@@ -125,26 +149,6 @@ def editor_of(software, applist):
         if marker == "APP1" and data.startswith(b"http://ns.adobe.com/xap/1.0/"):
             text += " " + data.decode("utf-8", "replace").lower()
     return next((e for e in EDITORS if e in text), "")
-
-
-def luma_table_id(path):
-    """The quantization table selector of the first frame component (luminance), read from the SOF
-    header; None when it cannot be found."""
-    with open(path, "rb") as f:
-        data = f.read(1 << 20)
-    i = 2
-    while i + 4 <= len(data) and data[i] == 0xFF:
-        marker = data[i + 1]
-        if marker == 0xFF:
-            i += 1
-            continue
-        length = int.from_bytes(data[i + 2:i + 4], "big")
-        if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
-            return data[i + 4 + 6 + 2] if i + 12 < len(data) else None  # first component's Tq
-        if marker in (0xDA, 0xD9):
-            return None
-        i += 2 + length
-    return None
 
 
 def held_out(key):
@@ -201,14 +205,22 @@ def main():
     fields = ["path", "set", "make", "model", "device", "quality", "exact", "progressive", "width",
               "height", "megapixels", "bytes", "band", "split", "train_ok", "software", "editor", "group",
               "reason", "scene"]
-    found, unreadable = [], 0
+    require_fixed_pillow()
+    found, unreadable = [], []
     for r in rows:
         p = os.path.join(a.photos, r["path"])
         if not os.path.exists(p):
             continue
         try:
-            table = luma_table_id(p)
-            with Image.open(p) as im:
+            # One marker walker reads the whole header, however long its segments (AUD-020-FUN012); a
+            # frame the study does not decode never reaches Pillow (AUD-021-SEC001).
+            info = frame_header(p)
+            if info is None or info["marker"] is None:
+                raise ValueError("no complete frame header before the first scan")
+            if problem := frame_problem(p):
+                raise LookupError(problem)
+            table = info["components"][0][3]
+            with Image.open(p, formats=["JPEG"]) as im:
                 if table not in im.quantization:
                     raise ValueError("no luminance quantization table")
                 q, exact = quality(im.quantization[table])
@@ -217,7 +229,13 @@ def main():
                 software = clean(exif.get(305, ""))
                 editor = editor_of(software, getattr(im, "applist", []))
                 width, height = im.size
-                _, _, reason = canonical_camera(make, model)
+                # The identity table's reasons are the Flickr review's (section 5.2); other sets keep
+                # their photos whatever their EXIF names (AUD-020-FUN013).
+                reason = canonical_camera(make, model)[2] if r["set"] == "flickr" else ""
+                device = device_of(r["path"], make, model, r.get("url", ""))
+                if (device.startswith("model:") and model and not inferred_make(make, model)
+                        and r.get("group") != "diagnostic"):
+                    reason = "missing-camera-make"  # a model without its make could split one model in two
                 if r["set"] == "flickr":
                     camera = exif.get_ifd(0x8769)
                     dims = (camera.get(40962, exif.get(40962)), camera.get(40963, exif.get(40963)))
@@ -236,23 +254,41 @@ def main():
                         reason = "camera-dimensions-mismatch"
                 if getattr(im, "layers", 0) != 3:
                     reason = "unsupported-jpeg-components"
+                elif colour_problem(info):
+                    # RGB coding: component 0 is red, not luminance (AUD-021-FUN009).
+                    reason = "unsupported-jpeg-colour"
                 else:
                     _, hx, vy, _ = im.layer[0]
                     if any(not x or not y or hx % x or vy % y or 64 % (hx // x) or 64 % (vy // y)
                            for _, x, y, _ in im.layer[1:]):
                         reason = "unsupported-jpeg-sampling"
                 progressive = bool(im.info.get("progressive") or im.info.get("progression"))
-        except Exception:  # noqa: BLE001 - an unreadable file is counted and left out
-            unreadable += 1
+        except Exception as error:  # noqa: BLE001 - an unreadable file is listed with its reason and left out
+            code = "unsupported-frame" if isinstance(error, LookupError) else "unreadable-jpeg"
+            unreadable.append((r["path"], code, str(error)[:200]))
+            device = device_of(r["path"], "", "", r.get("url", ""))
+            found.append(dict(path=r["path"], set=r["set"], make="", model="",
+                              device=("diagnostic:" + device) if r.get("group") == "diagnostic" else device,
+                              quality="", exact="", progressive="", width="", height="", megapixels="",
+                              bytes=os.path.getsize(p), band="", train_ok=r.get("train_ok", True), software="", editor="",
+                              group=r.get("group") or "primary", reason=code, scene=""))
             continue
+        if r.get("group") == "diagnostic":
+            device = "diagnostic:" + device  # outside the primary cohort: never a primary photo's device key
         found.append(dict(path=r["path"], set=r["set"], make=make, model=model,
-                          device=device_of(r["path"], make, model, r.get("url", "")), quality=q, exact=exact,
+                          device=device, quality=q, exact=exact,
                           progressive=progressive, width=width, height=height,
                           megapixels=round(width * height / 1e6, 2), bytes=os.path.getsize(p),
                           band=band(q), train_ok=r.get("train_ok", True), software=software, editor=editor,
                           group=r.get("group") or ("edited" if editor else "primary"), reason=reason, scene=""))
         if len(found) % 1000 == 0:
             print(len(found), "photos", flush=True)
+    present = len(found)
+    if unreadable and len(unreadable) > UNREADABLE_SHARE * present:
+        for path, code, detail in unreadable[:20]:
+            print(f"{code}: {path}: {detail}", file=sys.stderr)
+        sys.exit(f"census: {len(unreadable)} of {present} present photos are unreadable or of an unsupported "
+                 f"frame, more than {UNREADABLE_SHARE:.0%}: check the photo volume before the census")
     # A device with any test-only photo (Photography Blog) is held out whole, so that no camera
     # model is on both sides.
     test_only = {x["device"] for x in found if not x["train_ok"] and not x["reason"] and x["group"] == "primary"}
@@ -261,6 +297,10 @@ def main():
         w.writeheader()
         for x in found:
             x["split"] = "test" if (held_out(x["device"]) or x["device"] in test_only) else "train"
+            # The diagnostic group (ALASKA, Unsplash) is test only, outside the primary cohort (section 5.2;
+            # AUD-020-FUN013).
+            if x["group"] == "diagnostic":
+                x["split"] = "test"
             # A file an editor touched is never trained on: on a test device it stays in the test as
             # its own group (the editor column), on a training device it is left out entirely.
             if x["reason"]:
@@ -270,7 +310,7 @@ def main():
             if x["split"] == "train" and not training_eligible(x):
                 x["split"], x["reason"] = "excluded", "training-restriction"
             # A photo too small for one whole 64 x 64-block window cannot be scored: out before stego.
-            if min(x["width"], x["height"]) < 512:
+            if x["width"] != "" and min(x["width"], x["height"]) < 512:
                 x["split"], x["reason"] = "excluded", "small"
         # Scene twins: a group of near-identical photos (scenes.py) whose members fall into different
         # parts (training, A, B, test), or onto different devices of the training part, is quarantined
@@ -281,10 +321,19 @@ def main():
         if a.scenes:
             with open(a.scenes) as source:
                 scenes = json.load(source)
-            from scenes import SCENE_DISTANCE
+            from scenes import HASH_VERSION, SCENE_DISTANCE
             if scenes.get("distance") != SCENE_DISTANCE:
                 ap.error(f"--scenes {a.scenes} was made with distance {scenes.get('distance')!r}, not the "
                          f"study's {SCENE_DISTANCE}: run scenes.py again")
+            # The inventory must be of this hash and of these photos (AUD-020-API004).
+            if scenes.get("version") != HASH_VERSION:
+                ap.error(f"--scenes {a.scenes} has hash version {scenes.get('version')!r}, not {HASH_VERSION}: "
+                         "run scenes.py again")
+            from seal import digest_of
+            corpus = digest_of(a.photo_digests) if a.photo_digests else None
+            if scenes.get("corpus_sha256") != corpus:
+                ap.error(f"--scenes {a.scenes} was made for another photo inventory "
+                         f"({scenes.get('corpus_sha256')!r}, not {corpus!r}): run scenes.py again")
             hashes = scenes["hashes"]
             for row in found:
                 if row["split"] != "excluded" and not re.fullmatch(r"[0-9a-fA-F]{16}", str(hashes.get(row["path"], ""))):
@@ -335,10 +384,15 @@ def main():
     done = len(found)
     os.replace(a.out + ".part", a.out)
     print(f"scene quarantine: {quarantined} photos", file=sys.stderr)
+    if a.scenes and (wide := scenes.get("wide") or []):
+        sizes = sorted((len(scenes["groups"][i]), scenes["diameters"][i]) for i in wide)
+        print(f"scene groups wider than the distance {SCENE_DISTANCE}: {len(wide)}, the largest {sizes[-1][0]} photos "
+              f"and {max(d for _, d in sizes)} bits apart: check them (scenes.json, 'wide') before the stego step "
+              "(AUD-021-FUN010)", file=sys.stderr)
     if a.exposed:
         print(f"seen by a detector before: {exposed} test photos left out with their scene groups", file=sys.stderr)
     edited = sum(1 for x in found if x["editor"])
-    print(f"{done} photos, {unreadable} unreadable, {edited} touched by an editor "
+    print(f"{done} photos, {len(unreadable)} unreadable or of an unsupported frame, {edited} touched by an editor "
           f"({sum(1 for x in found if x['split'] == 'excluded')} left out, the rest test only)", file=sys.stderr)
 
 

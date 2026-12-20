@@ -2,7 +2,8 @@
 of its plotted points and an index entry with the SHA-256 of its sources. ROC curves are exploratory;
 admission uses only the fixed threshold from half B.
 
-  python3 -I figures.py --work RESULTS [--stage dev|confirm] [--out RESULTS/figures]
+  python3 -I figures.py --work RESULTS [--stage dev|confirm] [--out RESULTS/figures] \
+      --expected-package PACK_IDENTITY [--expected-seal SEAL]
 """
 import argparse
 import csv
@@ -17,8 +18,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I lea
 from final_report import Run, denominators, judge_scores  # noqa: E402
 from logs import read_bytes, read_json, read_rows  # noqa: E402
 
-FA = 0.01
-MARGIN = 0.02
+# One definition each: the 1 % false-alarm level and the 2 pp tolerance (AUD-020-DOC004).
+from admit import FA, TOLERANCE  # noqa: E402
 JUDGES = ("B", "C", "D", "E")
 # Categorical slots in fixed order (the validated reference palette, light mode); text in ink, not hue.
 SLOTS = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948")
@@ -177,8 +178,8 @@ def excess_figures(run, stage, out):
         loads = sorted({load for _, load, _ in items})
         ax.set_xticks(loads, [f"{x:g}" for x in loads])
         ax.minorticks_off()
-        ax.axhline(MARGIN, color=MUTED, linewidth=0.8, linestyle="--")
-        ax.text(0.01, MARGIN, "tolerance 2 pp", color=MUTED, fontsize=8, va="bottom", transform=ax.get_yaxis_transform())
+        ax.axhline(TOLERANCE, color=MUTED, linewidth=0.8, linestyle="--")
+        ax.text(0.01, TOLERANCE, "tolerance 2 pp", color=MUTED, fontsize=8, va="bottom", transform=ax.get_yaxis_transform())
         for status, m in (("pass", "o"), ("fail", "X"), ("other status", "^")):
             ax.scatter([], [], color=MUTED, marker=m, s=30, label=status)
         legend(ax, loc="upper left", bbox_to_anchor=(1.02, 1))
@@ -380,7 +381,7 @@ def group_tables(run, stage, part, out):
                 plotted += [[scope, family, last, j, quality, excess, stego] for quality, excess, stego in pts]
                 ax.plot([p[0] for p in pts], [p[1] for p in pts], color=SLOTS[slot], linewidth=1.4, marker="o",
                         markersize=4, label=f"judge {j}")
-        ax.axhline(MARGIN, color=MUTED, linewidth=0.8, linestyle="--")
+        ax.axhline(TOLERANCE, color=MUTED, linewidth=0.8, linestyle="--")
         legend(ax, loc="upper left")
         out.save(f"quality-{family}-{stage}{tag(scope)}",
                  ["scope", "family", "load", "judge", "quality", "excess", "stego"], plotted, fig, sorted(sources),
@@ -393,11 +394,16 @@ def main():
     ap.add_argument("--stage", choices=("dev", "confirm"), default="dev")
     ap.add_argument("--out", default="", help="default: WORK/figures")
     ap.add_argument("--local-preview", action="store_true", help="mark the output index as unverified")
+    ap.add_argument("--expected-package", default=os.environ.get("EXPECTED_PACK_IDENTITY", ""),
+                    help="the PACK-IDENTITY recorded at deployment (default: EXPECTED_PACK_IDENTITY)")
+    ap.add_argument("--expected-seal", default=os.environ.get("EXPECTED_DEV_SEAL", ""),
+                    help="the development seal SHA-256 recorded at sealing, for a confirmation (default: EXPECTED_DEV_SEAL)")
     a = ap.parse_args()
     if not a.local_preview:
         from science_index import require_report_archive
 
-        require_report_archive(a.work, {"confirm"} if a.stage == "confirm" else {"full", "confirm"})
+        require_report_archive(a.work, {"confirm"} if a.stage == "confirm" else {"full", "confirm"},
+                               a.expected_package, a.expected_seal)
     run = Run(a.work)
     if a.stage == "confirm" and not run.conf:
         sys.exit("no admit-confirm.json for the current seal here")
@@ -422,7 +428,8 @@ def main():
                                                                       else os.path.join(out.folder, s))).hexdigest())
                             for s in entry["sources"] if os.path.exists(os.path.join(a.work, s)) or os.path.exists(os.path.join(out.folder, s))}
     with open(os.path.join(out.folder, f"index-{a.stage}.json"), "w") as f:
-        json.dump(dict(stage=a.stage, part=part, false_alarm=FA, margin=MARGIN, local_preview=a.local_preview,
+        json.dump(dict(stage=a.stage, part=part, false_alarm=FA, tolerance=TOLERANCE,
+                       learning_margin=((run.dev or {}).get("margin") or {}).get("margin"), local_preview=a.local_preview,
                        rehearsal_relaxed=bool((run.dev or {}).get("rehearsal_relaxed")), figures=out.index), f, indent=1)
     print(f"figures: {len(out.index)} in {out.folder}")
 

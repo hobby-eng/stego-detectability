@@ -45,16 +45,16 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
-from base import bootstrap, pe_auc, representatives, threshold_at  # noqa: E402
-from logs import read_bytes, read_json, score_rows  # noqa: E402
-from null_net import CRITERION as NULL_CRITERION, MIN_PAIRS as NULL_MIN_PAIRS  # noqa: E402
-from main_variants import curve_family as registered_curve_family  # noqa: E402
+from base import at_resolution, bootstrap, over, pe_auc, reaches, representatives, threshold_at  # noqa: E402
+from logs import development_frozen, read_bytes, read_json, records_lock, score_rows, write_text  # noqa: E402
+from null_net import CRITERION as NULL_CRITERION, MIN_PAIRS as NULL_MIN_PAIRS, classical_passes  # noqa: E402
+from main_variants import bracket, curve_family as registered_curve_family  # noqa: E402,F401
 import seal  # noqa: E402
 
 POOLS = ("max", "mean", "top5")
 FA = 0.01
 TOLERANCE = 0.02
-GUARD = 0.005  # L* moves one rung down when its bound is this close to the tolerance
+GUARD = 0.005  # L* moves one rung down when its bound is this close to the tolerance, or closer
 CORRIDOR = (0.005, 0.02)
 MIN_B_PHOTOS, MIN_B_DEVICES = 1000, 30
 # Successful stego support of a decision cell (AUD-002-FUN004): scored stego photos at least this share
@@ -515,7 +515,7 @@ def margin(sc, families, pools):
                                            f"a stego score from every curve model")
         ys = [float(np.mean([caught_on_a([r for r in tables[(size, seed, load)] if r["path"] in common], rungs[load], pool)
                              for load in POOL_LOADS for seed in ("B1", "B2")])) for size in CURVE_SIZES]
-        d, back = ys[2] - ys[1], ys[1] - ys[0]
+        d, back = at_resolution(ys[2] - ys[1]), at_resolution(ys[1] - ys[0])
         if d <= 0:
             m, r, note = 0.0, None, "no gain from 5,000 to 10,000"
         elif back > 0 and d / back < 1:
@@ -528,7 +528,7 @@ def margin(sc, families, pools):
             m, r, note = 2 * d, None, "no gain from 2,500 to 5,000: the shape is unclear"
         return dict(family=name, pooling=pool, photos=len(common), eligible_photos=eligible, trained_photos=usable,
                     caught=dict(zip(map(str, CURVE_SIZES), ys)),
-                    gain=d, ratio=r, margin=m, note=note, decide_20000=bool(d > DECIDE_PP))
+                    gain=d, ratio=r, margin=m, note=note, decide_20000=bool(over(d, DECIDE_PP)))
     return dict(error="no learning-curve scores")
 
 
@@ -684,7 +684,12 @@ def judge_at(sc, judge, family, loads, rungs, i, pool, part, alpha, rng, chosen=
     cov, st, bcov, support = judge_data(sc, run, variant, pool, part, band)
     out = dict(model=run, caught_on_a=best[0], support=support)
     if not cov or not bcov:
-        return dict(out, status="inconclusive", reason=f"no {part} photos with a clean and a stego score, or no B scores")
+        # A cell is final when it has no eligible photo, or when the rung was scored and still no photo of
+        # the cell has both scores; only scores still to come keep a bracket open (AUD-020-FUN003).
+        scored = any(r.get("variant") == variant for r in sc.rows(run, part) or [])
+        final = support["eligible"] == 0 or (scored and bool(bcov))
+        return dict(out, status="inconclusive", final=final,
+                    reason=f"no {part} photos with a clean and a stego score, or no B scores")
     out.update(excess(cov, st, bcov, alpha, rng))
     if support["eligible"]:
         observed = support["matched"] / support["eligible"]
@@ -698,12 +703,23 @@ def judge_at(sc, judge, family, loads, rungs, i, pool, part, alpha, rng, chosen=
                        f"{support['eligible']} assigned, {out['devices']} devices)")
     if not CORRIDOR[0] <= out["fpr"] <= CORRIDOR[1]:
         reasons.append(f"false alarms {out['fpr']:.4f} outside the corridor")
-    result = sc.result(run)
-    # A rehearsal's one-epoch networks never reach a plateau: the relaxed mode leaves that out too.
-    if not RELAXED and judge in ("B", "C") and result and result.get("stopped") not in (None, "converged"):
-        reasons.append(f"the fine-tune stopped at {result.get('stopped')}, not on a plateau")
+    # A rehearsal's one-epoch networks never reach a plateau: the relaxed mode leaves that out too. The
+    # selected model and every fine-tune of this rung itself, of either seed, must have stopped on their
+    # plateau: an unconverged fine-tune of the rung is not replaced silently by a neighbour's model
+    # (section 8.1, AUD-020-FUN001).
+    if not RELAXED and judge in ("B", "C"):
+        heads = ("B1", "B2") if judge == "B" else ("C",)
+        for checked in dict.fromkeys([run, *(f"{h}-{family}-{loads[i]}" for h in heads)]):
+            result = sc.result(checked)
+            if result and result.get("stopped") not in (None, "converged"):
+                reasons.append(f"the fine-tune {checked} stopped at {result.get('stopped')}, not on a plateau")
     out["reasons"] = reasons
     return out
+
+
+def widened(excess, upper, factor):
+    """An upper bound widened by the coverage factor: E + factor (U - E), and U itself at factor 1."""
+    return upper if factor == 1 else excess + factor * (upper - excess)
 
 
 def decide(judges, m, factor=1.0):
@@ -715,29 +731,14 @@ def decide(judges, m, factor=1.0):
         if j.get("status") == "inconclusive" and "upper" not in j:
             status = "inconclusive" if status == "pass" else status
             continue
-        j["bound"] = max(j["excess"] + factor * (j["upper"] - j["excess"]),
-                         j["roc_excess"] + factor * (j["roc_upper"] - j["roc_excess"])) + m
-        j["status"] = "fail" if j["bound"] > TOLERANCE else ("inconclusive" if j["reasons"] else "pass")
+        # Without widening (factor 1) the bound is U itself, not E + (U - E) rounded (AUD-020-FUN005).
+        j["bound"] = max(widened(j["excess"], j["upper"], factor), widened(j["roc_excess"], j["roc_upper"], factor)) + m
+        j["status"] = "fail" if over(j["bound"], TOLERANCE) else ("inconclusive" if j["reasons"] else "pass")
         if j["status"] == "fail":
             status = "fail"
         elif j["status"] == "inconclusive" and status == "pass":
             status = "inconclusive"
     return status
-
-
-def bracket(loads, statuses):
-    """The last passing rung below the first one that does not pass, and the rungs to add between them
-    (one: the geometric mean; two, splitting on a log scale, when they differ more than four times)."""
-    first_bad = next((i for i, s in enumerate(statuses) if s != "pass"), None)
-    if first_bad is None:
-        return len(loads) - 1, []
-    if first_bad == 0:
-        return None, []
-    lo, hi = float(loads[first_bad - 1]), float(loads[first_bad])
-    from main_variants import LADDER, subdivide
-    if lo not in LADDER or hi not in LADDER:
-        return first_bad - 1, []
-    return first_bad - 1, subdivide(lo, hi)
 
 
 def null_sources(work, family):
@@ -751,6 +752,9 @@ def null_sources(work, family):
 
 
 def classical_null(work, family):
+    """Whether the classical null test passed at both registered loads for the family's profile, as
+    recomputed here: each row's classifier result from the archived pair scores the summary names, its
+    verdict from that result (AUD-021-API002)."""
     path = os.path.join(work, "screening", "screen", "summary.json")
     try:
         with open(path) as stream:
@@ -761,15 +765,54 @@ def classical_null(work, family):
         rows = [r for r in summary["null_test"] if r["profile"] == family["profile"]]
         if len(rows) != 2 or {r["load"] for r in rows} != {0.02, 0.05}:
             return False
-        for row in rows:
-            classifier = row.get("classifier") or {}
-            probability = row["hidden_directions"]["p"]
-            if not (row.get("passes") is True and probability is not None and 0.01 <= probability <= 1
-                    and classifier.get("devices", 0) >= 30 and classifier["folded_pe_ci"][0] >= NULL_CRITERION):
-                return False
+        from base import vote_error
+
+        with np.load(scores) as archive:
+            for row in rows:
+                classifier = row.get("classifier") or {}
+                probability = row["hidden_directions"]["p"]
+                folds = sorted({key.split("|")[0] for key in archive.files if key.startswith(row["hidden"] + "#")},
+                               key=lambda k: int(k.rsplit("#", 1)[1]))
+                if not folds:
+                    return False
+                again = vote_error(np.concatenate([archive[f"{k}|map|clean"] for k in folds]),
+                                   np.concatenate([archive[f"{k}|map|stego"] for k in folds]),
+                                   np.concatenate([archive[f"{k}|devices"] for k in folds]))
+                again["folded_pe_ci"] = list(again["folded_pe_ci"])
+                if any(again[key] != classifier.get(key) for key in ("pairs", "devices", "pe", "folded_pe", "folded_pe_ci")):
+                    return False
+                if not (row.get("passes") is True and classical_passes(row) and probability is not None
+                        and 0.01 <= probability <= 1 and classifier.get("devices", 0) >= 30):
+                    return False
         return True
     except (OSError, ValueError, KeyError, TypeError, IndexError):
         return False
+
+
+# What admit.py recomputes of a null network's record before it takes its verdict (AUD-021-API002).
+NULL_RECOMPUTED = ("pairs_A", "pairs_B", "cohort_A", "cohort_B", "devices_A", "devices_B", "pool", "orientation",
+                   "threshold", "pe_B", "folded_B", "folded_B_95", "criterion", "passes")
+
+
+def null_network_converged(work, family):
+    """Whether the null test's network (B1-FAMILY-null) stopped on its plateau: a network stopped by its
+    epoch limit or the time guard has not shown that it cannot tell the two files apart (AUD-020-FUN002)."""
+    try:
+        result = read_json(os.path.join(work, "runs", f"B1-{family}-null", "results.json"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(result, dict) and result.get("stopped") == "converged" and result.get("plateau_reached") is True
+
+
+def null_recomputed(work, family, twin):
+    """The null network's judgement recomputed from the scores, census, scenes and writer receipts the
+    record binds (null_net.judgement), or None when it cannot be made."""
+    from null_net import EvidenceError, Insufficient, judgement
+
+    try:
+        return judgement(work, family["name"], twin)
+    except (Insufficient, EvidenceError, OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def null_gate(work, family):
@@ -809,6 +852,14 @@ def null_gate(work, family):
         elif res.get("criterion") != NULL_CRITERION or not isinstance(low, (int, float)) \
                 or not isinstance(res.get("passes"), bool) or res["passes"] != (low >= NULL_CRITERION):
             problems.append("its verdict does not follow from its numbers")
+        elif not RELAXED and not null_network_converged(work, family["name"]):
+            problems.append("the null network stopped before its plateau (section 8.4)")
+        elif (fresh := null_recomputed(work, family, twin)) is not None and any(
+                fresh.get(k) != res.get(k) for k in NULL_RECOMPUTED):
+            problems.append("the scores it binds give another judgement: "
+                            + ", ".join(k for k in NULL_RECOMPUTED if fresh.get(k) != res.get(k)))
+        elif fresh is None:
+            problems.append("its judgement cannot be recomputed from the scores it binds")
         if problems:
             gate = dict(required=True, passes=False, sha256=digest, reason=f"{name} is incoherent: " + "; ".join(problems))
         elif not res["passes"]:
@@ -893,7 +944,7 @@ def development(a, sc, families, rng):
         proposed = last
         if last is not None:
             bound = max(j.get("bound", 1.0) for j in fam["rungs"][last]["judges"].values())
-            if bound > TOLERANCE - GUARD:
+            if reaches(bound, TOLERANCE - GUARD):  # 1.5 pp or more, inclusive (section 9.3; AUD-021-FUN003)
                 proposed = last - 1 if last > 0 else None
         # Per judge (AUD-002-FUN007): a fall of a judge's excess from one rung to the next, with the
         # models involved (each rung's model is chosen on its own, so a change of model can cause it).
@@ -948,7 +999,7 @@ def development(a, sc, families, rng):
                 steps.append(dict(load=loads[i], variant=rungs[i], status=status, judges=js, reasons=reasons))
             last, add = bracket(loads, statuses)
             proposed = last
-            if last is not None and max(j.get("bound", 1.0) for j in steps[last]["judges"].values()) > TOLERANCE - GUARD:
+            if last is not None and reaches(max(j.get("bound", 1.0) for j in steps[last]["judges"].values()), TOLERANCE - GUARD):
                 proposed = last - 1 if last > 0 else None
             bfam = dict(mode=f["mode"], loads=loads, rungs=steps, last_passing=loads[last] if last is not None else None,
                         proposed=loads[proposed] if proposed is not None else None, add_rungs=add)
@@ -1050,6 +1101,20 @@ def confirmation(a, sc, families, dev, rng):
     return out
 
 
+# Beside an admission of the top rung (protocol section 2: a passing top rung leaves the upper endpoint open;
+# AUD-021-DOC002).
+OPEN_ENDPOINT = ("The top rung of the ladder is admitted: the upper endpoint is open, as no load above 0.2 bits "
+                 "per non-zero AC was tested (protocol section 2).")
+
+
+def open_endpoint(decision):
+    """Whether a confirmation decision admits the top rung of the registered ladder."""
+    from main_variants import LADDER
+
+    admitted = decision.get("admitted")
+    return admitted is not None and float(admitted) == LADDER[-1]
+
+
 def markdown(res):
     lines = [f"# Admission, {res['stage']}", "",
              "Detectability estimates apply to the matched, successfully written, verified and scored JPEG pairs "
@@ -1110,6 +1175,8 @@ def markdown(res):
     else:
         for key, d in res["decisions"].items():
             lines += [f"## Mode {key}: {d.get('winner')}, admitted {d.get('admitted')} (alpha {d.get('alpha')})", ""]
+            if open_endpoint(d):
+                lines += [OPEN_ENDPOINT, ""]
             if d.get("note"):
                 lines += [d["note"], ""]
             for s in d.get("steps", []):
@@ -1180,11 +1247,13 @@ def main():
             res = dict(stage="confirm", nothing_to_confirm=True, decisions={}, score_receipts={})
         res["seal"] = sealed  # the report uses a confirmation only with the seal it was made for (AUD-005-FUN001)
     name = "admit-dev" if a.stage == "dev" else "admit-confirm"
-    for suffix, body in ((".json", json.dumps(res, indent=1, default=float)), (".md", markdown(res))):
-        path = os.path.join(a.work, name + suffix)
-        with open(path + ".part", "w") as stream:
-            stream.write(body)
-        os.replace(path + ".part", path)
+    # A development record is replaced only while the test is closed and the seal unrecorded, checked
+    # under the lock the test's opening takes, just before the replacement (AUD-021-FUN006).
+    with records_lock(a.work):
+        if a.stage == "dev" and (frozen := development_frozen(a.work)):
+            sys.exit(f"admit-dev.json is not replaced: {frozen}")
+        for suffix, body in ((".json", json.dumps(res, indent=1, default=float)), (".md", markdown(res))):
+            write_text(os.path.join(a.work, name + suffix), body)
     print(markdown(res))
 
 

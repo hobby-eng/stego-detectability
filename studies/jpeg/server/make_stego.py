@@ -23,10 +23,10 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
 from workdone import tick
-from base import (SCREEN_PHOTOS, TRAIN_PHOTOS, budgeted, capped, common_training, first_photos, luma_qt,  # noqa: E402
-                  memory_budget, memory_of, part_of, path_needs_count, screening_photos, training_list, trellis_gb,
+from base import (budgeted, capped, memory_budget, memory_of, path_needs_count, trellis_gb,  # noqa: E402
                   training_eligible, variant_seed)
 from logs import jsonl_records, open_append, read_jsonl, recover_appended_record  # noqa: E402
+from screen_variants import plain_name  # noqa: E402
 
 
 # Bound the time for each subprocess and for the independent progress watcher.
@@ -153,9 +153,13 @@ def save_result(a, path, variant, directory, cover, stats):
     with open(os.path.join(directory, "changes"), "rb") as stream:
         raw = stream.read()
     dtype = np.dtype([("row", "<u4"), ("col", "<u4"), ("mode", "u1"), ("delta", "i1")])
+    # The header and the record size are checked before the list is parsed: a malformed list is an
+    # invalid result of this variant only (AUD-020-FUN007).
+    if len(raw) < 8 or (len(raw) - 8) % dtype.itemsize:
+        raise InvalidResult("the change list is not a count followed by whole change records")
     changes = np.frombuffer(raw[8:], dtype=dtype)
     vr, vc = cover.height // 8, cover.width // 8
-    if (len(raw) < 8 or len(changes) != int.from_bytes(raw[:8], "little")
+    if (len(changes) != int.from_bytes(raw[:8], "little")
             or len(changes) != stats["changes"] or list(stats["full_blocks"]) != [vr, vc]
             or np.any(changes["row"] >= vr) or np.any(changes["col"] >= vc) or np.any(changes["mode"] >= 64)):
         raise InvalidResult("invalid stego-core change list")
@@ -176,6 +180,8 @@ def save_result(a, path, variant, directory, cover, stats):
         raise InvalidResult("the recorded JPEG did not preserve file length")
     if chroma_changes != stats["chroma_changes"]:
         raise InvalidResult("recorded chroma changes differ from stego-core's count")
+    if os.path.getsize(os.path.join(directory, "map")) != 4 * vr * vc:
+        raise InvalidResult("the selection map does not have one value per full block")
     pmap = np.fromfile(os.path.join(directory, "map"), "<f4").reshape(vr, vc)
     if not np.isfinite(pmap).all():
         raise InvalidResult("selection map contains non-finite values")
@@ -204,6 +210,9 @@ def core_job(task):
     for name in ("Cb", "Cr"):
         if getattr(cover, name, None) is None or getattr(cover, "K", None) is not None:
             return [dict(failure(row, v["name"], "study requires three-component JPEG"), status="refused-format") for v in group]
+    # Component 0 must be luminance: an RGB-coded JPEG's is red (AUD-021-FUN009; the census excludes it).
+    if getattr(getattr(cover, "jpeg_color_space", None), "name", "") != "JCS_YCbCr":
+        return [dict(failure(row, v["name"], "study requires a YCbCr-coded JPEG"), status="refused-format") for v in group]
     out = []
     with tempfile.TemporaryDirectory(dir=os.path.join(a.work, "scratch")) as directory:
         saved, changes, pmap = (os.path.join(directory, x) for x in ("stego.jpg", "changes", "map"))
@@ -236,20 +245,29 @@ def core_job(task):
                         rec["status"] = "refused-writer"
                 out.append(rec)
                 continue
-            stats = json.loads(output)
-            decoy = stats["decoy_bytes"]
-            code, output, _ = run([a.lab, "read", saved, *args, str(stats["secret_bytes"]),
+            try:
+                stats = json.loads(output)
+                decoy = stats["decoy_bytes"]
+                secret = int(stats["secret_bytes"])
+            except (ValueError, KeyError, TypeError) as error:
+                out.append(dict(rec, status="invalid", reason=f"unreadable writer statistics: {error!r}"[:400]))
+                continue
+            code, output, _ = run([a.lab, "read", saved, *args, str(secret),
                                    "-" if decoy is None else str(decoy)], directory,
                                   time_limit(row, READBACK_PER_MEGAPIXEL))
-            recovered = code == 0 and json.loads(output)["recovered"] is True and stats["read_back"] is True
+            try:
+                recovered = code == 0 and json.loads(output)["recovered"] is True and stats["read_back"] is True
+            except (ValueError, KeyError, TypeError):
+                recovered = False
             rec.update(stats=stats, recovered=recovered)
             if not recovered or (float(share) > 0 and not stats["secret_bytes"]):
                 rec.update(status="readback-failed", reason="synthetic payload failed closed-file read-back")
             else:
                 try:
                     rec["files"], rec["luma_sites_sha256"] = save_result(a, path, v, directory, cover, stats)
-                except InvalidResult as error:
-                    out.append(dict(rec, status="invalid", reason=str(error)))
+                except (InvalidResult, KeyError, TypeError, ValueError) as error:
+                    # This variant's result only: the group's other variants keep theirs (AUD-020-FUN007).
+                    out.append(dict(rec, status="invalid", reason=str(error)[:400] or repr(error)))
                     continue
                 rec["files_sha256"] = {path: file_hash(os.path.join(a.work, path)) for path in rec["files"]}
                 rec["jpeg_sha256"] = rec["files_sha256"][rec["files"][-1]]
@@ -377,23 +395,37 @@ def verify_writer_files(work, record):
         raise ValueError(f"{jpeg}: conflicting writer receipts")
 
 
-def completed_result(log, record):
-    if record.get("status") != "ok":
-        return True
-    try:
-        verify_writer_files(os.path.dirname(log), record)
-    except (OSError, ValueError):
-        return False
-    return True
+class RecordCheck:
+    """Whether a writer record's files are its receipt's: each record is hashed at most once in a run,
+    and `progress` steps after every record checked, so that a resume over a large or slow volume is not
+    taken for a stalled run (AUD-020-FUN004)."""
+
+    def __init__(self, progress=None):
+        self.checked, self.progress = {}, progress
+
+    def __call__(self, log, record):
+        if record.get("status") != "ok":
+            return True
+        key = (os.path.dirname(os.path.abspath(log)), json.dumps(record, sort_keys=True))
+        if key not in self.checked:
+            try:
+                verify_writer_files(os.path.dirname(log), record)
+                self.checked[key] = True
+            except (OSError, ValueError):
+                self.checked[key] = False
+            if self.progress is not None:
+                self.progress.step()
+        return self.checked[key]
 
 
-def retire_incomplete_results(path):
+def retire_incomplete_results(path, check=None):
     """Keep incomplete writer receipts as recovery evidence outside the canonical result log."""
+    check = check or RecordCheck()
     recover_appended_record(path)
     records = [row for row, _ in jsonl_records(path, strict=True)]
     complete, incomplete = [], []
     for row in records:
-        (complete if completed_result(path, row) else incomplete).append(row)
+        (complete if check(path, row) else incomplete).append(row)
     if not incomplete:
         return
     with open_append(path + ".incomplete.jsonl") as evidence:
@@ -405,9 +437,10 @@ def retire_incomplete_results(path):
     os.replace(path + ".part", path)
 
 
-def done_keys(path, key, require_files=False):
+def done_keys(path, key, require_files=False, check=None):
+    check = check or RecordCheck()
     return {key(r): r for r in read_jsonl(path)
-            if not require_files or completed_result(path, r)}
+            if not require_files or check(path, r)}
 
 
 # What chooses the photos of a variant; everything else decides the bytes written for a photo.
@@ -648,6 +681,28 @@ def load_variants(files):
     repeated = sorted(name for name, count in Counter(v["name"] for v in variants).items() if count > 1)
     if repeated:
         raise SystemExit(f"--variants {files}: the names {', '.join(repeated)} are given to more than one variant")
+    # A screening list is the generator's own: a list edited by a key that changes what the writer does
+    # (a share, another variant's seeds) never reaches it (AUD-021-API001).
+    for name in files.split(","):
+        with open(name) as stream:
+            listed = json.load(stream)
+        if listed and all(v.get("family") == "screen" for v in listed):
+            from screen_variants import generated
+
+            models = {v.get("model") for v in listed}
+            profiles = list(dict.fromkeys(v.get("profile") for v in listed if v.get("mode") == 1))
+            expected = generated() if models == {"juniward"} else generated(next(iter(models)), ";".join(profiles))
+            if len(models) != 1 or listed != expected:
+                raise SystemExit(f"--variants {name}: the screening list differs from screen_variants.py's")
+    # A name is a path component of the claims, the stego files and the change lists (AUD-020-SEC007).
+    try:
+        for v in variants:
+            plain_name(v["name"], "variant name")
+            for key in ("family", "seed_of", "null_of"):
+                if key in v:
+                    plain_name(v[key], key)
+    except ValueError as error:
+        raise SystemExit(f"--variants {files}: {error}") from None
     return variants
 
 
@@ -815,14 +870,17 @@ def write_photos(a, rows, variants, allowed, suffix, version):
     folders = list(dict.fromkeys((a.base, a.work)))
     lost = 0
     progress.step()
+    # Every finished record is checked once and the main loop steps after each, however many logs name
+    # it (AUD-020-FUN004).
+    check = RecordCheck(progress)
     log_path = os.path.join(a.work, f"stego{suffix}.jsonl")
-    retire_incomplete_results(log_path)
+    retire_incomplete_results(log_path, check)
     if suffix and a.work == a.base:
-        retire_incomplete_results(os.path.join(a.work, "stego.jsonl"))
+        retire_incomplete_results(os.path.join(a.work, "stego.jsonl"), check)
     done = {}
     for folder in folders:
-        for name in ("stego.jsonl", f"stego{suffix}.jsonl"):
-            done.update(done_keys(os.path.join(folder, name), lambda r: (r["path"], r["variant"]), require_files=True))
+        for name in dict.fromkeys(("stego.jsonl", f"stego{suffix}.jsonl")):
+            done.update(done_keys(os.path.join(folder, name), lambda r: (r["path"], r["variant"]), True, check))
     covers = {}
     for record in done.values():
         if record.get("status") != "ok":
@@ -830,6 +888,7 @@ def write_photos(a, rows, variants, allowed, suffix, version):
         path = record["path"]
         if path not in covers:
             covers[path] = file_hash(os.path.join(a.photos, path))
+            progress.step()
         if covers[path] != record.get("cover_sha256"):
             raise ValueError(f"{path}: cover differs from the retained writer result")
     def wanted(r, v):

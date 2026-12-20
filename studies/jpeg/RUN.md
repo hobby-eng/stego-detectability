@@ -150,11 +150,22 @@ tar -C "$flickr_stage" -cf - flickr | tar -C "$PHOTOS" -xf -
 
 The CPU stage runs the roster verification, downloader, scene grouping and
 census in that order. Watch `$WORK/fetch.log`, `$PHOTOS/fetch-report.json`,
-`$WORK/scenes.log` and `$WORK/census.log`. Before proceeding, check the photo
-digests, `photos-used.jsonl`, `scenes.json` and `census.csv`. Review missing
-sources, exclusions, device counts, quality bands and A/B support. Keep the
-registered eligibility and calibration requirements. If the corpus or receipt
-changes, create a fresh work directory and recreate the census.
+`$WORK/scenes.log` and `$WORK/census.log`. Make the census with a first
+start of the screening CPU stage (section 5) with `STOP_AFTER_CENSUS=1`. It
+stops after the census and the parts check, before any stego. Its log lists
+the exclusions by reason in `census.csv`, the scene groups wider than the hash
+distance (`"wide"` in `scenes.json`, each with its size and diameter) and the
+part sizes from `parts.log`. Check the photo digests, `photos-used.jsonl`,
+`scenes.json` and `census.csv`. Check a sample of the scene groups and every
+wide group. Review missing sources, exclusions, device counts, quality bands
+and A/B support. Keep the registered eligibility and calibration requirements.
+Then start the stage again without `STOP_AFTER_CENSUS`; it keeps this census.
+`STOP_AFTER_CENSUS` is part of the stage recipe, so the runner records the
+census run as a stage of its own that ended, and the later start is a new run
+rather than the finalization of that one. A census run that ends stops a
+provider machine like any finished stage unless `STOP_WHEN_DONE=0`.
+If the corpus or receipt changes, create a fresh work directory and recreate
+the census.
 
 Build the screening archive on the source machine from the repository root.
 Prepare the [pinned checkpoints and wheelhouse](README.md#packaging-the-jpeg-pipeline)
@@ -180,7 +191,16 @@ export EXPECTED_PACK_IDENTITY=sha256-from-the-source-machine
 test "$(cat PACK-IDENTITY)" = "$EXPECTED_PACK_IDENTITY"
 test "$(sha256sum PACK-FILES.sha256 | cut -d' ' -f1)" = "$EXPECTED_PACK_IDENTITY"
 sha256sum --quiet --strict -c PACK-FILES.sha256
+test -z "$(find . ! -type d ! -path ./PACK-FILES.sha256 ! -path ./PACK-IDENTITY | LC_ALL=C sort |
+  LC_ALL=C comm -23 - <(cut -c67- PACK-FILES.sha256 | LC_ALL=C sort))"
 ~~~
+
+The last test finds files that the manifest does not list. `run_stage.sh`
+repeats these checks at every start. With `EXPECTED_PACK_IDENTITY` set it
+refuses a folder without `PACK-IDENTITY`. It also refuses any entry that the
+manifest does not list, apart from the folders of listed files and the build
+folders `stego-core/target` and `stego-next/target`. It first removes Python's
+`__pycache__` folders, which the stages create again.
 
 ## 5. Run screening, the main analysis and confirmation in order
 
@@ -191,7 +211,9 @@ handoff to the operator. The stage scripts still create their result
 archives. The managed provider guard and the hold still apply.
 
 ~~~bash
-# In the screening package.
+# In the screening package: the census first, then, after its check (section 4), the screening.
+STOP_AFTER_CENSUS=1 STAGE=screen bash run_stage.sh screen_cpu - cpu_stage.sh \
+  2>&1 | tee "$VOLUME/screen_cpu-census.log"
 STAGE=screen bash run_stage.sh screen_cpu - cpu_stage.sh \
   2>&1 | tee "$VOLUME/screen_cpu.log"
 ~~~
@@ -214,8 +236,11 @@ STAGE=screen bash run_stage.sh screen_cpu - cpu_stage.sh \
    `$WORK/screening/screen/summary.md`, from the verified package directory
    on the source machine or with the matching `screen_variants.py`. Retain
    `screen-jmipod.json`. Build a fresh screening package with
-   `SCREEN_JMIPOD=/absolute/path/to/screen-jmipod.json`, verify it, update
-   the expected package identity, and unpack it into a new deployment
+   `SCREEN_JMIPOD=/absolute/path/to/screen-jmipod.json` and
+   `SCREEN_SUMMARY=/absolute/path/to/screening/screen/summary.json`, a copy of
+   the summary that printed the command: the packer refuses a follow-up that is
+   not the list of that summary's Mode 1 finalists' base profiles. Verify the
+   package, update the expected package identity, and unpack it into a new deployment
    directory. Rerun the screening CPU stage on the same volume with the
    fresh package. Check the finalized summary before choosing the main
    finalists.
@@ -312,9 +337,11 @@ STAGE=screen bash run_stage.sh screen_cpu - cpu_stage.sh \
    ~~~
 
 7. **Held-out confirmation.** If the whole-photo gain (`margin.gain` in
-   `admit-dev.json`) exceeds one percentage point, record the decision on
-   expanding training before authorizing the development seal. The same
-   signal appears as `margin.decide_20000` in the record. Check `dev-seal.json` with `seal.py check
+   `admit-dev.json`) is more than one percentage point (`margin.decide_20000`
+   is true), record the decision on expanding training before authorizing the
+   development seal, in `$WORK/decision-20000.json`: `{"gain": GAIN, "decision":
+   "keep-10000"}` or `"expand-20000"`, with the record's own gain. The seal is
+   refused until the file is there and binds it. Check `dev-seal.json` with `seal.py check
    --work "$WORK"`. Record the exact seal digest independently of the compute
    machine. After authorizing that seal, put its SHA-256 in
    `$VOLUME/RECORDED-dev`. Run the last command from the package that
@@ -374,9 +401,15 @@ verified=$(mktemp -d "$study/.local/verified-confirm.XXXXXX")
   --expected-package "$EXPECTED_PACK_IDENTITY" \
   --package-manifest /absolute/path/to/final-package.tar.zst.files.sha256 \
   --expected-seal "$EXPECTED_DEV_SEAL"
-"$study_python" -I "$verified_pack/final_report.py" --work "$verified"
-"$study_python" -I "$verified_pack/figures.py" --work "$verified" --stage confirm
+"$study_python" -I "$verified_pack/final_report.py" --work "$verified" \
+  --expected-package "$EXPECTED_PACK_IDENTITY" --expected-seal "$EXPECTED_DEV_SEAL"
+"$study_python" -I "$verified_pack/figures.py" --work "$verified" --stage confirm \
+  --expected-package "$EXPECTED_PACK_IDENTITY" --expected-seal "$EXPECTED_DEV_SEAL"
 ~~~
+
+The report tools take the package identity and the development seal recorded
+independently of the compute machine, and refuse a folder whose verified archive
+is of another package or seal.
 
 Set `EXPECTED_DEV_SEAL` to the independently recorded digest before running the
 verification block. For development, substitute `full` for the archive name,

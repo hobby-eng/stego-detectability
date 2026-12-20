@@ -31,9 +31,11 @@ and memory, and requests instance shutdown. This guide covers the Vast.ai workfl
   original instance cannot restart.
 - **Failure and shutdown.** A stage failure prevents the next stage from starting.
   In that case `run_stage.sh` requests shutdown even with `STOP_WHEN_DONE=0`.
-  The Vast CLI can exit 0 when the shutdown request is rejected. The script
-  recognizes acceptance from `stopping instance ID.`. The local observer
-  verifies that the provider subsequently reports the instance stopped.
+  The request goes to the Vast API with curl, nothing is installed for it, and
+  the instance's own key reaches curl on its standard input, never on a command
+  line or in a file. It counts as accepted only when the reply says
+  `"success": true`. The local observer verifies that the provider
+  subsequently reports the instance stopped.
 - **Transfer charges.** Hosts charge for traffic, shown in the `in $/GB` and
   `out $/GB` columns. The corpus is about 79 GB. Result archives are smaller.
   Transfers are free only within one machine or one local network.
@@ -134,7 +136,7 @@ python3 -I rehearsal-kit/local_smoke.py --lab /path/to/stego-lab \
   --sca-tool /path/to/sca_dctr --work /path/to/new-synthetic-work
 ```
 
-The rehearsal generates its own JPEGs and manifests. Its checks cover the CPU pipeline and sealed evidence on those fixtures. CUDA, provider lifecycle and scientific eligibility require separate validation.
+The rehearsal generates its own JPEGs and manifests and runs the pipeline's Python steps on them: the census is written by the script and its variants are made for the smoke (the production declaration check refuses them). It does not run `run_stage.sh`, the stage scripts, `watch.sh` or `pack.sh`, so the orchestration, CUDA, the provider lifecycle and scientific eligibility need separate validation (AUD-020-ARC005).
 
 ## One instance for all stages
 

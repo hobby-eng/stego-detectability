@@ -129,14 +129,63 @@ def read_bytes(path):
         return stream.read()
 
 
+def replace_whole(path, write):
+    """Write `path` whole or not at all: `write(stream)` fills a unique part file beside it, which is
+    flushed, synced and renamed over the path; a write that fails leaves the earlier file as it was
+    (AUD-021-FUN007)."""
+    import tempfile
+
+    fd, part = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(path)), prefix=f".{os.path.basename(path)}.",
+                                suffix=".part")
+    try:
+        os.fchmod(fd, 0o644)
+        with os.fdopen(fd, "w") as stream:
+            write(stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(part, path)
+    except BaseException:
+        if os.path.exists(part):
+            os.remove(part)
+        raise
+
+
 def write_json(path, data, **options):
-    with open(path, "w") as stream:
-        json.dump(data, stream, **options)
+    replace_whole(path, lambda stream: json.dump(data, stream, **options))
 
 
 def write_text(path, text):
-    with open(path, "w") as stream:
-        stream.write(text)
+    replace_whole(path, lambda stream: stream.write(text))
+
+
+class records_lock:
+    """The lock of a work folder's sealed records: the opening of the test (seal.recorded_plan) and every
+    replacement of a development record take it, and a replacement checks under it that the test is not
+    opened and the seal not recorded (AUD-021-FUN006)."""
+
+    def __init__(self, work):
+        self.path = os.path.join(work, ".records.lock")
+
+    def __enter__(self):
+        import fcntl
+
+        self.stream = open(self.path, "a")
+        fcntl.flock(self.stream, fcntl.LOCK_EX)
+        return self
+
+    def __exit__(self, *exc):
+        self.stream.close()
+        return False
+
+
+def development_frozen(work):
+    """Why the development records of `work` may no longer change, or None: the test is opened, or the
+    development seal is recorded (VOLUME/RECORDED-dev)."""
+    if os.path.exists(os.path.join(work, "test-opened")):
+        return "the test has been opened"
+    if os.path.exists(os.path.join(os.environ.get("VOLUME", "/workspace"), "RECORDED-dev")):
+        return "the development seal is recorded (RECORDED-dev)"
+    return None
 
 
 def read_lines(path):

@@ -29,7 +29,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
-from base import bootstrap, threshold_at  # noqa: E402
+from base import at_resolution, bootstrap, over, threshold_at  # noqa: E402
 from logs import write_json  # noqa: E402
 
 SIZES = (2500, 5000, 10000)
@@ -63,10 +63,10 @@ def caught(cover, stego):
 def margin_of(y):
     """The margin from y(2,500), y(5,000), y(10,000): (d, r, extrapolated gain or None, m)."""
     y1, y2, y3 = y
-    d = y3 - y2
+    d, back = at_resolution(y3 - y2), at_resolution(y2 - y1)
     gain, r = None, None
-    if y2 - y1 > 0 and d > 0:
-        r = d / (y2 - y1)
+    if back > 0 and d > 0:
+        r = d / back
         gain = d * (r + r * r)
     m = max(2 * max(d, 0.0), gain if gain is not None else 0.0)
     return d, r, gain, m
@@ -108,7 +108,7 @@ def main():
     d_ci = bootstrap(d_of, groups, rounds=1000)
     out = dict(family=a.family, sizes=list(SIZES), caught_at_1pct=dict(zip(map(str, SIZES), y)),
                gain_per_doubling=d, gain_95=list(d_ci), ratio=r, exponent=(-np.log2(r) if r else None),
-               extrapolated_gain_to_40000=gain, margin=m, decide_20000=bool(d > DECIDE_PP),
+               extrapolated_gain_to_40000=gain, margin=m, decide_20000=bool(over(d, DECIDE_PP)),
                pairs={rung: len(keys[rung]) for rung in RUNGS},
                devices=len(set(groups)))
     write_json(os.path.join(a.work, "curve.json"), out, indent=1)

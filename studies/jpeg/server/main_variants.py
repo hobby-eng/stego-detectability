@@ -14,7 +14,9 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
-from screen_variants import tag, writer_rule  # noqa: E402
+from logs import write_json  # noqa: E402
+from screen_rule import ranking_problems  # noqa: E402
+from screen_variants import plain_name, tag, writer_rule  # noqa: E402
 
 LADDER = (0.01, 0.02, 0.05, 0.1, 0.2)
 STAGE1 = (0.2,)
@@ -43,6 +45,21 @@ def subdivide(lo, hi):
 SUBDIVISIONS = frozenset(x for lo, hi in zip(LADDER, LADDER[1:]) for x in subdivide(lo, hi))
 
 
+def bracket(loads, statuses):
+    """The last passing rung below the first one that does not pass, and the rungs to add between them
+    (one: the geometric mean; two, splitting on a log scale, when they differ more than four times).
+    admit.py writes a development record's add_rungs with it, and requested_rungs recomputes them."""
+    first_bad = next((i for i, s in enumerate(statuses) if s != "pass"), None)
+    if first_bad is None:
+        return len(loads) - 1, []
+    if first_bad == 0:
+        return None, []
+    lo, hi = float(loads[first_bad - 1]), float(loads[first_bad])
+    if lo not in LADDER or hi not in LADDER:
+        return first_bad - 1, []
+    return first_bad - 1, subdivide(lo, hi)
+
+
 def parse_load(value):
     rate = float(value)
     if not math.isfinite(rate) or not LADDER[0] <= rate <= LADDER[-1]:
@@ -61,16 +78,29 @@ def parse_extra(value):
 
 def requested_rungs(dev, name):
     """The intermediate rungs a development record (admit-dev.json) requests for one family: its own
-    "add_rungs", for the whole cohort and for each band decided on its own, which admit.bracket draws
-    from all the analysed rungs, so that a tested intermediate rung that does not pass closes its
+    "add_rungs", for the whole cohort and for each band decided on its own, which admit.py draws with
+    bracket from all the analysed rungs, so that a tested intermediate rung that does not pass closes its
     interval (AUD-017-API003). A rung that an earlier record requested keeps that record's digest in the
-    family's "added_rungs"."""
+    family's "added_rungs". The record's add_rungs must be what bracket gives for its own rung statuses,
+    and a record of relaxed thresholds requests nothing (AUD-020-API003)."""
+    if dev.get("rehearsal_relaxed"):
+        raise ValueError("a development record of relaxed thresholds (a rehearsal) requests no rung")
     scopes = [dev.get("families") or {}, *((r or {}).get("families") or {} for r in (dev.get("band_results") or {}).values())]
     requested = set()
     for families in scopes:
-        add = (families.get(name) or {}).get("add_rungs") or []
+        fam = families.get(name) or {}
+        add = fam.get("add_rungs") or []
         if not isinstance(add, list) or any(type(x) is not float for x in add):
             raise ValueError(f"add_rungs of {name} must be a list of loads")
+        if fam:
+            rungs = fam.get("rungs")
+            try:
+                loads = [float(r["load"]) for r in rungs]
+                statuses = [r["status"] for r in rungs]
+            except (KeyError, TypeError, ValueError) as error:
+                raise ValueError(f"the record's rungs of {name} cannot be read ({error!r})") from error
+            if bracket(loads, statuses)[1] != add:
+                raise ValueError(f"add_rungs {add} of {name} is not what the record's own rung statuses request")
         requested.update(add)
     return requested & SUBDIVISIONS
 
@@ -151,6 +181,8 @@ def screened_finalists(summary):
             raise TypeError("unexpected field types")
     except (KeyError, TypeError) as error:
         raise ValueError(f"not a screening summary ({error!r})") from error
+    for profile in [*mode1, *(p for p in (third, mode2) if p)]:
+        plain_name(profile.removeprefix("jmipod "), "screening profile")
     # The rule's own shape (section 4.4): two Mode 1 finalists among the variants other than keep2 and
     # full (a σ variant of full competes), the J-MiPOD finalist one of their base profiles, and a Mode 2
     # finalist of the binary coder. A summary that breaks it is not a final screening decision.
@@ -159,7 +191,7 @@ def screened_finalists(summary):
                          "it is not the final screening decision")
     for profile in mode1:
         base = profile.split(",")[0]
-        if base == "keep2" or (base == "full" and "sigma=" not in profile):
+        if base == "keep2" or (base == "full" and "sigma=" not in profile) or "coder=binary" in profile.split(","):
             raise ValueError(f"Mode 1 finalist {profile!r} is a profile the finalist rule leaves out")
     if not third:
         raise ValueError("the screening summary names no J-MiPOD finalist yet: finish the J-MiPOD follow-up first")
@@ -169,10 +201,18 @@ def screened_finalists(summary):
         raise ValueError(f"the third finalist {third!r} is not J-MiPOD on a Mode 1 finalist's profile ({sorted(bases)})")
     if mode2 is not None and "coder=binary" not in mode2.split(","):
         raise ValueError(f"the Mode 2 finalist {mode2!r} is not a binary-coder profile")
+    # The outcome, not only its shape: the finalists must be those the rule gives for the summary's own
+    # rows (screen_rule.ranking_problems), the rows a screening run measured (AUD-020-API002).
+    problems = ranking_problems(summary)
+    if problems:
+        raise ValueError("the screening summary's finalists do not follow from its rows: " + "; ".join(problems))
     finalists = {f"juniward|{p}" for p in mode1} | {f"jmipod|{jmipod}", STANDARD}
-    passed = {r.get("load") for r in nulls if isinstance(r, dict) and r.get("profile") == mode2 and r.get("passes") is True}
-    if mode2 and set(NULL_LOADS) <= passed:
-        finalists.add(f"juniward|{mode2}")
+    if mode2:
+        rows = [r for r in nulls if isinstance(r, dict) and r.get("profile") == mode2]
+        if sorted(r.get("load") for r in rows) != sorted(NULL_LOADS) or any(type(r.get("passes")) is not bool for r in rows):
+            raise ValueError(f"the null test of {mode2!r} needs exactly one row with its outcome at each of {NULL_LOADS}")
+        if all(r["passes"] for r in rows):
+            finalists.add(f"juniward|{mode2}")
     return finalists
 
 
@@ -202,6 +242,8 @@ def check_manifests(families, variants, requests=None, screening=None):
     names = {v["name"]: v for v in variants}
     if not families or len(names) != len(variants) or len({f["name"] for f in families}) != len(families):
         raise ValueError("expected finalists and distinct variant names")
+    for name in [*names, *(f["name"] for f in families)]:
+        plain_name(name, "variant or family name")
     caps = set()
     for variant in variants:
         if variant.get("writer") != "stego-core" or not variant.get("bytes", "").startswith("rate:"):
@@ -244,10 +286,9 @@ def check_manifests(families, variants, requests=None, screening=None):
         if "screening" in family and not re.fullmatch(r"[0-9a-f]{64}", str(family["screening"])):
             raise ValueError(f"{name}: the screening digest must be a SHA-256")
         for key, load in zip(rungs, loads, strict=True):
-            record = names[key]
-            if (key != f"{name}-{load}" or record["family"] != name or record["model"] != model
-                    or record["mode"] != mode or record["rule"] != writer_rule(profile)
-                    or record["splits"] != ["train", "test"] or record.get("null_of")):
+            # Every key of a rung is the generator's: an added key (a hidden share, another rung's seeds)
+            # would change what the writer does for it (AUD-020-API001).
+            if names[key] != rung_variant(name, model, profile, mode, load, next(iter(caps))):
                 raise ValueError(f"{name}: {key} differs from the finalist declaration")
         if (family["stage1"] != [f"{name}-{load}" for load in STAGE1]
                 or family["stage2"] != [f"{name}-{load}" for load in STAGE2]
@@ -272,9 +313,24 @@ def check_manifests(families, variants, requests=None, screening=None):
         check_screening(families, screening)
 
 
+def rung_variant(family, model, profile, mode, load, train_photos):
+    """The variant of one rung of a finalist, exactly as declared."""
+    return dict(name=f"{family}-{load}", writer="stego-core", model=model, rule=writer_rule(profile), bytes=f"rate:{load}",
+                splits=["train", "test"], family=family, mode=mode, load=load, max_photos={"train": train_photos})
+
+
+def curve_records_missing(work, families):
+    """The B1 records at the learning-curve loads that a Mode 1 finalist still lacks."""
+    return [f"B1-{f['name']}-{load}" for f in families if f["mode"] == 1 for load in ("0.05", "0.1")
+            if not os.path.isfile(os.path.join(work, "runs", f"B1-{f['name']}-{load}", "results.json"))]
+
+
 def curve_family(work, families):
-    """The Mode 1 family least detected on A by B1 at both learning-curve loads. A record that cannot be
-    read raises ValueError, whatever is wrong with it."""
+    """The Mode 1 family least detected on A by B1 at both learning-curve loads, chosen among every Mode 1
+    finalist; None while any of them lacks either record, never another family in its place
+    (AUD-021-FUN005). A record that cannot be read raises ValueError, whatever is wrong with it."""
+    if curve_records_missing(work, families):
+        return None
     best = None
     for family in families:
         if family["mode"] != 1:
@@ -413,9 +469,7 @@ def declare(ap, a, rungs_in, earlier, bound):
         def vname(load, name=name):
             return f"{name}-{load}"
         for load in rungs:
-            variants.append(dict(name=vname(load), writer="stego-core", model=model, rule=writer_rule(profile), bytes=f"rate:{load}",
-                                 splits=["train", "test"], family=name, mode=mode, load=load,
-                                 max_photos={"train": a.train_photos}))
+            variants.append(rung_variant(name, model, profile, mode, load, a.train_photos))
         family = dict(name=name, model=model, profile=profile, mode=mode,
                       stage1=[vname(x) for x in STAGE1], stage2=[vname(x) for x in STAGE2],
                       rungs=[vname(x) for x in rungs], test=[vname(x) for x in rungs])
@@ -478,10 +532,9 @@ def main():
     except ValueError as error:
         sys.exit(str(error))
     keep_requests(a, families, dev_sha256, raw)
-    with open(a.variants, "w") as stream:
-        json.dump(variants, stream, indent=1)
-    with open(a.families, "w") as stream:
-        json.dump(families, stream, indent=1)
+    # Each declaration file whole or not at all (AUD-021-FUN007).
+    write_json(a.variants, variants, indent=1)
+    write_json(a.families, families, indent=1)
     print(f"{len(families)} families, {len(variants)} variants, rungs "
           f"{'; '.join(f['name'] + ' ' + ','.join(r.rsplit('-', 1)[1] for r in f['rungs']) for f in families)}, "
           f"training list {a.train_photos}")

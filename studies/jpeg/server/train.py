@@ -28,14 +28,21 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-# python -I leaves this folder out of the import path; common.py lives here.
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from base import common_training, threshold_at  # noqa: E402
+# python -I leaves this folder out of the import path; common.py lives here. It comes after the
+# interpreter's own folders, so that no file beside this one stands in for an installed module (timm and
+# sealwatch are imported late; AUD-020-BLD001).
+_HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(_HERE)
+from base import common_training, partition_settings, threshold_at  # noqa: E402
 from common import SIDE, block_map, bootstrap, decompress, dct_matrix, is_val, pe_auc, val_half  # noqa: E402
 from logs import read_csv, read_json  # noqa: E402
 from seal import TRAINING_FILES, training_receipt  # noqa: E402
 from workdone import tick  # noqa: E402
 from windows import apply_codes, window_hash  # noqa: E402
+
+# The modules above put this folder first again for their own imports: it goes back behind the installed
+# packages.
+sys.path[:] = [p for p in sys.path if p != _HERE] + [_HERE]
 
 D = dct_matrix().numpy().astype(np.float64)
 NEGATIVE_WEIGHT = 0.5  # weight of a clean window without a pair (protocol 3.3, section 7)
@@ -137,7 +144,6 @@ class Rescaled(torch.nn.Module):
 
 # Jin's SRNet weights (protocol 3.3, section 8.1), packed next to the scripts: the file is checked
 # against the protocol's SHA-256 before it is loaded, never downloaded on the fly.
-_HERE = os.path.dirname(os.path.abspath(__file__))
 JIN_WEIGHTS = next((p for p in (os.path.join(_HERE, "weights", "jin_srnet.ckpt"),
                                 os.path.join(_HERE, "..", "weights", "jin_srnet.ckpt"))
                     if os.path.isfile(p)), os.path.join(_HERE, "weights", "jin_srnet.ckpt"))
@@ -307,6 +313,9 @@ def load_rows(work, variants, kinds, bands, split="train", base=None, *, color=T
             seen.add((v, key))
             r["variant"] = v
             rows.append(r)
+    # The window tables are written in the order their photos finished: a stable order makes the seeded
+    # shuffle give the same batches however the rows arrived (AUD-020-FUN009).
+    rows.sort(key=lambda r: (variants.index(r["variant"]), r["key"]))
     return rows
 
 
@@ -322,6 +331,7 @@ def load_negatives(work, variants, bands, split="train"):
                 seen.add(r["key"])
                 r["variant"] = v
                 rows.append(r)
+    rows.sort(key=lambda r: r["key"])  # a stable order, whatever order the rows were written in (AUD-020-FUN009)
     return rows
 
 
@@ -615,6 +625,13 @@ def main():
     ap.add_argument("--identity", action="store_true",
                     help="print the identity of the training photos these arguments select, then stop")
     a = ap.parse_args()
+    # The parts are the census's: a run whose partition settings differ from those the census was cut with
+    # would choose its epoch on other photos (AUD-020-FUN008).
+    recorded = os.path.join(a.work, "census-partition.json")
+    if os.path.isfile(recorded):
+        with open(recorded) as stream:
+            if json.load(stream) != partition_settings():
+                sys.exit(f"the partition settings of this process differ from the census's ({recorded})")
     variants = a.variants.split(",")
     bands = set(a.bands.split(",")) if a.bands else set()
     rows = load_rows(a.work, variants, set(a.kinds.split(",")), bands, base=a.base or None, color=a.color)
@@ -675,6 +692,8 @@ def main():
                                              num_workers=a.workers)
     cs, ss, order = scores_of(model, val_loader, d, device, amp, a.sca, a.color, chunks)
     result.update(subset)
+    # The partition the run cut its training and validation photos with (AUD-020-FUN008).
+    result["partition"] = partition_settings()
     result["half_a"] = informativeness(cs, ss, np.array([val[i]["device"] for i in order]))
     # The scores of the half-A pairs, so that two runs can be compared pair by pair (curve.py).
     np.savez(os.path.join(a.out, "half_a_scores.npz"), cover=np.asarray(cs), stego=np.asarray(ss),

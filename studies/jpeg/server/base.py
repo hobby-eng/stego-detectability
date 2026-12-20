@@ -8,6 +8,7 @@ import math
 import os
 import re
 from concurrent.futures import FIRST_COMPLETED, Future, wait
+from fractions import Fraction
 from concurrent.futures.process import BrokenProcessPool
 
 import numpy as np
@@ -16,6 +17,12 @@ VAL_SHARE = 0.2  # share of training devices kept out of training, for model cho
 # The common training list: every family (v0 included) trains on the first TRAIN_PHOTOS photos of the
 # training part in hash order. The learning-curve run trains one family on the first half of it.
 TRAIN_PHOTOS = int(os.environ.get("REHEARSAL_TRAIN_PHOTOS", "10000"))  # the override: tiny rehearsals only
+
+PRIMARY = "primary"  # the census group of the primary cohort
+# The census groups outside the primary cohort whose test photos the confirmation scores and reports as rows
+# that decide nothing (protocol section 5.3; AUD-021-FUN011): processed files ("edited", census.py) and the
+# diagnostic ALASKA and Unsplash photos.
+REPORTED_GROUPS = ("edited", "diagnostic")
 
 
 def hash_order(path):
@@ -26,7 +33,7 @@ def hash_order(path):
 def training_eligible(row):
     """Primary covers with permission to contribute to training or development."""
     permitted = row.get("train_ok", True)
-    return (row.get("group") or "primary") == "primary" and str(permitted).casefold() in ("true", "1")
+    return (row.get("group") or PRIMARY) == PRIMARY and str(permitted).casefold() in ("true", "1")
 
 
 def training_list(rows):
@@ -132,31 +139,51 @@ def partition_settings():
     ) if key in os.environ}
 
 
-def representatives(census, scenes):
+def representatives(census, scenes, groups=(PRIMARY,)):
     """The analysis cohort of each part (AUD-003, ready-4): {part: {path: census row}}. Of every scene (a
     group of near-identical photos, scenes.py; a photo outside every group is a scene of its own) one
     photo per part stands for it: the first in the hash order of its path among the part's primary
     photos. It is chosen from the census alone, before any score exists, and a representative that
     failed or was never scored is not replaced by another photo of its scene. Estimates, thresholds,
-    bootstrap and bounds then rest on the same photos, each scene weighing once."""
+    bootstrap and bounds then rest on the same photos, each scene weighing once. `groups` names the census
+    groups to choose from, each group on its own: one photo per part, group and scene, the first of that
+    group in the same order. The default, the primary group alone, is the cohort every decision reads;
+    reported_photos takes the groups outside it."""
     import csv
     import json
     with open(scenes) as f:
-        groups = json.load(f)["groups"]
-    scene = {path: i for i, group in enumerate(groups) for path in group}
+        scene_groups = json.load(f)["groups"]
+    scene = {path: i for i, group in enumerate(scene_groups) for path in group}
     chosen = {}
     with open(census, newline="") as stream:
         census_rows = list(csv.DictReader(stream))
     for r in census_rows:
-        if (r.get("group") or "primary") != "primary" or (r["split"] == "train" and not training_eligible(r)):
+        group = r.get("group") or PRIMARY
+        if group not in groups or (r["split"] == "train" and not training_eligible(r)):
             continue
-        key = (part_of(r["split"], r["device"]), scene.get(r["path"], r["path"]))
+        key = (part_of(r["split"], r["device"]), group, scene.get(r["path"], r["path"]))
         if key not in chosen or hash_order(r["path"]) < hash_order(chosen[key]["path"]):
             chosen[key] = r
     out = {}
-    for (part, _), r in chosen.items():
+    for (part, _, _), r in chosen.items():
         out.setdefault(part, {})[r["path"]] = r
     return out
+
+
+def reported_photos(census, scenes):
+    """The reported photos (protocol section 5.3; AUD-021-FUN011): the test photos of the REPORTED_GROUPS,
+    one per scene within each group, chosen as the cohort's photos are (representatives), {path: census
+    row}. The confirmation scores them beside the cohort and the report shows them by group; no decision
+    reads them (admit.Scores reads the cohort only)."""
+    return representatives(census, scenes, REPORTED_GROUPS).get("test", {})
+
+
+def scored_photos(census, scenes):
+    """The photos the judges and the targeted tests score, {part: {path: census row}}: the cohort of every
+    part (representatives) and, in the test, the reported photos beside it (reported_photos). Halves A and
+    B hold no reported photo, so the development scores the cohort alone."""
+    cohort = representatives(census, scenes)
+    return dict(cohort, test={**cohort.get("test", {}), **reported_photos(census, scenes)})
 
 
 def chroma_qts(jpeg):
@@ -238,6 +265,50 @@ def bootstrap(stat, groups, rounds=1000, seed=7):
         chosen = np.concatenate([members[g] for g in rng.choice(unique, unique.size)])
         values.append(stat(chosen))
     return float(np.percentile(values, 2.5)), float(np.percentile(values, 97.5))
+
+
+# Decision values are shares of photo counts: a value closer than RESOLUTION to a threshold equals it, so
+# that floating-point rounding never decides a boundary case (AUD-020-FUN005, AUD-021-FUN003, AUD-021-FUN004).
+# One definition, in screen_rule.py, which runs without numpy.
+from screen_rule import RESOLUTION, at_resolution  # noqa: E402,F401
+
+
+def over(value, limit):
+    """value > limit at the decision resolution: a value equal to the limit is not over it."""
+    return value > limit + RESOLUTION
+
+
+def reaches(value, limit):
+    """value >= limit at the decision resolution."""
+    return value >= limit - RESOLUTION
+
+
+def folded(error):
+    """The folded error min(P_E, 1 - P_E) of an exact P_E (a Fraction of counts), as the nearest float: a
+    P_E of exactly 0.55 folds to exactly 0.45, which `1 - 0.55` in floating point does not, so that both
+    null tests and the gate compare one value with the criterion (AUD-021-FUN002)."""
+    error = Fraction(error)
+    return float(min(error, 1 - error))
+
+
+def vote_error(clean, stego, devices):
+    """P_E at the ensemble's own threshold (vote > 0 means stego, a tie counts half), AUC, and the
+    folded error min(P_E, 1 - P_E) with its 95 % interval from a bootstrap over devices: a classifier
+    that separates the two kinds with the labels the wrong way round separates them just as well, so
+    the null test judges the folded error. P_E is counted exactly over the pairs (`clean` and `stego`
+    one score each per pair); screen.py's null test writes it and admit.py recomputes it from the
+    archived scores (AUD-021-API002)."""
+    clean, stego, devices = np.asarray(clean), np.asarray(stego), np.asarray(devices)
+
+    def exact(idx):
+        c, s = clean[idx], stego[idx]
+        halves = (2 * int((c > 0).sum()) + int((c == 0).sum()) + 2 * int((s < 0).sum()) + int((s == 0).sum()))
+        return Fraction(halves, 4 * c.size)
+
+    everything = np.arange(clean.size)
+    auc = pe_auc(np.concatenate([clean, stego]), np.r_[np.zeros(clean.size), np.ones(stego.size)])[1]
+    return dict(pairs=int(clean.size), devices=int(np.unique(devices).size), pe=float(exact(everything)), auc=auc,
+                folded_pe=folded(exact(everything)), folded_pe_ci=bootstrap(lambda idx: folded(exact(idx)), devices))
 
 
 def bootstrap_p(stat, groups, rounds=10000, seed=13):

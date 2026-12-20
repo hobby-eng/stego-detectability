@@ -32,7 +32,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from base import partition_settings
-from logs import jsonl_records, read_json, read_text, write_json  # noqa: E402
+from logs import jsonl_records, read_json, read_text, records_lock, write_json  # noqa: E402
 from main_variants import LADDER
 from pathlib import Path
 
@@ -91,8 +91,9 @@ def development_inputs(work, *, allow_test=False, allow_torn_tail=False):
     files = {name: digest_of(folder / name) if (folder / name).is_file() else None for name in paths}
     for pattern in extra:
         files.update({str(p.relative_to(folder)): digest_of(p) for p in folder.glob(pattern) if p.is_file()})
+    # screen_rule.py holds the decision resolution that admit.py and base.py read.
     sources = {name: digest_of(Path(__file__).with_name(name))
-               for name in ("admit.py", "base.py", "logs.py", "null_net.py", "main_variants.py")}
+               for name in ("admit.py", "base.py", "logs.py", "null_net.py", "main_variants.py", "screen_rule.py")}
     scores = {}
     for path in sorted((folder / "scores").glob("*.jsonl")):
         count, digest = development_rows(path, allow_torn_tail=allow_torn_tail, allow_test=allow_test)
@@ -133,6 +134,44 @@ def planned_comparisons(dev, families):
                 yield band, winner, str(load), variant, chosen
 
 
+def empty_plan(dev):
+    """Why a development record proposes nothing to confirm: one sentence per mode and scope (all bands
+    and every band decided on its own), from the record's own rung statuses, reasons and power
+    (AUD-021-FUN013)."""
+    out = []
+    scopes = [("all bands", dev.get("winners") or {}, dev.get("families") or {})]
+    scopes += [(f"band {band}", r.get("winners") or {}, r.get("families") or {})
+               for band, r in (dev.get("band_results") or {}).items()]
+    for scope, winners, local in scopes:
+        for mode, winner in sorted(winners.items()):
+            if winner is not None:
+                fam = local.get(winner) or {}
+                power = fam.get("power") or {}
+                if not power.get("reached"):
+                    out.append(f"Mode {mode}, {scope}: {winner} proposes rung {fam.get('proposed')}, but its power target "
+                               f"is not reached (projected half-width {power.get('worst_projected')}, target {power.get('target')}).")
+                continue
+            why = []
+            for name, fam in sorted(local.items()):
+                if str(fam.get("mode")) != str(mode):
+                    continue
+                first = next((r for r in fam.get("rungs") or [] if r.get("status") != "pass"), None)
+                if fam.get("last_passing") is not None and fam.get("proposed") is None:
+                    # The rung passes, but its bound is 1.5 pp or more: L* moves one rung down, below the
+                    # ladder (section 9.3); what fails above it is not why nothing is proposed.
+                    why.append(f"{name}: rung {fam['last_passing']} passes, but its bound is within 0.5 pp of the "
+                               "tolerance, so L* moves below the lowest rung")
+                elif first is None:
+                    why.append(f"{name}: every rung passes, but L* moves below the lowest rung")
+                elif first.get("status") == "fail":
+                    why.append(f"{name}: rung {first.get('load')} fails")
+                else:
+                    reasons = "; ".join(first.get("reasons") or []) or "a judge is inconclusive"
+                    why.append(f"{name}: rung {first.get('load')} is held back ({reasons})")
+            out.append(f"Mode {mode}, {scope}: no rung is proposed: " + ("; ".join(why) or "no finalist") + ".")
+    return out or ["No finalist was analysed on development."]
+
+
 def plan(dev, families):
     gpu, cpu = {}, {}
     for _, winner, load, variant, chosen in planned_comparisons(dev, families):
@@ -145,7 +184,8 @@ def plan(dev, families):
 
 
 def open_rungs(dev):
-    """Pending intermediate rungs for every eligible finalist, overall and within each band."""
+    """Pending intermediate rungs for every eligible finalist, overall and within each band: requested by
+    a bracket, or analysed while scores of photos the cell has are still missing."""
     out = {}
     scopes = [dev["families"], *(r["families"] for r in dev.get("band_results", {}).values())]
     for name, family in (item for families in scopes for item in families.items()):
@@ -154,7 +194,10 @@ def open_rungs(dev):
             if not isinstance(row, dict) or float(row["load"]) in LADDER:
                 continue
             judges = row.get("judges", {})
-            if judges.keys() != {"B", "C", "D", "E"} or any(j.get("upper") is None for j in judges.values()):
+            # A judge without a bound waits for scores, unless its cell has none to wait for: no eligible
+            # photo, or a scored rung with no photo matched (admit.judge_at's "final"; AUD-020-FUN003).
+            if judges.keys() != {"B", "C", "D", "E"} or any(j.get("upper") is None and not j.get("final")
+                                                            for j in judges.values()):
                 waiting.add(row["load"])
         if waiting:
             out.setdefault(name, set()).update(waiting)
@@ -225,6 +268,25 @@ def check_targeted_calibration(work, allow_torn_tail=False):
         raise ValueError("complete the targeted clean-B diagnostics before sealing")
 
 
+DECISION = "decision-20000.json"
+DECISIONS = ("keep-10000", "expand-20000")
+
+
+def read_decision(path, gain):
+    """The recorded decision on expanding the training list: a JSON object whose "gain" is the
+    development record's margin.gain and whose "decision" is keep-10000 or expand-20000."""
+    try:
+        with open(path) as stream:
+            decision = json.load(stream)
+    except FileNotFoundError:
+        raise ValueError(f"the whole-photo gain {gain} is over 1 pp: record the decision on 20,000 photos in "
+                         f"{DECISION} ({{\"gain\": {gain}, \"decision\": \"keep-10000\" or \"expand-20000\"}}) "
+                         "before the seal") from None
+    if (not isinstance(decision, dict) or decision.get("gain") != gain or decision.get("decision") not in DECISIONS):
+        raise ValueError(f"{DECISION} does not record a decision ({', '.join(DECISIONS)}) on the gain {gain}")
+    return decision
+
+
 def build(work, version=3, allow_torn_tail=False):
     """The seal of the work folder as it is now; raises OSError or ValueError when a file is missing or
     does not read."""
@@ -242,6 +304,13 @@ def build(work, version=3, allow_torn_tail=False):
         raise ValueError("development inputs differ from the analysis; recompute admit-dev before sealing")
     lines = plan(dev, families)
     files, optional, scores, some = inputs(families, lines)
+    # The decision on a 20,000-photo training list (protocol section 8.1): when the whole-photo gain asks
+    # for it, no seal without the record of that decision, which names the gain it answers
+    # (AUD-021-FUN004).
+    margin = dev.get("margin") or {}
+    if margin.get("decide_20000"):
+        read_decision(at(DECISION), margin.get("gain"))
+        files.append(DECISION)
     for rel in current["files"]:
         if rel.startswith("runs/") and rel.endswith("/checkpoints.sha256"):
             training_receipt(os.path.dirname(at(rel)))
@@ -265,6 +334,19 @@ def build(work, version=3, allow_torn_tail=False):
                 if stream.read().strip() != digest:
                     raise ValueError(f"{run}: development scores identify a different model")
             files.append(identity)
+    # The training size of judges D and E the work folder recorded (AUD-021-FUN012).
+    if os.path.isfile(at("dctr/train-photos")):
+        files.append("dctr/train-photos")
+    # Every training run cut its parts as the census did (AUD-020-FUN008).
+    if os.path.isfile(at("census-partition.json")):
+        with open(at("census-partition.json")) as stream:
+            census_partition = json.load(stream)
+        files.append("census-partition.json")
+        for rel in files:
+            if rel.startswith("runs/") and rel.endswith("/results.json"):
+                with open(at(rel)) as stream:
+                    if json.load(stream).get("partition", {}) != census_partition:
+                        raise ValueError(f"{rel} was trained with other partition settings than the census")
     seal = dict(version=version, rehearsal_relaxed=bool(dev.get("rehearsal_relaxed")), plan=lines, files={}, scores={},
                 partition=dict(settings=partition_settings(), rules=digest_of(os.path.join(os.path.dirname(__file__), "base.py"))))
     for rel in dict.fromkeys(files):
@@ -351,7 +433,9 @@ def recorded_plan(work, *, opening=False):
         if opening:
             import tempfile
 
-            with tempfile.NamedTemporaryFile(dir=work, prefix="test-opened.", suffix=".part", mode="w") as pending:
+            # Under the records lock: no development record is replaced while the test opens (AUD-021-FUN006).
+            with records_lock(work), tempfile.NamedTemporaryFile(dir=work, prefix="test-opened.", suffix=".part",
+                                                                  mode="w") as pending:
                 pending.write(digest + "\n")
                 pending.flush()
                 try:

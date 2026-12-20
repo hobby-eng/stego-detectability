@@ -4,15 +4,18 @@ A helper pod writes its share of the stego into a tree of its own (make_stego.py
 that nothing it writes after it lost the share can reach the shared tree. This script is the one way
 its results get there: run by the first pod when the helper has finished, or before it takes the share
 over; and by a later start of the same helper, which takes what its earlier start finished into its
-own new tree. Each record the helper logged is moved together with the files it names; a record whose
-files are not all there stays behind and its photo is written again. Records the destination already
-has are left alone, with their files, so running it twice changes nothing.
+own new tree. Each record the helper logged is moved together with the files it names. A record whose
+files are not all there stays behind, and the script exits 4 once it has moved the rest; a final record
+cut short exits 4 before anything is taken. The first pod then takes the share over and writes the
+missing photos itself, and a later start of the same helper writes them again. Records the destination
+already has are left alone, with their files, so running it twice changes nothing.
 
 The tree must be the one named: owner.json, written by make_stego.py, holds the start's token, the
 share and the SHA-256 of the variant list, and all three must match what is asked for.
 
   python3 -I import_share.py --stage TREE --work DESTINATION --shard I/N --variants variants.json --token TOKEN
-exit 0 done (also when nothing was new), 2 refused (not that start's tree, share or variant list)
+exit 0 done (also when nothing was new), 2 refused (not that start's tree, share or variant list), 4 records
+left behind, as above (AUD-020-DOC002)
 """
 import argparse
 import json
@@ -116,8 +119,7 @@ def main():
     if left:
         print(f"import_share {a.shard}: {left} records have missing files; retain and recover the shard", file=sys.stderr)
         sys.exit(4)
-    print(f"import_share {a.shard}: {stego} stego records and {capacity} capacity records taken"
-          + (f"; {left} left behind (their files were not all there), their photos are written again" if left else ""))
+    print(f"import_share {a.shard}: {stego} stego records and {capacity} capacity records taken")
 
 
 if __name__ == "__main__":

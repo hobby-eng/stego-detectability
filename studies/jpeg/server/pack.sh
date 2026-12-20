@@ -52,14 +52,22 @@ if [ -n "${MAIN_VARIANT_DIR:-}" ] && [ ! -s "$followup" ]; then
   echo "the main package requires SCREEN_JMIPOD from the completed follow-up screening" >&2
   exit 2
 fi
+# The screening lists are the generator's own: the list of section 4.4, and the J-MiPOD follow-up of the
+# Mode 1 finalists of the summary that named them (AUD-021-API001).
+python3 -I "$here/screen_variants.py" --check "$here/screen-variants.json"
 if [ -n "${SCREEN_JMIPOD:-}" ] || [ -f "$followup" ]; then
+  [ -s "${SCREEN_SUMMARY:-}" ] || {
+    echo "a package with the J-MiPOD follow-up requires SCREEN_SUMMARY, the screening summary that named its finalists" >&2
+    exit 2
+  }
+  python3 -I "$here/screen_variants.py" --check "$here/screen-variants.json" --followup "$followup" --summary "$SCREEN_SUMMARY"
   cp "$followup" "$P/screen-jmipod.json"
 fi
 [ -f "$here/RUNPOD.md" ] && cp "$here/RUNPOD.md" "$P/"
 [ -f "$here/VAST.md" ] && cp "$here/VAST.md" "$P/"
 # The local synthetic rehearsal and bracket checker.
 mkdir "$P/rehearsal-kit"
-cp "$here"/rehearsal-kit/{bracket_check.py,local_smoke.py,suite.py,test_regressions.py,test_study_rules.py,test_photo_sources.py} "$P/rehearsal-kit/"
+cp "$here"/rehearsal-kit/{bracket_check.py,local_smoke.py,suite.py,test_regressions.py,test_study_rules.py,test_photo_sources.py,test_decision_rules.py,test_operations.py,test_report_groups.py} "$P/rehearsal-kit/"
 git -C "$core" archive "$rev" Cargo.toml Cargo.lock rust-toolchain.toml src lab xtask LICENSE-MIT LICENSE-APACHE |
   tar -C "$P/stego-core" -xf -
 printf '%s\n' "$rev" > "$P/stego-core/COMMIT"

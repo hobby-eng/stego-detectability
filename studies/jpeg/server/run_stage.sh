@@ -47,10 +47,16 @@ ledger() { # EVENT [EXIT]
     "$NAME" "$1" "$attempt" "$(date +%s)" "${2:-null}" "$(hostname)" "$(machine_id)" "$(provider)" "$(nproc)" "$gpus" \
     >> "$VOLUME/status/ledger.jsonl" 2> /dev/null || say "the ledger could not be written"
 }
-# One runner per named stage. The lock inode stays in place across restarts.
+# One runner per named stage. The lock inode stays in place across restarts. A busy lock is reported
+# (AUD-020-BLD002).
 budget=$VOLUME/status/$NAME.attempts
 exec 8>>"$budget.lock" || exit 2
-flock -n -E 7 8 || exit $?
+flock -n -E 7 8 || {
+  rc=$?
+  [ "$rc" != 7 ] ||
+    say "ANOTHER RUNNER OF THIS STAGE, or a process that one of its attempts left, holds $budget.lock: nothing was started; let it end or stop it, then start this runner again"
+  exit "$rc"
+}
 save_budget() {
   printf '%s %s %s %s\n' "$attempt" "$pending_since" "$terminal" "$retry_at" > "$budget.part" &&
     mv -f "$budget.part" "$budget" || { say "cannot persist retry budget"; exit 2; }
@@ -73,10 +79,62 @@ preflight_exit() {
   fi
 }
 trap preflight_exit EXIT
-if [ -f PACK-IDENTITY ] || [ "$(provider)" != none ]; then
-  [ -n "${EXPECTED_PACK_IDENTITY:-}" ] && [ "$(cat PACK-IDENTITY)" = "$EXPECTED_PACK_IDENTITY" ] &&
+# unlisted_entries: what this package folder holds besides the files its manifest lists, the manifest and
+# PACK-IDENTITY, the folders of the listed files and the declared build outputs, the cargo target folders
+# (the CPU stage checks their binaries against its own record). Python's bytecode caches are removed
+# first: an interpreter would read a planted one in place of a listed module. Prints what it found and
+# fails when there is something, or when the manifest does not read.
+unlisted_entries() {
+  python3 -I -c 'import os, re, shutil, stat, sys
+builds = {"stego-core/target", "stego-next/target"}
+listed, folders = set(), set()
+with open("PACK-FILES.sha256", encoding="utf-8") as stream:
+    for line in stream:
+        found = re.fullmatch(r"[0-9a-f]{64}  \./([^\n]+)\n", line)
+        if not found or os.path.normpath(found.group(1)) != found.group(1) or found.group(1).startswith(".."):
+            sys.exit("PACK-FILES.sha256 holds a line that is not a digest and a ./ path")
+        listed.add(found.group(1))
+for path in listed:
+    while (path := os.path.dirname(path)):
+        folders.add(path)
+extra = []
+for root, dirs, files in os.walk("."):
+    here = os.path.normpath(root)
+    keep = []
+    for name in dirs:
+        rel = name if here == "." else here + "/" + name
+        if os.path.islink(os.path.join(root, name)):
+            extra.append(rel)
+        elif rel in folders:
+            keep.append(name)
+        elif name == "__pycache__":
+            shutil.rmtree(os.path.join(root, name))
+        elif rel not in builds:
+            extra.append(rel + "/")
+    dirs[:] = keep
+    for name in files:
+        rel = name if here == "." else here + "/" + name
+        if not ((rel in listed or rel in ("PACK-FILES.sha256", "PACK-IDENTITY"))
+                and stat.S_ISREG(os.lstat(os.path.join(root, name)).st_mode)):
+            extra.append(rel)
+extra.sort()
+print(" ".join(ascii(e) for e in extra[:20]) + (f" and {len(extra) - 20} more" if len(extra) > 20 else ""))
+sys.exit(3 if extra else 0)'
+}
+# The deployment package (AUD-013-BLD003, AUD-020-BLD001): with EXPECTED_PACK_IDENTITY set, in a folder with
+# an identity file, or on a provider's machine, the stage starts only from a verified package: its identity
+# file and its manifest name EXPECTED_PACK_IDENTITY, every listed file has its digest, and the folder holds
+# nothing else (unlisted_entries).
+if [ -n "${EXPECTED_PACK_IDENTITY:-}" ] || [ -f PACK-IDENTITY ] || [ "$(provider)" != none ]; then
+  [ -n "${EXPECTED_PACK_IDENTITY:-}" ] ||
+    { say "a deployment package (or a provider's machine) needs EXPECTED_PACK_IDENTITY, the package's independently recorded identity"; exit 2; }
+  [ -f PACK-IDENTITY ] && [ -f PACK-FILES.sha256 ] ||
+    { say "EXPECTED_PACK_IDENTITY is set, but this folder has no PACK-IDENTITY and PACK-FILES.sha256: it is not a verified deployment package"; exit 2; }
+  [ "$(cat PACK-IDENTITY)" = "$EXPECTED_PACK_IDENTITY" ] &&
     [ "$(sha256sum PACK-FILES.sha256 | cut -c1-64)" = "$EXPECTED_PACK_IDENTITY" ] &&
     sha256sum --quiet --strict -c PACK-FILES.sha256 || { say "deployment package differs from EXPECTED_PACK_IDENTITY"; exit 2; }
+  unlisted=$(unlisted_entries) ||
+    { say "THE DEPLOYMENT PACKAGE HOLDS WHAT ITS MANIFEST DOES NOT LIST: ${unlisted:-the manifest does not read}; nothing was started"; exit 2; }
 fi
 child=
 cleanup_stage_groups() {
@@ -88,6 +146,16 @@ cleanup_stage_groups() {
     [[ $group =~ ^[1-9][0-9]+$ ]] || continue
     kill "-$signal" -- "-$group" 2>/dev/null || true
   done
+}
+groups_alive() {
+  local record group
+  [ -n "${STAGE_GROUPS:-}" ] || return 1
+  for record in "$STAGE_GROUPS"/*; do
+    [ -f "$record" ] || continue
+    read -r group < "$record" || continue
+    [[ $group =~ ^[1-9][0-9]+$ ]] && kill -0 -- "-$group" 2>/dev/null && return 0
+  done
+  return 1
 }
 interrupted() {
   local code=$1
@@ -203,9 +271,17 @@ while [ "$state" != done ]; do
   child=$!
   wait "$child"
   code=$?
-  rm -f "$STAGE_GROUPS/active" "$STAGE_GROUPS/$child"
+  # Nothing of this attempt outlives it: no group starts any more, and the stage's own group and every group
+  # it registered get TERM, a grace and KILL before their records go, so that no leftover keeps the runner's
+  # lock or works on (AUD-002-BLD003, AUD-020-BLD002).
+  rm -f "$STAGE_GROUPS/active"
+  if groups_alive; then
+    cleanup_stage_groups TERM
+    sleep "${WATCH_LEFTOVER_GRACE:-5}"
+    cleanup_stage_groups KILL
+  fi
   child=
-  cleanup_stage_groups KILL
+  rm -f "${STAGE_GROUPS:?}"/*
   rmdir "$STAGE_GROUPS" 2>/dev/null || true
   ledger ended "$code"
   if [[ " $DONE_CODES " == *" $code "* ]]; then

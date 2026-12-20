@@ -18,7 +18,8 @@ say() { echo "$(date -u +%FT%TZ) fetch_loop $stage/$archive: $*"; }
 # The stage's state on the pod and this archive's download there: "STATE yes" acknowledged, "STATE no"
 # not yet, "STATE none" no archive published; nothing when the pod cannot be reached. A Vast stage that
 # stops its machine waits for the archive's hash with its own generation: an acknowledgment of another
-# generation is not this download's (AUD-009-BLD004).
+# generation is not this download's (AUD-009-BLD004). The reply is read up to 256 KiB, and only a known
+# state is shown: "oversized" or "unknown" otherwise, never the pod's own text (AUD-021-SEC002, SEC003).
 state() {
   local ip port key
   if [[ ${target[0]} =~ ^vast:([0-9]+)$ ]]; then
@@ -29,17 +30,27 @@ state() {
     ip=${target[0]} port=${target[1]:?} key=${KEY:-$HOME/.ssh/runpod}
   fi
   timeout -k 5 60 ssh -p "$port" -i "$key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o BatchMode=yes \
-    "root@$ip" "printf '%s\\n' \"\$(cat /workspace/status/$stage.json)\" \"\$(cut -d' ' -f1 /workspace/results-$archive.tar.sha256 2> /dev/null)\" \"\$(cat /workspace/DOWNLOADED-$archive 2> /dev/null)\" \"\$(cat /workspace/results-$archive.tar.current 2> /dev/null)\" \"\$(cat /workspace/results-$archive.tar.generation 2> /dev/null)\"" 2> /dev/null |
+    "root@$ip" "printf '%s\\n' \"\$(cat /workspace/status/$stage.json)\" \"\$(cut -d' ' -f1 /workspace/results-$archive.tar.sha256 2> /dev/null)\" \"\$(cat /workspace/DOWNLOADED-$archive 2> /dev/null)\" \"\$(cat /workspace/results-$archive.tar.current 2> /dev/null)\" \"\$(cat /workspace/results-$archive.tar.generation 2> /dev/null)\"" 2> /dev/null | head -c 262145 |
     python3 -I -c '
-import json, sys
-lines = sys.stdin.read().split("\n")
+import json, re, sys
+LIMIT = 262144
+STATES = {"running", "waiting", "retrying", "downloading", "stopping", "stop_failed", "done", "failed"}
+reply = sys.stdin.buffer.read(LIMIT + 1)
+if len(reply) > LIMIT:
+    print("oversized none")
+    sys.exit()
+lines = reply.decode().split("\n")
 status, receipt, ack, current, generation = json.loads(lines[0]), *(value.strip() for value in lines[1:5])
+if status.get("state") not in STATES:
+    print("unknown none")
+    sys.exit()
 if status.get("outcome") == "failed":
     print("failed no")
 elif status.get("outcome") == "done":
     want = receipt + " " + generation
     if (status.get("archive_sha256") != receipt or status.get("archive") != sys.argv[1]
-            or current != receipt or status.get("archive_generation") != generation):
+            or current != receipt or status.get("archive_generation") != generation
+            or not re.fullmatch("[0-9a-f]{64}", receipt) or not re.fullmatch("[0-9a-f-]{36}|local", generation)):
         print(status["state"], "none" if status.get("archive_sha256") == "-" else "pending")
     else:
         print(status["state"], "yes" if ack == want else "no", receipt, generation)

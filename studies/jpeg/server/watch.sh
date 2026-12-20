@@ -187,6 +187,108 @@ _supervised() {
   return "$status"
 }
 
+# timed SECONDS command...: a timed step of a stage. The command runs in a process group of its own,
+# registered with the runner (launch_watched), with the caller's output; after SECONDS the whole group is
+# stopped (TERM, then KILL after WATCH_GRACE) and 124 returned, and whatever is left of the group when the
+# command ends is stopped too, so that no part of a timed step outlives it (AUD-020-BLD002). Otherwise the
+# command's own status is returned.
+timed() { _timed "$@"; local s=$?; unwatch_group; return "$s"; }
+_timed() {
+  local limit=$1 pid began=$SECONDS status
+  shift
+  [ "$BASHPID" = "$$" ] || arm_cancel
+  launch_watched "$@" &
+  pid=$!
+  WATCHED_GROUP=$pid
+  while kill -0 "$pid" 2> /dev/null; do
+    sleep 1
+    if [ $((SECONDS - began)) -ge "$limit" ] && kill -0 "$pid" 2> /dev/null; then
+      echo "$(date -u +%FT%TZ) TIME LIMIT of $limit s reached: stopping $1 and what it started" >&2
+      kill -TERM -- "-$pid" 2> /dev/null
+      sleep "${WATCH_GRACE:-30}"
+      kill -KILL -- "-$pid" 2> /dev/null
+      wait "$pid" 2> /dev/null
+      return 124
+    fi
+  done
+  wait "$pid"
+  status=$?
+  if kill -0 -- "-$pid" 2> /dev/null; then
+    kill -TERM -- "-$pid" 2> /dev/null
+    sleep "${WATCH_LEFTOVER_GRACE:-5}"
+    kill -KILL -- "-$pid" 2> /dev/null
+  fi
+  return "$status"
+}
+
+# lock_work KIND [shared IDENTITY MEMBER]: the lock of the work folder, held until the stage ends and by what
+# it starts: $WORK/.stage.lock on fd 4, exclusive, or shared by the members of one stage: the pods of one
+# sharded CPU stage (KIND development, IDENTITY its STAGE and shard count, MEMBER its shard index) and the
+# two halves of a confirmation (KIND confirmation, MEMBER its PART). A shared holder also holds its stage's
+# lock ($WORK/.stage-KIND.IDENTITY.lock, fd 3) and its member's, exclusive ($WORK/.stage-member.KIND.IDENTITY.
+# MEMBER.lock, fd 10: fd 7 carries the runner's own lock, run_stage.sh), and makes sure that no other stage
+# holds its own: development and confirmation never
+# share the folder, nor do two different stages or two holders of one member (two first pods, two GPU
+# halves). A stage started again in the same process tree (the confirmation's publication) keeps the locks
+# it inherits. A busy folder is reported; returns 2 then (AUD-020-FUN018).
+lock_work() {
+  local kind=$1 mode=-x identity= member= own= mine= file
+  if [ "${2:-}" = shared ]; then
+    mode=-s identity=$(printf '%s' "${3:-}" | tr -c 'A-Za-z0-9_-' '_') member=$(printf '%s' "${4:-}" | tr -c 'A-Za-z0-9_-' '_')
+    [ -n "$identity" ] && [ -n "$member" ] || { echo "lock_work: a shared lock needs the stage and the member" >&2; return 2; }
+    own="$WORK/.stage-$kind.$identity.lock" mine="$WORK/.stage-member.$kind.$identity.$member.lock"
+  fi
+  [ -d "$WORK" ] || { echo "$(date -u +%FT%TZ) no work folder $WORK" >&2; return 2; }
+  if ! [[ /proc/self/fd/4 -ef "$WORK/.stage.lock" ]]; then exec 4>> "$WORK/.stage.lock" || return 2; fi
+  if flock -n "$mode" 4; then
+    [ "$mode" = -s ] || return 0
+    if ! [[ /proc/self/fd/3 -ef "$own" ]]; then exec 3>> "$own" || return 2; fi
+    if ! [[ /proc/self/fd/10 -ef "$mine" ]]; then exec 10>> "$mine" || return 2; fi
+    # Its own stage's lock first, then the others free: of two stages that start together, at least the later
+    # check sees the other's lock.
+    if flock -n -s 3 && flock -n -x 10; then
+      for file in "$WORK"/.stage-*.lock; do
+        [ -e "$file" ] && [ "$file" != "$own" ] || continue
+        case ${file##*/} in .stage-member.*) continue ;; esac
+        flock -n -x "$file" true || { own=; break; }
+      done
+      [ -z "$own" ] || return 0
+    fi
+  fi
+  echo "$(date -u +%FT%TZ) THE WORK FOLDER $WORK IS IN USE by another stage (it holds $WORK/.stage.lock or a lock beside it, .stage-*.lock): wait for it to end, or stop it, then start this stage again" >&2
+  return 2
+}
+
+# development_open [WHAT]: whether the development work of $WORK may still change. It may not once the test is
+# opened ($WORK/test-opened), the confirmation decided ($WORK/confirm.decided) or the development seal
+# recorded ($VOLUME/RECORDED-dev). A development stage checks this at its start and again, under its lock on
+# the work folder, just before a step that deletes or replaces development results (WHAT), which it then does
+# not start. Says why and returns 1 when the work is closed (AUD-020-FUN018).
+development_open() {
+  local why=
+  if [ -e "$WORK/test-opened" ]; then
+    why="the test has been opened ($WORK/test-opened)"
+  elif [ -e "$WORK/confirm.decided" ]; then
+    why="the confirmation is decided ($WORK/confirm.decided)"
+  elif [ -e "${VOLUME:-/workspace}/RECORDED-dev" ]; then
+    why="the development seal is recorded (${VOLUME:-/workspace}/RECORDED-dev)"
+  fi
+  [ -n "$why" ] || return 0
+  echo "$(date -u +%FT%TZ) DEVELOPMENT WORK IS CLOSED for $WORK: $why${1:+; $1 is not done}" >&2
+  return 1
+}
+
+# optional FILE: whether the stage reads FILE, an optional input of its package folder: when it is there and,
+# in a deployment package (one with PACK-FILES.sha256), listed in the package's manifest. A file there that
+# the manifest does not list was added after packing and stops the stage (exit 2; AUD-020-BLD001).
+optional() {
+  [ -e "$1" ] || [ -L "$1" ] || return 1
+  [ -f PACK-FILES.sha256 ] || return 0
+  awk -v path="./$1" 'substr($0, 67) == path { found = 1 } END { exit !found }' PACK-FILES.sha256 && return 0
+  echo "$(date -u +%FT%TZ) $1 is in the package folder but not in its manifest (PACK-FILES.sha256): it was added after packing; remove it, or use a package that holds it" >&2
+  exit 2
+}
+
 # state WHAT [UNTIL_EPOCH]: what the stage does now, for the observer (RUNPOD.md): $WORK/progress/stage.json,
 # whole, with the time, and for a wait (a peer pod, a download) its deadline.
 state() {
@@ -292,26 +394,52 @@ configure_cuda() {
   GPUS=${#CUDA_SLOTS[@]}
 }
 
-# Install the selected, fully hashed wheel set into an isolated environment on this runner.
+# Install the selected, fully hashed wheel set into an isolated environment on this runner. The environment
+# lasts as long as the stage's shell: it goes when that shell exits (an EXIT trap, so a stage script sets no
+# EXIT trap of its own), one that a killed stage left behind goes at the next start, and a stage started again
+# by itself (the confirmation's publication) uses the one it inherits (AUD-020-BLD003).
 locked_python() {
   if [ -z "${PYTHON_WHEELHOUSE:-}" ] || [ ! -r "$PYTHON_WHEELHOUSE/requirements.lock" ]; then
     echo "Set PYTHON_WHEELHOUSE to the approved wheel directory with requirements.lock" >&2
     return 2
   fi
-  local env lock selected
+  local env lock selected old owner
   lock="$PYTHON_WHEELHOUSE/requirements.lock"
   selected=$(sha256sum "$lock" | cut -d' ' -f1) || return 2
   [ "$selected" = "${STAGE_PYTHON_LOCK_SHA256:-$selected}" ] || {
     echo "the wheel lock changed after stage preflight" >&2
     return 2
   }
-  env=$(mktemp -d "${TMPDIR:-/tmp}/stego-python.XXXXXX") || return 2
+  # A stage that started itself again (exec, as the confirmation's publication does) is the child of the process
+  # that made the environment, and takes it over.
+  env=${STEGO_PYTHON_ENV:-}
+  owner=${env##*/stego-python.}
+  if [ -n "$env" ] && [ "${owner%%.*}" = "$PPID" ] && [ "${STEGO_PYTHON_LOCK_SHA256:-}" = "$selected" ] && [ -x "$env/bin/python" ] &&
+      [ "$(sha256sum "$env/requirements.lock" 2> /dev/null | cut -d' ' -f1)" = "$selected" ]; then
+    trap 'rm -rf -- "$STEGO_PYTHON_ENV"' EXIT
+    case ":$PATH:" in *":$env/bin:"*) ;; *) export PATH="$env/bin:$PATH" ;; esac
+    return 0
+  fi
+  # The environments of stages that are gone; their folder names the stage's process.
+  for old in "${TMPDIR:-/tmp}"/stego-python.*; do
+    [ -d "$old" ] && [ -O "$old" ] || continue
+    owner=${old##*/stego-python.}
+    owner=${owner%%.*}
+    [[ $owner =~ ^[0-9]+$ ]] && ! kill -0 "$owner" 2> /dev/null && rm -rf -- "$old"
+  done
+  env=$(mktemp -d "${TMPDIR:-/tmp}/stego-python.$$.XXXXXX") || return 2
+  export STEGO_PYTHON_ENV=$env
+  trap 'rm -rf -- "$STEGO_PYTHON_ENV"' EXIT
   cp "$lock" "$env/requirements.lock" &&
     [ "$(sha256sum "$env/requirements.lock" | cut -d' ' -f1)" = "$selected" ] &&
-    python3 -m venv "$env" &&
-    "$env/bin/python" -m pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: \
+    python3 -I -m venv "$env" &&
+    "$env/bin/python" -I -m pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: \
       --no-index --require-hashes --find-links "$PYTHON_WHEELHOUSE" -r "$env/requirements.lock" &&
-    "$env/bin/python" -m pip check || { rm -rf -- "$env"; return 2; }
+    "$env/bin/python" -I -m pip check &&
+    # Pillow before 13.0.0 overflows a heap buffer in its JPEG draft path (PYSEC-2026-4332): a wheel set
+    # that installs one is refused before any stage opens a photo with it (AUD-021-SEC001).
+    "$env/bin/python" -I -c 'import re, sys, PIL; sys.exit(tuple(int(x) for x in re.findall(r"\d+", PIL.__version__)[:3]) < (13, 0, 0))' ||
+    { echo "the wheel set's Pillow is older than 13.0.0 or a package check failed" >&2; rm -rf -- "$env"; return 2; }
   export PATH="$env/bin:$PATH"
   export STEGO_PYTHON_LOCK_SHA256
   STEGO_PYTHON_LOCK_SHA256=$selected

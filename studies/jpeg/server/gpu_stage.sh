@@ -27,11 +27,20 @@ source ./provider.sh
 require_local_stage || exit 2
 export VOLUME=${VOLUME:-/workspace}
 WORK=${WORK:-"$VOLUME/real-stego"}
-if [ -e "$WORK/test-opened" ] || [ -e "$WORK/confirm.decided" ]; then
-  echo "development work is closed for $WORK" >&2
+# The work folder is locked for the whole stage, and its development must still be open; it is checked
+# again before each step that deletes or replaces results (AUD-020-FUN018).
+lock_work development || exit 2
+development_open || exit 2
+locked_python || exit 2
+# Partition and other overrides (REHEARSAL_*) belong to a marked rehearsal (ALLOW_CPU=1) only, and the
+# networks are trained on the parts the census cut (census-partition.json; AUD-020-FUN008).
+overrides=$(env | grep -o '^REHEARSAL_[A-Z0-9_]*' | sort | tr '\n' ' ')
+if [ -n "$overrides" ] && [ "${ALLOW_CPU:-0}" != 1 ]; then
+  echo "rehearsal settings on a production GPU stage: $overrides; unset them" >&2
   exit 2
 fi
-locked_python || exit 2
+python3 -I -c 'import json, sys; sys.path.append("."); from base import partition_settings; sys.exit(json.load(open(sys.argv[1])) != partition_settings())' \
+  "$WORK/census-partition.json" || { echo "the partition settings differ from the census's ($WORK/census-partition.json)" >&2; exit 2; }
 python3 -I source_roster.py --work "$WORK" || exit 2
 if [ "${CONTROL:-0}" = 1 ]; then python3 -I source_roster.py --external-control || exit 2; fi
 PHOTOS=${PHOTOS:-"$VOLUME/photos"}
@@ -79,7 +88,8 @@ finish() {
 exec 9> /tmp/gpu_stage.lock
 flock -n 9 || { say "gpu_stage.sh is already running on this pod; watch its log instead"; exit 2; }
 rm -f "$VOLUME/DOWNLOADED-full"
-[ -f "$WORK/families.json" ] || cp families.json "$WORK/" 2> /dev/null
+# The package's families.json counts only when the package lists it (watch.sh, optional; AUD-020-BLD001).
+if [ ! -f "$WORK/families.json" ] && optional families.json; then cp families.json "$WORK/" 2> /dev/null; fi
 # The development records of added rungs enter $WORK/requests only through the CPU stage, which checks
 # that they come from this work folder; the seal refuses an added rung whose record is not there.
 [ -f "$WORK/families.json" ] || { say "no families.json: run main_variants.py and cpu_stage.sh first"; exit 2; }
@@ -100,7 +110,7 @@ mkdir -p "$WORK/runs"
 code_guard "$WORK/runs/code.fingerprint" || exit 2
 
 checkpoints_ok() {
-  python3 -I -c 'import sys; sys.path.insert(0, "."); from seal import training_receipt; training_receipt(sys.argv[1])' "$1"
+  python3 -I -c 'import sys; sys.path.append("."); from seal import training_receipt; training_receipt(sys.argv[1])' "$1"
 }
 
 run() { # name gpu args...: one train.py run, skipped when finished; an unfinished one starts over
@@ -117,6 +127,7 @@ run() { # name gpu args...: one train.py run, skipped when finished; an unfinish
     say "$name: training identity changed ($was, now ${now:-unknown}); training it again"
   fi
   local status attempt
+  development_open "training $name" || exit 2
   # The outer watchdog (watch.sh): RUN_HOURS plus an hour for the last validation, and no output for
   # STALL_MINUTES (train.py prints every 200 steps and every epoch) means a blocked loader or read.
   # A stopped run is tried once more from its start.
@@ -144,6 +155,7 @@ run() { # name gpu args...: one train.py run, skipped when finished; an unfinish
 # nothing of an earlier generation stands for them (AUD-006-BLD005); each is recorded as failed.
 invalidate() {
   local r
+  development_open "setting aside the runs $*" || exit 2
   for r in "$@"; do
     rm -rf "$WORK/runs/$r"
     [ ! -f "$WORK/scores/$r.jsonl" ] || mv "$WORK/scores/$r.jsonl" "$WORK/scores/$r.jsonl.superseded"
@@ -239,6 +251,7 @@ control_run() { # CTRL:model:quality gpu
     "${extra[@]}" --epochs "${STAGE_EPOCHS:-40}" --work "$WORK" --out "$WORK/runs/$name" --batch-pairs "$BATCH" --workers "$WORKERS" --max-minutes "$((${RUN_HOURS:-30} * 60))")
   if [ -f "$WORK/runs/$name/results.json" ] && "${cmd[@]}" --reuse-only; then return 0; fi
   local attempt status
+  development_open "training $name" || exit 2
   for attempt in 1 2; do
     rm -rf "$WORK/runs/$name"
     CUDA_VISIBLE_DEVICES=$2 supervised "$WORK/runs-$name.log" "$WORK/progress/run-$name.json" "${IDLE_MINUTES:-60}" $((${RUN_HOURS:-30} * 60 + 60)) \
@@ -265,6 +278,7 @@ deal first "${jobs[@]}" || say "SOME TRAINING JOBS FAILED: see the lines above (
 if [ "${CONTROL:-0}" = 1 ]; then
   python3 -I -c 'import json,sys; b=json.load(open(sys.argv[1])); sys.exit(0 if b["steps"]>0 and b["pairs_per_second"]>0 else 1)' "$WORK/runs/control-bench.json" 2>/dev/null || CUDA_VISIBLE_DEVICES="${CUDA_SLOTS[0]}" watched "$WORK/control-bench.log" 90 45 python3 -I control.py bench --out "$WORK/runs/control-bench.json" \
     >> "$WORK/control-gpu.log" 2>&1 || finish "CONTROL BENCH FAILED: see $WORK/control-bench.log" 3
+  development_open "the control experiment's evaluation" || exit 2
   rm -f "$WORK/runs/control.json" || finish "cannot invalidate the old control evaluation" 3
   watched "$WORK/control-eval.log" 120 60 python3 -I control.py evaluate --data "$CONTROL_DIR" --runs "$WORK/runs" >> "$WORK/control-gpu.log" 2>&1 &&
     say "control experiment: $(grep -m3 -e 'not weaker' -e 'NOT SHOWN' "$WORK/runs/control.md" | tr '\n' ' ')" ||
@@ -275,16 +289,21 @@ fi
 #    the null test's network on the mode-2 finalist.
 CURVE_FAMILY=$(python3 -I - "$WORK" <<'PYTHON'
 import json, os, sys
-sys.path.insert(0, ".")
-from main_variants import curve_family
+sys.path.append(".")
+from main_variants import curve_family, curve_records_missing
 work = sys.argv[1]
 with open(os.path.join(work, "families.json")) as stream:
-    print(curve_family(work, json.load(stream)) or "")
+    families = json.load(stream)
+missing = curve_records_missing(work, families)
+if missing:
+    print("LEARNING CURVE POSTPONED: the family is chosen among all Mode 1 finalists, and these B1 runs have "
+          "no record yet: " + ", ".join(missing), file=sys.stderr)
+print(curve_family(work, families) or "")
 PYTHON
 ) || finish "cannot identify the learning-curve family" 2
 extra=()
 [ -n "$CURVE_FAMILY" ] && extra+=("B1:$CURVE_FAMILY:5000" "B2:$CURVE_FAMILY:5000" "B1:$CURVE_FAMILY:2500" "B2:$CURVE_FAMILY:2500")
-[ -n "$CURVE_FAMILY" ] || say "LEARNING CURVE SKIPPED: no mode-1 finalist has B1 results at rungs 0.05 and 0.1"
+[ -n "$CURVE_FAMILY" ] || say "LEARNING CURVE NOT RUN NOW: no learning-curve family yet (the reason is above); rerun this script once every Mode 1 finalist has its B1 records at rungs 0.05 and 0.1"
 null_net() { # family gpu
   local f=$1 twin coin
   twin=$(fam "$f" null_twin)
@@ -296,12 +315,14 @@ null_net() { # family gpu
 for f in ${FAMILIES//,/ }; do [ -n "$(fam "$f" null_twin)" ] && extra+=("NULL:$f"); done
 both() { case $1 in NULL:*) null_net "${1#NULL:}" "$2" ;; *) chain "$1" "$2" ;; esac; }
 [ ${#extra[@]} -gt 0 ] && { deal both "${extra[@]}" || say "SOME LEARNING-CURVE OR NULL-TEST JOBS FAILED: see runs/*.failed"; }
-# The learning-curve margin (curve.json); the decision on 20,000 photos rests on it.
+# The window-level learning curve (curve.json): a diagnostic (section 8.1). The decision on 20,000 photos
+# rests on the whole-photo gain of the development record (margin.gain in admit-dev.json, below).
+development_open "the learning curve" || exit 2
 rm -f "$WORK/curve.json"
 if [ -n "$CURVE_FAMILY" ]; then
   :  # an older result must not stand in for a failed run
   python3 -I curve.py --work "$WORK" --family "$CURVE_FAMILY" > "$WORK/curve.log" 2>&1 &&
-    say "curve: $(python3 -I -c "import json,sys;c=json.load(open(sys.argv[1]));print('gain per doubling', round(c['gain_per_doubling'],4), 'margin', round(c['margin'],4), 'decide on 20000:', c['decide_20000'])" "$WORK/curve.json")" ||
+    say "curve (window diagnostic): $(python3 -I -c "import json,sys;c=json.load(open(sys.argv[1]));print('gain per doubling', round(c['gain_per_doubling'],4), 'margin', round(c['margin'],4))" "$WORK/curve.json")" ||
     say "CURVE FAILED: see $WORK/curve.log"
 fi
 
@@ -346,6 +367,7 @@ score_run() { # run|variants|parts[|stego parts] gpu
     sha256sum | cut -c1-64) || return 2
   mark="$mark|$variants|$parts|${sparts:-A,test}|${SCORE_BATCH:-16}"
   [ "$(cat "$WORK/scores/$run.done" 2> /dev/null)" = "$mark" ] && return 0
+  development_open "scoring $run" || exit 2
   rm -f "$WORK/scores/$run.done"
   mkdir -p "$WORK/scores"
   CUDA_VISIBLE_DEVICES=$2 supervised "$WORK/scores-$run.log" "$WORK/progress/scores-$run.json" "${IDLE_MINUTES:-60}" "$((${SCORE_HOURS:-8} * 60))" \
@@ -361,7 +383,9 @@ if [ -n "$plan" ]; then
   deal score_run $plan || { say "SCORING INCOMPLETE: see the lines above"; exit 3; }
 fi
 # The null test's network (protocol 8.4): pooling and threshold chosen on half A, the folded error on
-# half B; a failure stops mode 2 until the fault is found (null_net.py exits 1 then, 2 without data).
+# half B; a failure stops mode 2 until the fault is found (null_net.py exits 1 then, 2 without enough
+# pairs or devices, 3 when its evidence does not identify itself: no test result; AUD-020-FUN015).
+development_open "the null test's judgement" || exit 2
 for f in ${FAMILIES//,/ }; do
   [ -n "$(fam "$f" null_twin)" ] && [ -f "$WORK/scores/B1-$f-null.done" ] || continue
   rm -f "$WORK/null-net-$f.json"
@@ -369,6 +393,8 @@ for f in ${FAMILIES//,/ }; do
   case $? in
     0) say "$(tail -1 "$WORK/null-net-$f.log")" ;;
     1) say "MODE 2 NULL TEST FAILED (network): $(tail -1 "$WORK/null-net-$f.log"); mode 2 goes no further until the fault is found" ;;
+    2) say "NULL TEST NETWORK NOT EVALUATED, too few pairs or devices: $(tail -1 "$WORK/null-net-$f.log")" ;;
+    3) say "NULL TEST EVIDENCE ERROR, no test result: $(tail -1 "$WORK/null-net-$f.log"); check the scores and receipts" ;;
     *) say "NULL TEST NETWORK NOT EVALUATED: see $WORK/null-net-$f.log" ;;
   esac
 done
@@ -378,7 +404,11 @@ done
 dctr_missing=$(for f in ${FAMILIES//,/ }; do
   [ "$(cat "$WORK/dctr/$f/score.done" 2> /dev/null)" = "$(fam "$f" rungs)" ] || echo -n "D/E:$f "
 done)
-rm -f "$WORK/admit-dev.json" "$WORK/dev-seal.json" "$WORK/secondary-A.json" "$WORK/secondary-A.md" "$WORK/reference-dev.json"
+# The earlier development analysis goes only while development is open, checked under the records lock
+# that the opening of the test takes (seal.py): a rerun after the opening deletes nothing (AUD-020-FUN018).
+( flock 5 && development_open "the development analysis" &&
+    rm -f "$WORK/admit-dev.json" "$WORK/dev-seal.json" "$WORK/secondary-A.json" "$WORK/secondary-A.md" "$WORK/reference-dev.json"
+) 5>> "$WORK/.records.lock" || exit 2
 # No analysis and no seal while a run is recorded as failed: they would stand on another generation's models.
 failed_runs=$(cd "$WORK/runs" && for f in *.failed; do [ -e "$f" ] && echo -n "${f%.failed} "; done)
 if [ -n "$failed_runs" ]; then
@@ -387,6 +417,11 @@ elif [ -z "$dctr_missing" ]; then
   watched "$WORK/admit-dev.log" "${ADMIT_MINUTES:-360}" 180 python3 -I admit.py --work "$WORK" --stage dev &&
     say "development analysis: $WORK/admit-dev.md ($(grep -m1 'Winners' "$WORK/admit-dev.md"))" ||
     say "ADMIT (development) FAILED: see $WORK/admit-dev.log"
+  # The whole-photo learning gain and whether it asks for the decision on 20,000 photos (AUD-021-FUN004).
+  [ -f "$WORK/admit-dev.json" ] && say "learning gain from 5,000 to 10,000 photos (whole photos): $(python3 -I -c '
+import json, sys
+m = json.load(open(sys.argv[1])).get("margin") or {}
+print(m.get("gain"), "- RECORD THE DECISION ON 20,000 PHOTOS (decision-20000.json) BEFORE THE SEAL" if m.get("decide_20000") else "- no decision needed")' "$WORK/admit-dev.json")"
   # The secondary and diagnostic window modes (protocol 9.1) on half A: reported, they decide nothing.
   [ -f "$WORK/admit-dev.json" ] && { watched "$WORK/secondary-A.log" 240 120 python3 -I secondary.py --work "$WORK" --part A ||
     finish "SECONDARY WINDOW MODES (A) FAILED: see $WORK/secondary-A.log" 3; }
@@ -438,6 +473,7 @@ done
 [ "${CONTROL:-0}" = 1 ] && ! python3 -I -c "import json,sys;sys.exit(0 if json.load(open(sys.argv[1])).get('complete') else 1)" "$WORK/runs/control.json" 2> /dev/null &&
   missing="$missing control-experiment"
 if [ -z "$missing" ]; then
+  development_open "the development seal" || exit 2
   if python3 -I seal.py write --work "$WORK" > "$WORK/dev-seal.log" 2>&1; then
     say "development analysis sealed: $(tail -1 "$WORK/dev-seal.log")"
   else

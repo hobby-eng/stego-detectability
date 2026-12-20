@@ -25,7 +25,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
 from admit import excess  # noqa: E402
-from base import pe_auc, representatives, threshold_at  # noqa: E402
+from base import pe_auc, representatives  # noqa: E402
 from logs import jsonl_records, read_json, score_rows  # noqa: E402
 
 SELECT = 2  # windows picked by the observed file's own map, like the two map windows of training
@@ -86,10 +86,12 @@ def main():
         ap.error("diagnostics must use the census from the study work directory")
     families = {f["name"]: f for f in read_json(os.path.join(a.work, "families.json"))}
     rng = np.random.default_rng(a.seed)
-    # The admission's cohort (base.representatives): one photo per scene and part.
     receipts = {(row["path"], row["variant"]): row.get("files_sha256", {})
                 for row, _ in jsonl_records(os.path.join(a.work, "stego.jsonl"), strict=True)
                 if row.get("status") == "ok"}
+    # The admission's cohort (base.representatives): one photo per scene and part. The modes read its photos
+    # alone, as the admission does: the processed and diagnostic test photos that the confirmation scores
+    # beside it (base.reported_photos) are left out (AUD-021-FUN011).
     cohort = representatives(a.census or os.path.join(a.work, "census.csv"), os.path.join(a.work, "scenes.json"))
     # What is reported: on half A every finalist and rung; on the test what the confirmation judged,
     # decision by decision (AUD-003): the winner, the band and the rungs of that decision's steps. A band

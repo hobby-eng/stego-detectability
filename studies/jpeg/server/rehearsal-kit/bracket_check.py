@@ -1,5 +1,9 @@
-"""What a bracket round must leave behind in a rehearsal's work folder (bracket.sh): the added rungs
-complete, and nothing of the earlier work done again.
+"""What a bracket round must leave behind in a rehearsal's work folder (bracket.py declares the added
+rungs, the CPU and GPU stages then run them on the new lists): the added rungs complete, and nothing of
+the earlier work done again. An operator's check on a server rehearsal; the suites exercise its snapshot
+and second-start modes on a synthetic folder (test_regressions.py, AUD-020-ARC005). A bracket round needs
+a development record made with the registered thresholds: main_variants.py refuses a rehearsal's relaxed
+record as a request (AUD-020-API003).
 
   python3 -I bracket_check.py snapshot WORK BEFORE.json
   python3 -I bracket_check.py check WORK BEFORE.json OLD_FAMILIES.json NEW_FAMILIES.json

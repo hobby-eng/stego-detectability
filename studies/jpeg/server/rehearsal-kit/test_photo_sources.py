@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 import threading
 import tracemalloc
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import zlib
 
 from PIL import Image
@@ -608,6 +608,199 @@ class OriginalsTests(unittest.TestCase):
                 stream.write(Path(directory, "other.jpg").read_bytes())
             with self.assertRaises(SystemExit):
                 stage(source, target, pinned)
+
+
+
+def segment(marker, body):
+    return b"\xff" + bytes([marker]) + struct.pack(">H", len(body) + 2) + body
+
+
+def declared(path, width, height, frame=0xC0, extra=b""):
+    """A small, complete JPEG whose one-component frame header declares width x height pixels and whose
+    entropy-coded data is all zeros: a decoder would allocate for the declared frame."""
+    code = bytes([1] + [0] * 15) + b"\x00"
+    data = (b"\xff\xd8" + extra + segment(0xDB, b"\x00" + bytes([1] * 64))
+            + segment(frame, b"\x08" + struct.pack(">HH", height, width) + b"\x01\x01\x11\x00")
+            + segment(0xC4, b"\x00" + code) + segment(0xC4, b"\x10" + code)
+            + segment(0xDA, b"\x01\x01\x00\x00\x3f\x00") + bytes(4096) + b"\xff\xd9")
+    Path(path).write_bytes(data)
+    return Path(path)
+
+
+class FrameAndDecoderTests(unittest.TestCase):
+    def test_a_declared_frame_past_the_limit_is_refused_before_any_decode(self):
+        """AUD-020-SEC002: a small digest-less download declaring more than MAX_PHOTO_PIXELS never reaches a
+        decoder, the scene hash refuses it too, and a 200 MP header still passes."""
+        import fetch_photos
+        from scenes import phash
+
+        row = dict(set="imagine", path="imagine/1.jpg", kind="http", url="https://imagine.invalid/1.jpg",
+                   bytes=None, train_ok=True)
+        with TemporaryDirectory() as directory:
+            def download(row_, target, resolve, dest):
+                declared(target + ".part", 16384, 16384)
+                return target + ".part"
+            with patch.object(fetch_photos, "fetch_http", side_effect=download), \
+                    patch.object(fetch_photos, "decode_check") as decoder, patch.object(fetch_photos, "time"):
+                with self.assertRaisesRegex(fetch_photos.Permanent, "more than 220,000,000"):
+                    fetch_photos.get(row, directory, [])
+            decoder.assert_not_called()
+            bomb = declared(Path(directory) / "bomb.jpg", 16384, 16384)
+            with self.assertRaisesRegex(ValueError, "more than 220,000,000"):
+                phash(bomb)
+            self.assertIsNone(fetch_photos.frame_problem(declared(Path(directory) / "200mp.jpg", 16320, 12240)))
+
+    def test_only_baseline_extended_and_progressive_frames_are_read(self):
+        """AUD-021-SEC001: lossless, hierarchical and arithmetic-coded frames, and a second frame header,
+        are refused from the header alone."""
+        from fetch_photos import frame_problem
+
+        with TemporaryDirectory() as directory:
+            for frame in (0xC0, 0xC1, 0xC2):
+                self.assertIsNone(frame_problem(declared(Path(directory) / f"{frame:x}.jpg", 64, 48, frame)))
+            for frame in (0xC3, 0xC5, 0xC7, 0xC9, 0xCA, 0xCB, 0xCF):
+                with self.subTest(frame=hex(frame)):
+                    self.assertRegex(frame_problem(declared(Path(directory) / f"{frame:x}.jpg", 64, 48, frame)),
+                                     "lossless, hierarchical or arithmetic")
+            arithmetic = declared(Path(directory) / "dac.jpg", 64, 48, extra=segment(0xCC, b"\x00\x10"))
+            self.assertRegex(frame_problem(arithmetic), "arithmetic")
+            twice = declared(Path(directory) / "twice.jpg", 64, 48,
+                             extra=segment(0xC0, b"\x08" + struct.pack(">HH", 8, 8) + b"\x01\x01\x11\x00"))
+            self.assertRegex(frame_problem(twice), "2 frame headers")
+
+    def test_one_decoder_decides_alike_with_and_without_djpeg(self):
+        """AUD-020-FUN011: the decode check is jpeglib in its own process whatever is installed, and any
+        libjpeg message fails the file."""
+        import fetch_photos
+
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            clean = folder / "clean.jpg"
+            Image.effect_noise((256, 256), 64).save(clean, quality=90)
+            data = clean.read_bytes()
+            damaged = folder / "damaged.jpg"
+            damaged.write_bytes(data[: len(data) * 2 // 3] + b"\xff\xd9")
+            (folder / "bin").mkdir()
+            (folder / "bin/djpeg").write_text("#!/bin/sh\nexit 2\n")
+            (folder / "bin/djpeg").chmod(0o755)
+            outcomes = []
+            for path_value in (os.environ["PATH"], f"{folder / 'bin'}:{os.environ['PATH']}"):
+                with patch.dict(os.environ, PATH=path_value):
+                    outcomes.append((fetch_photos.decodes(str(clean)), fetch_photos.decode_check(str(damaged))[:2]))
+            self.assertEqual(outcomes[0], outcomes[1])
+            self.assertTrue(outcomes[0][0])
+            ok, messages = outcomes[0][1]
+            self.assertFalse(ok)
+            self.assertTrue(messages, "the decoder's warning is reported")
+            self.assertRegex(fetch_photos.decode_check(str(clean))[2], r"^jpeglib \S+ \(libjpeg \S+\)$")
+
+    def test_a_published_file_that_does_not_decode_cleanly_is_not_fetched_again(self):
+        """AUD-020-FUN011: bytes that match a published digest fail permanently; a digest-less download is
+        tried again."""
+        import fetch_photos
+
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "source.jpg"
+            Image.effect_noise((256, 256), 64).save(source, quality=90)  # mostly entropy-coded data
+            data = source.read_bytes()
+            damaged = data[: len(data) * 2 // 3] + b"\xff\xd9"
+            row = dict(set="vision", path="vision/x.jpg", kind="http", url="https://x.invalid/x.jpg",
+                       sha256=hashlib.sha256(damaged).hexdigest(), bytes=len(damaged))
+
+            def download(row_, target, resolve, dest):
+                Path(target + ".part").write_bytes(damaged)
+                return target + ".part"
+            with patch.object(fetch_photos, "fetch_http", side_effect=download) as fetch, \
+                    patch.object(fetch_photos, "time"):
+                with self.assertRaises(fetch_photos.Permanent) as caught:
+                    fetch_photos.get(row, directory, [])
+            self.assertEqual((caught.exception.reason, fetch.call_count), ("damaged-jpeg", 1))
+            # A decoder that did not run or report (a start failure, its time limit) says nothing about the
+            # bytes: the download is tried again, not failed for good.
+            with patch.object(fetch_photos, "fetch_http", side_effect=download) as fetch, \
+                    patch.object(fetch_photos, "time"), \
+                    patch.object(fetch_photos, "decode_check", return_value=(False, ["timed out after 180 s"], None)):
+                with self.assertRaises(Exception) as caught:
+                    fetch_photos.get(row, directory, [])
+            self.assertNotIsInstance(caught.exception, fetch_photos.Permanent)
+            self.assertGreater(fetch.call_count, 1)
+
+    def test_the_decoder_runs_without_the_stages_secrets_or_input(self):
+        """CORE-55: the decoding process runs C code on bytes from the network: it inherits no secret of the
+        stage (a provider's instance key) and no standard input."""
+        import fetch_photos
+
+        report = json.dumps(dict(ok=True, messages=[], decoder="jpeglib x (libjpeg y)")).encode()
+        with patch.dict(os.environ, CONTAINER_API_KEY="secret-instance-key", RUNPOD_API_KEY="secret"), \
+                patch.object(fetch_photos.subprocess, "run", return_value=Mock(returncode=0, stdout=report, stderr=b"")) as run:
+            self.assertEqual(fetch_photos.decode_check("photo.jpg"), (True, [], "jpeglib x (libjpeg y)"))
+        env, stdin = run.call_args.kwargs["env"], run.call_args.kwargs.get("stdin")
+        self.assertFalse({"CONTAINER_API_KEY", "RUNPOD_API_KEY"} & env.keys())
+        self.assertLessEqual(env.keys(), {"PATH", "LD_LIBRARY_PATH", "TMPDIR", "OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"})
+        self.assertIs(stdin, subprocess.DEVNULL)
+
+    def test_the_ca_bundle_takes_a_bare_name_chained_to_a_system_root(self):
+        """AUD-020-SEC005: a path is refused, a certificate that does not chain to a system root is refused,
+        and the bundle is named by its inputs, so a changed intermediate makes a new one."""
+        import fetch_photos
+
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            for name in ("../harica-geant-tls-r1.pem", "/etc/hostname", ""):
+                with self.assertRaises(fetch_photos.Permanent):
+                    fetch_photos.ca_bundle(directory, name)
+            subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=self-signed",
+                            "-keyout", str(folder / "key.pem"), "-out", str(folder / "self.pem"), "-days", "2"],
+                           check=True, capture_output=True)
+            original = Path(fetch_photos.__file__).with_name("harica-geant-tls-r1.pem").read_bytes()
+            (folder / "harica-geant-tls-r1.pem").write_bytes(original)
+            with patch.object(fetch_photos, "__file__", str(folder / "fetch_photos.py")):
+                with self.assertRaisesRegex(fetch_photos.Permanent, "does not chain"):
+                    fetch_photos.ca_bundle(directory, "self.pem")
+                first = fetch_photos.ca_bundle(directory, "harica-geant-tls-r1.pem")
+                (folder / "harica-geant-tls-r1.pem").write_bytes(original + b"\n")
+                second = fetch_photos.ca_bundle(directory, "harica-geant-tls-r1.pem")
+                # A good intermediate followed by a self-signed certificate: openssl verify checks the first
+                # alone, curl would trust both (CORE-55).
+                (folder / "two.pem").write_bytes(original + (folder / "self.pem").read_bytes())
+                with self.assertRaisesRegex(fetch_photos.Permanent, "exactly one certificate"):
+                    fetch_photos.ca_bundle(directory, "two.pem")
+            self.assertNotEqual(first, second)
+            self.assertTrue(Path(first).is_file() and Path(second).is_file())
+
+    def test_a_list_path_that_climbs_out_of_the_stage_is_refused(self):
+        """AUD-020-SEC006: flickr_originals.py refuses a list path with a `..`, empty or absolute part
+        before it links anything."""
+        from source_roster import MANIFESTS
+
+        for bad in ("flickr/../../outside-stage/10.jpg", "/tmp/outside-stage/10.jpg", "flickr//10.jpg"):
+            with self.subTest(path=bad), TemporaryDirectory() as directory:
+                out = Path(directory)
+                server, disk, stage = out / "server", out / "disk", out / "stage"
+                server.mkdir()
+                row = flickr_row("10", path=bad)
+                data = {name: f'{{"path": "{name}"}}\n'.encode() for name in MANIFESTS}
+                data["photos-flickr.jsonl"] = json.dumps(row, sort_keys=True).encode() + b"\n"
+                for name, content in data.items():
+                    (server / name).write_bytes(content)
+                policy = dict(combined_sha256=hashlib.sha256(b"".join(data[n] for n in MANIFESTS)).hexdigest(),
+                              files={n: hashlib.sha256(data[n]).hexdigest() for n in MANIFESTS},
+                              first_download_sets=["flickr"], note="n")
+                (server / "source-roster.json").write_text(json.dumps(policy, indent=1, sort_keys=True) + "\n")
+                jpeg(disk / "10.jpg", (64, 48))
+                done = run_server("flickr_originals.py", "--server", server, "--originals", disk, "--stage", stage)
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIn("canonical relative path", done.stderr)
+                self.assertFalse((out / "outside-stage").exists())
+                self.assertFalse(stage.exists() and any(stage.rglob("*.jpg")))
+
+    def test_pillow_older_than_the_floor_is_refused(self):
+        import PIL
+        from fetch_photos import require_fixed_pillow
+
+        with patch.object(PIL, "__version__", "12.2.0"), self.assertRaisesRegex(SystemExit, "13.0.0 or later"):
+            require_fixed_pillow()
+        require_fixed_pillow()
 
 
 if __name__ == "__main__":

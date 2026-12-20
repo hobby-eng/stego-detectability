@@ -25,6 +25,10 @@ require_local_stage || exit 2
 PACK=$(pwd)
 export VOLUME=${VOLUME:-/workspace}
 WORK=${WORK:-"$VOLUME/real-stego"}
+# The work folder is locked for the whole confirmation, shared only by its two halves (PART=gpu and PART=cpu),
+# one of each, and never with a development stage; the publication, started again below, keeps the lock
+# (AUD-020-FUN018).
+case ${PART:-all} in gpu | cpu) lock_work confirmation shared confirmation "$PART" ;; *) lock_work confirmation ;; esac || exit 2
 locked_python || exit 2
 python3 -I source_roster.py --work "$WORK" || exit 2
 PHOTOS=${PHOTOS:-"$VOLUME/photos"}
@@ -34,13 +38,6 @@ JOBS=${JOBS:-$(cores)}  # the machine's share of the host (provider.sh), not npr
 LAB=$PACK/stego-core/target/release/stego-lab
 SCA=$PACK/stego-next/target/release/examples/sca_dctr
 say() { echo "$(date -u +%FT%TZ) $*"; }
-# The setup time of this run is spent (watch.sh, setup: SETUP_LEFT is 0 or less from then on): the stage stops
-# at once, wherever that is noticed, after a try or after a pause between tries, with nothing marked
-# as done. The pod stays on.
-setup_spent() {
-  say "SETUP TIME SPENT while $1: see $2; this pod stays on, rerun this script or stop the pod"
-  exit 2
-}
 runs() {
   local output
   output=$("$1" 2>&1) || true
@@ -52,8 +49,9 @@ finish() {
   [ "$status" = 0 ] || export_name=confirm-diagnostics
   # Only the holder of the claim publishes (AUD-006-BLD004): a run whose lease was taken over packs nothing.
   [ -z "${claim:-}" ] || fenced
-  # A failed pack leaves no receipt (pack_results.sh), so there is nothing to wait for (AUD-004-BLD002).
-  if CONFIRM_OWNER=${claim_token:-} WORK=$WORK timeout --foreground -k 30 "$((${PACK_HOURS:-4} * 3600))" bash pack_results.sh "$export_name"; then
+  # A failed pack leaves no receipt (pack_results.sh), so there is nothing to wait for (AUD-004-BLD002). A
+  # pack that outlasts its time is stopped with everything it started (watch.sh, timed; AUD-020-BLD002).
+  if timed "$((${PACK_HOURS:-4} * 3600))" env CONFIRM_OWNER="${claim_token:-}" WORK="$WORK" bash pack_results.sh "$export_name"; then
     [ "$status" != 0 ] || want=$(cut -d' ' -f1 "${VOLUME:-/workspace}/results-confirm.tar.sha256" 2> /dev/null)
     # The completion record binds this seal's decision to the archive that holds it (AUD-004-BLD003).
     if [ "$status" = 0 ]; then
@@ -102,14 +100,19 @@ flock -n -E 7 9 || { rc=$?; say "another confirmation holds the local lock ($rc)
 publishing=false
 if [ "${1:-}" = --publish ]; then publishing=true; fi
 start_publication() {
-  # The parent deadline covers shell, hash, filesystem operations and publishers. Commands in
-  # this section remain in its process group, including tar and children of the decision code.
+  # The parent deadline covers shell, hash, filesystem operations and publishers. The timed steps of
+  # this section (publication_step, the pack in finish) run in process groups of their own: the shell stops
+  # the current one when the deadline stops it (watch.sh, cancel_watched), and the runner every one after
+  # the attempt.
   exec timeout -k 30 "${PUBLISH_HOURS:-12}h" bash "$PACK/confirm_stage.sh" --publish
 }
+# publication_step LOG SECONDS command...: a step of the publication, appended to LOG, in a process group of
+# its own that the runner knows; past SECONDS the whole group is stopped, not only its first process
+# (watch.sh, timed; AUD-020-BLD002).
 publication_step() {
   local log=$1 limit=$2
   shift 2
-  timeout --foreground -k 30 "$limit" "$@" >> "$log" 2>&1
+  timed "$limit" "$@" >> "$log" 2>&1
 }
 # The claim is a lease for compatibility with earlier packs. New writers instead hold an exclusive
 # kernel lock on one permanent shared-volume inode from acquisition through the last mutation.
@@ -182,7 +185,7 @@ claim_decision() {
 # The secondary and diagnostic window modes (protocol 9.1) on the test: reported, they decide nothing.
 # Their marker names the seal they were made for, so that a decision whose modes failed makes them again.
 secondary_test() {
-  publication_step "$WORK/secondary-test.log" 4h python3 -I secondary.py --work "$WORK" --part test --open-test &&
+  publication_step "$WORK/secondary-test.log" $((4 * 3600)) python3 -I secondary.py --work "$WORK" --part test --open-test &&
     echo "$seal" > "$WORK/secondary-test.done"
 }
 # Made for this seal: its marker, and its files still there (AUD-006).
@@ -221,10 +224,12 @@ if [ -z "$plan" ] && ! "$publishing"; then start_publication; fi
   claim_decision
   python3 -I -c 'import json, sys; json.dump(dict(seal=sys.argv[2], nothing_to_confirm=True, decisions={}, score_receipts={}), open(sys.argv[1], "w"), indent=1)' \
     "$WORK/admit-confirm.json" "$seal" &&
-    echo "Nothing to confirm: no winner on development reached its power target (seal $seal)." > "$WORK/admit-confirm.md" &&
+    python3 -I -c 'import json, sys; sys.path.append("."); from seal import empty_plan
+print(f"Nothing to confirm (seal {sys.argv[2]}). From the development record, by mode and scope:\n")
+print("\n".join("- " + s for s in empty_plan(json.load(open(sys.argv[1])))))' "$WORK/admit-dev.json" "$seal" > "$WORK/admit-confirm.md" &&
     fenced && python3 -I confirmation.py --work "$WORK" --write decision && echo "$seal" > "$WORK/secondary-test.done" ||
     finish "NOTHING TO CONFIRM could not be recorded" 1
-  finish "NOTHING TO CONFIRM: no winner on development reached its power target; the conclusions stay inconclusive" 0
+  finish "NOTHING TO CONFIRM; the conclusions stay inconclusive: $(tail -n +3 "$WORK/admit-confirm.md" | tr '\n' ' ')" 0
 }
 echo "$plan" | sed 's/^/  plan: /'
 
@@ -265,7 +270,7 @@ fi
 if ! "$publishing" && [ "$PART" != gpu ]; then
   "$LAB" --version | grep -q '^stego-lab ' && runs "$SCA" ||
     { say "the CPU stage's stego-lab and sca_dctr are not here or do not run on this pod: run PART=cpu on a CPU pod (the image cpu_stage.sh built them on)"; exit 2; }
-  python3 -c "import torch, timm, jpeglib, sealwatch" || { say "Python packages missing, see /workspace/pip-confirm.log"; exit 2; }
+  python3 -I -c "import torch, timm, jpeglib, sealwatch" || { say "Python packages missing, see /workspace/pip-confirm.log"; exit 2; }
   export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
   for line in $(echo "$plan" | sed -n 's/^cpu|//p'); do
     IFS='|' read -r f loads <<< "$line"
@@ -311,7 +316,7 @@ if [ -n "$missing" ]; then
 fi
 "$publishing" || start_publication
 claim_decision
-publication_step "$WORK/admit-confirm.log" "${ADMIT_MINUTES:-120}m" python3 -I admit.py --work "$WORK" --stage confirm --open-test ||
+publication_step "$WORK/admit-confirm.log" "$((${ADMIT_MINUTES:-120} * 60))" python3 -I admit.py --work "$WORK" --stage confirm --open-test ||
   finish "ADMIT (confirmation) FAILED: see $WORK/admit-confirm.log" 4
 # The decision stands once admit has written it; the secondary modes follow (secondary_test).
 fenced

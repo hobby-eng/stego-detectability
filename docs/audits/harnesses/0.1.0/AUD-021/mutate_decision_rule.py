@@ -10,15 +10,16 @@ import sys
 from pathlib import Path
 
 MUTATIONS = {
-    # 9.3: L* moves one rung down when its bound is within 0.5 pp of the tolerance (overall scope).
-    "M01-guard-overall": ("admit.py", "            if bound > TOLERANCE - GUARD:\n",
-                          "            if bound > TOLERANCE:\n"),
+    # 9.3: L* moves one rung down when its bound is within 0.5 pp of the tolerance (overall scope; the
+    # guard is dropped: the bound is compared with the tolerance itself).
+    "M01-guard-overall": ("admit.py", "            if reaches(bound, TOLERANCE - GUARD):",
+                          "            if reaches(bound, TOLERANCE):"),
     # 9.3: the same guard in a band decided on its own.
-    "M02-guard-band": ("admit.py", 'for j in steps[last]["judges"].values()) > TOLERANCE - GUARD:',
-                       'for j in steps[last]["judges"].values()) > TOLERANCE:'),
+    "M02-guard-band": ("admit.py", 'for j in steps[last]["judges"].values()), TOLERANCE - GUARD):',
+                       'for j in steps[last]["judges"].values()), TOLERANCE):'),
     # 9.3: compare the widened bound plus margin with 2 pp (tolerance moved to 3 pp).
-    "M03-tolerance": ("admit.py", 'j["status"] = "fail" if j["bound"] > TOLERANCE else',
-                      'j["status"] = "fail" if j["bound"] > TOLERANCE + 0.01 else'),
+    "M03-tolerance": ("admit.py", 'j["status"] = "fail" if over(j["bound"], TOLERANCE) else',
+                      'j["status"] = "fail" if over(j["bound"], TOLERANCE + 0.01) else'),
     # 9.3: m = 2 max(d, 0) while gains diminish (halved).
     "M04-margin-2d": ("admit.py", '            m, note = 2 * d, "gains diminish"\n',
                       '            m, note = d, "gains diminish"\n'),
@@ -61,21 +62,22 @@ MUTATIONS = {
                          "if c is not None and (best is None or c < best[0]):"),
     # 9.3: report falls of E of more than 0.5 pp between adjacent rungs.
     "M18-monotonicity-report": ("admit.py", "e1 < e0 - 0.005", "e1 < e0 - 0.5"),
-    # 9.3 bracket: the geometric mean between the last passing and the first non-passing rung.
-    "M19-bracket-adds-nothing": ("admit.py", "    return first_bad - 1, subdivide(lo, hi)\n",
+    # 9.3 bracket: the geometric mean between the last passing and the first non-passing rung
+    # (main_variants.bracket, which admit.py imports).
+    "M19-bracket-adds-nothing": ("main_variants.py", "    return first_bad - 1, subdivide(lo, hi)\n",
                                  "    return first_bad - 1, []\n"),
-    # 4.4: the smallest sum of ranks wins (reversed).
-    "M20-finalist-rank-sum": ("screen.py", "order = sorted(score, key=lambda p: (places[p], score[p][1], p))",
+    # 4.4: the smallest sum of ranks wins (reversed; screen_rule.finalists, which screen.py imports).
+    "M20-finalist-rank-sum": ("screen_rule.py", "order = sorted(score, key=lambda p: (places[p], score[p][1], p))",
                               "order = sorted(score, key=lambda p: (-places[p], score[p][1], p))"),
-    # 4.4: without the network, P_E within 1 pp is a tie broken by the smaller shift (5 pp instead).
-    "M21-dctr-tie-window": ("screen.py", "near = [p for p, v in left.items() if v[0] >= top - TIE_PP]",
-                            "near = [p for p, v in left.items() if v[0] >= top - 5 * TIE_PP]"),
-    # 8.4: the network null test passes when the lower bound of the folded error is at least 0.45.
+    # 4.4: without the network, P_E less than 1 pp below the best is a tie broken by the smaller shift (5 pp instead).
+    "M21-dctr-tie-window": ("screen_rule.py", "near = [p for p, v in left.items() if top - v[0] < TIE_PP - TIE_TOLERANCE]",
+                            "near = [p for p, v in left.items() if top - v[0] < 5 * TIE_PP - TIE_TOLERANCE]"),
+    # 8.4: the network null test passes when the lower bound of the folded error is at least 0.45 (null_net.judgement).
     "M22-null-network-lower": ("null_net.py", "passes=bool(low >= CRITERION), sources=sources,",
                                "passes=bool(high >= CRITERION), sources=sources,"),
-    # 8.4: the classical null test needs a chi-square p of at least 0.01 (screening verdict).
-    "M23-null-chi2-p": ("screen.py", 'r["passes"] = bool(r["classifier"]["folded_pe_ci"][0] >= 0.45 and p is not None and p >= 0.01)',
-                        'r["passes"] = bool(r["classifier"]["folded_pe_ci"][0] >= 0.45 and p is not None and p >= 0.0)'),
+    # 8.4: the classical null test needs a chi-square p of at least 0.01 (null_net.classical_passes, the verdict
+    # screen.py writes and admit.py checks).
+    "M23-null-chi2-p": ("null_net.py", "p is not None and p >= 0.01)", "p is not None and p >= 0.0)"),
     # 5.3: 20 % of device keys go to the test (30 %).
     "M24-test-share": ("census.py", "TEST_SHARE = 0.2\n", "TEST_SHARE = 0.3\n"),
     # 5.3: CSAFE units 9 and 10 go to the test (unit 8 as well).

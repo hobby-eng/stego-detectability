@@ -35,3 +35,33 @@ The checks create their files in temporary folders and remove them. The sparse-a
 - `rust-checks` runs four tests and exits 101 with four failures: binary STC returns a dearer embedding when mixed-sign costs overflow, ternary STC reports `Infeasible` for a feasible cover and `Capacity` at tiny uniform costs, and `uerd::distortions` panics on a position past the plane (AUD-020-API005, AUD-020-API006, AUD-020-API007, AUD-020-API008).
 
 A crash outside an assertion, a skipped test or another count needs investigation. The other findings are reproduced by the commands their report entries give.
+
+## Changes after the audit
+
+The fixes of AUD-020 and AUD-021 changed the public API of `stego-next`: the binary and ternary
+coders take one `stc::Code`, the constraint height and the segment together, instead of two
+numbers (AUD-021-API006), and `uerd::distortions` returns a `Result` (AUD-020-API008).
+`rust-checks/src/lib.rs` was adapted so that it builds; every assertion is unchanged.
+
+- `binary_embed_keeps_the_cheapest_path_when_mixed_sign_costs_overflow` builds
+  `Code::new(1, usize::MAX)`, the height 1 and the single trellis of its old call.
+- `ternary_embed_finds_an_embedding_among_large_costs` and
+  `ternary_embed_carries_a_payload_at_tiny_uniform_costs` pass `Code::PRODUCT`: height 10 and
+  128 message bits per segment, the values of their old calls.
+- `uerd_distortions_do_not_panic_outside_the_plane` needs no change: it still requires that the
+  call does not panic, and the call now returns `Err(CostError::Permission)`.
+
+On the fixed code the four checks pass and the command exits 0.
+
+Two checks of `study_checks.py` were corrected so that a fix can pass them; each still fails on
+`aa81b0c` on its original assertion:
+
+- `test_a_declared_frame_size_is_bounded_before_the_decode` declares 16,384 x 16,384 pixels
+  instead of 12,288 x 12,288. The frozen Flickr list holds an original of 169 MP and phone sensors
+  reach 200 MP, so the fix bounds a frame at 220 MP, and 151 MP is a legitimate size. The check also
+  records a call of `fetch_photos.decode_check`, the decoder the fix uses instead of `decodes`;
+  without that the check would pass whatever reached the decoder.
+- `test_declared_rungs_carry_no_undeclared_writer_keys` builds its screening summary with the rule
+  of section 4.4 (`ranked_summary`), because the declaration check now refuses a summary whose
+  finalists do not follow from its own rows (AUD-020-API002). The rung edits it checks are unchanged.
+

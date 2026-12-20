@@ -17,8 +17,9 @@ features: per photo, for every variant written there,
     area, the window moved to the chroma grid); WORK/windows/codes/<variant>/<key>.npy; one row per
     window in WORK/windows/<variant>.csv.
   One file per photo in WORK/screen/features. A rerun adds only the variants a photo's file lacks
-  (the J-MiPOD follow-up after the first screening), so the change lists of variants already in it
-  may be deleted.
+  (the J-MiPOD follow-up after the first screening). The writer's change lists and stego JPEGs stay:
+  a resumed writer retires a record whose files are gone and writes it again, and assess reads them
+  (AUD-020-DOC002).
 assess: devices are split 3:1 by a hash (training, assessment). For each load, only photos that
   every variant of that load wrote are used, so that a tighter rule does not win through a different
   set of photos; refusals are published per variant. Per variant, Kodovský's FLD ensemble is trained
@@ -67,10 +68,13 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder out
 from base import (bootstrap, budgeted, capped, ensemble_gb, is_assessment, luma_qt, memory_budget, pe_auc,  # noqa: E402
-                  rss_gb, threshold_at, pair_metrics)
-from logs import jsonl_records, read_json, read_rows  # noqa: E402
+                  rss_gb, threshold_at, pair_metrics, vote_error)
+from null_net import classical_passes  # noqa: E402
+from logs import development_frozen, jsonl_records, read_json, read_rows, records_lock, write_json, write_text  # noqa: E402
 from make_stego import file_hash, verify_writer_files  # noqa: E402
 from workdone import tick  # noqa: E402
+# The finalist rule of section 4.4 lives in screen_rule.py; `finalists` stays importable from here.
+from screen_rule import finalists, rank  # noqa: E402,F401
 from report import size_band  # noqa: E402
 from targeted import D  # noqa: E402
 from logs import open_append  # noqa: E402
@@ -80,7 +84,6 @@ from windows import (SIDE, best_windows, chroma_changes, chroma_steps, on_chroma
 CLASSES = 7  # |q| = 0..5 one by one, >= 6 pooled, as the writer's balancing
 SHIFT_CLASSES = 4  # the protocol's count shifts: |q| = 0..3
 FALSE_ALARM = 0.05
-TIE_PP = 0.01  # finalists within 1 pp of P_E are ordered by the count shift
 MIN_CLASS_PHOTOS = 20  # originals a (quality band, size band) class needs for its own spread
 CNN_LOAD = 0.05  # the load of the convolutional ranking's windows
 
@@ -144,15 +147,17 @@ def screen_recipe():
 def screen_input(a, row, written, records):
     path = row["path"]
     cover = file_hash(os.path.join(a.photos, path))
-    identities = {}
+    identities, checked = {}, set()
     for name in written:
         record = records[path, name]
         if record.get("status") != "ok" or cover != record.get("cover_sha256"):
             raise ValueError(f"{path} / {name}: differs from the writer input")
-        verify_writer_files(a.work, record)
         coin = records.get((path, a.null_of.get(name)))
-        if coin and coin.get("status") == "ok":
-            verify_writer_files(a.work, coin)
+        # Each writer result once, even when it is another variant's coin (AUD-020-FUN004).
+        for writer in (record, coin if coin and coin.get("status") == "ok" else None):
+            if writer is not None and writer["variant"] not in checked:
+                verify_writer_files(a.work, writer)
+                checked.add(writer["variant"])
         identity = [a.feature_recipe, cover, row["quality"], record["files_sha256"],
                     coin.get("files_sha256") if coin else None]
         identities[name] = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
@@ -321,7 +326,9 @@ def features(a, variants):
     rows = {r["path"]: r for r in read_rows(a.census)}
     done_dir = os.path.join(a.work, "screen", "features")
     tasks = []
-    for path, written in sorted(ok.items(), key=lambda kv: hashlib.sha256(kv[0].encode()).hexdigest()):
+    # Every photo's inputs are hashed before the pool starts: tick while it lasts (AUD-020-FUN004).
+    ticked = None
+    for count, (path, written) in enumerate(sorted(ok.items(), key=lambda kv: hashlib.sha256(kv[0].encode()).hexdigest()), 1):
         written = sorted(written, key=names.index)
         f = os.path.join(done_dir, photo_id(path) + ".npz")
         have = cached_inputs(f)
@@ -330,6 +337,9 @@ def features(a, variants):
             raise ValueError(f"{path}: cached screening inputs changed; use a fresh screening workspace")
         if identities != have:
             tasks.append((a, rows[path], written, identities, have))
+        if ticked is None or time.monotonic() - ticked >= 10:
+            tick(count, len(ok), "screening features: inputs checked")
+            ticked = time.monotonic()
     print(f"features: {len(tasks)} photos to do, {len(ok) - len(tasks)} done", flush=True)
     failed = 0
     writers = {}
@@ -531,78 +541,6 @@ def null_test(a, photos, pair, sets, big, assigned):
     return out, tasks
 
 
-def vote_error(clean, stego, devices):
-    """P_E at the ensemble's own threshold (vote > 0 means stego, a tie counts half), AUC, and the
-    folded error min(P_E, 1 - P_E) with its 95 % interval from a bootstrap over devices: a classifier
-    that separates the two kinds with the labels the wrong way round separates them just as well, so
-    the null test judges the folded error."""
-    clean, stego, devices = np.asarray(clean), np.asarray(stego), np.asarray(devices)
-
-    def pe(idx):
-        c, s = clean[idx], stego[idx]
-        return float(((c > 0).mean() + 0.5 * (c == 0).mean() + (s < 0).mean() + 0.5 * (s == 0).mean()) / 2)
-
-    def folded(idx):
-        e = pe(idx)
-        return min(e, 1 - e)
-
-    everything = np.arange(clean.size)
-    auc = pe_auc(np.concatenate([clean, stego]), np.r_[np.zeros(clean.size), np.ones(stego.size)])[1]
-    return dict(pairs=int(clean.size), devices=int(np.unique(devices).size), pe=pe(everything), auc=auc,
-                folded_pe=folded(everything), folded_pe_ci=bootstrap(folded, devices))
-
-
-def places_of(values):
-    """1-based places by ascending value; equal values get the mean of the places they span."""
-    ordered = sorted(values, key=lambda k: values[k])
-    out, i = {}, 0
-    while i < len(ordered):
-        j = i
-        while j + 1 < len(ordered) and values[ordered[j + 1]] == values[ordered[i]]:
-            j += 1
-        for k in ordered[i:j + 1]:
-            out[k] = (i + j) / 2 + 1
-        i = j + 1
-    return out
-
-
-def finalists(rows, candidates, cnn=None):
-    """Section 4.4. With the convolutional ranking `cnn` ({variant name: {"caught5": ...}} at load
-    0.05): every candidate gets a place by mean DCTR P_E at loads 0.05 and 0.1 (higher is better) and
-    a place by the share the network caught at 0.05 (lower is better); the smallest sum of places wins,
-    an equal sum goes to the smaller class-spread count shift. Without it: the best by mean P_E, and
-    among candidates within 1 pp of the best the smaller shift."""
-    score = {}
-    for profile in candidates:
-        cells = [r for r in rows if r["profile"] == profile and r["load"] in (0.05, 0.1) and r.get("map")]
-        if len(cells) == 2:
-            score[profile] = (float(np.mean([c["map"]["pe"] for c in cells])),
-                              float(np.mean([c["shift_rms"] for c in cells])))
-    if cnn is not None:
-        caught = {}
-        for profile in score:
-            names = [r["name"] for r in rows if r["profile"] == profile and r["load"] == 0.05]
-            if names and names[0] in cnn:
-                caught[profile] = cnn[names[0]]["caught5"]
-        if caught.keys() != score.keys():
-            raise ValueError(f"missing CNN scores for {sorted(score.keys() - caught.keys())}")
-        # Equal values share a place so neither input order nor name decides.
-        pe_place = places_of({p: -score[p][0] for p in score})
-        cnn_place = places_of(caught)
-        places = {p: pe_place[p] + cnn_place[p] for p in score}
-        order = sorted(score, key=lambda p: (places[p], score[p][1], p))
-        return [dict(profile=p, pe=score[p][0], shift_rms=score[p][1], cnn_caught5=caught.get(p),
-                     places=places[p]) for p in order]
-    chosen, left = [], dict(score)
-    while left:
-        top = max(v[0] for v in left.values())
-        near = [p for p, v in left.items() if v[0] >= top - TIE_PP]
-        best = min(near, key=lambda p: left[p][1])
-        chosen.append(dict(profile=best, pe=left[best][0], shift_rms=left[best][1]))
-        del left[best]
-    return chosen
-
-
 def assessment_features(a, rows, records):
     photos = {}
     for path, r in rows.items():
@@ -736,8 +674,7 @@ def assess(a, variants):
             c = np.concatenate([scores[k]["map"][0] for k in keys])
             s = np.concatenate([scores[k]["map"][1] for k in keys])
             r["classifier"] = vote_error(c, s, [d for devices in fold_devices for d in devices])
-            p = r["hidden_directions"]["p"]
-            r["passes"] = bool(r["classifier"]["folded_pe_ci"][0] >= 0.45 and p is not None and p >= 0.01)
+            r["passes"] = classical_passes(r)
     for r in out:
         n, devices = r["name"], r.pop("test_devices")
         statuses, stats = {}, []
@@ -771,64 +708,31 @@ def assess(a, variants):
     cnn = verified_ranking(summary, a.cnn_ranking, a.census, a.work) if a.cnn_ranking else None
     rank(summary, cnn)
     summary["pair_scores_sha256"] = file_hash(pending)
-    if not failed:
-        os.replace(pending, pair_archive)
-    else:
-        os.replace(pending, os.path.join(a.work, "screen", "pair_scores.partial.npz"))
-    # A run with failed ensembles does not replace a complete summary.
-    write_summary(a.work, summary, "summary.partial" if failed else "summary")
+    # A run with failed ensembles does not replace a complete summary. The pair scores go with their summary:
+    # both are replaced after the freeze check, under its lock, since the seal binds them (AUD-021-FUN006).
+    target = os.path.join(a.work, "screen", "pair_scores.partial.npz") if failed else pair_archive
+    write_summary(a.work, summary, "summary.partial" if failed else "summary", scores=(pending, target))
     if not os.listdir(sets):
         os.rmdir(sets)
     return 1 if failed else 0
 
 
-def rank(summary, cnn):
-    """The finalist rule of section 4.4 on the summary's rows, with the network ranking `cnn` when
-    given (the rank-sum rule), else by DCTR alone; fills the summary's ranking fields."""
-    # The STC parameter sweep's variants share their profile with the screening variant they vary;
-    # stc_sweep.py compares them, the finalist rule never sees them.
-    out = [r for r in summary["rows"] if not r.get("sweep_of")]
-    summary["cnn_ranking"] = bool(cnn)
-    mode1 = sorted({r["profile"] for r in out if r["mode"] == 1 and r["model"] == "juniward"
-                    and (r["profile"].split(",")[0] not in ("keep2", "full") or r.get("sigma_of") == "full")})
-    ranked1 = finalists([r for r in out if r["model"] == "juniward"], mode1, cnn)
-    summary["mode1_ranking"] = ranked1
-    summary["mode1_finalists"] = [c["profile"] for c in ranked1[:2]]
-    # σ is J-UNIWARD's own constant: J-MiPOD follows a σ finalist's base profile (protocol 3.9).
-    jmipod = list(dict.fromkeys(",".join(x for x in p.split(",") if not x.startswith("sigma=")) for p in summary["mode1_finalists"]))
-    summary["jmipod_next"] = ("python3 -I screen_variants.py --model jmipod --mode1 \""
-                              + ";".join(jmipod) + "\" > screen-jmipod.json") if ranked1 else None
-    jm = [r for r in out if r["model"] == "jmipod" and r["mode"] == 1]
-    summary["mode1_jmipod_ranking"] = finalists(jm, sorted({r["profile"] for r in jm}))
-    summary["mode1_third_finalist"] = (f"jmipod {summary['mode1_jmipod_ranking'][0]['profile']}"
-                                       if summary["mode1_jmipod_ranking"] else None)
-    ju = [r for r in out if r["model"] == "juniward"]
-    mode2 = sorted({r["profile"] for r in ju if r["mode"] == 2})
-    ranked2 = finalists(ju, mode2)
-    summary["mode2_ranking"] = ranked2
-    summary["mode2_finalist"] = ranked2[0]["profile"] if ranked2 else None
-    # The σ check (protocol 3.9): each base profile beside its σ variants, as measured; the ranking
-    # above already treats a σ variant as a candidate like any other.
-    sigma = []
-    for r in out:
-        base = r.get("sigma_of")
-        if base:
-            for e, row in ((r["sigma"], r), (-6, next((x for x in out if x["profile"] == base and x["load"] == r["load"]
-                                                      and x["model"] == "juniward" and not x.get("sigma_of")), None))):
-                if row and not any(s["profile"] == base and s["sigma"] == e and s["load"] == r["load"] for s in sigma):
-                    sigma.append(dict(profile=base, sigma=e, load=r["load"], name=row["name"],
-                                      pe=(row.get("map") or {}).get("pe"), pe_ci=(row.get("map") or {}).get("pe_ci"),
-                                      cnn_caught5=(cnn or {}).get(row["name"], {}).get("caught5"),
-                                      refused_share=row.get("refused_share"), changes=row.get("writer_changes_median")))
-    summary["sigma_check"] = sorted(sigma, key=lambda s: (s["profile"], s["load"], s["sigma"]))
-
-
-def write_summary(work, summary, name):
+def write_summary(work, summary, name, scores=None):
+    """The summary as JSON and Markdown, each written whole (AUD-021-FUN007), and with it `scores`, the
+    (staged, final) paths of its pair scores. The final summary names the finalists a development seal rests
+    on, and the seal binds its pair scores: neither is replaced once the test of the run it belongs to is
+    opened or that seal recorded (AUD-021-FUN006)."""
     os.makedirs(os.path.join(work, "screen"), exist_ok=True)
-    with open(os.path.join(work, "screen", name + ".json"), "w") as f:
-        json.dump(summary, f, indent=1)
-    with open(os.path.join(work, "screen", name + ".md"), "w") as f:
-        f.write(markdown(summary))
+    run = os.path.dirname(os.path.abspath(work)) if os.path.basename(os.path.abspath(work)) == "screening" else work
+    with records_lock(run):
+        if name == "summary" and (frozen := development_frozen(run)):
+            if scores:
+                os.remove(scores[0])
+            raise SystemExit(f"the screening summary is not replaced: {frozen}")
+        if scores:
+            os.replace(*scores)
+        write_json(os.path.join(work, "screen", name + ".json"), summary, indent=1)
+        write_text(os.path.join(work, "screen", name + ".md"), markdown(summary))
     print(markdown(summary), flush=True)
 
 

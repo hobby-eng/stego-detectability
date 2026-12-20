@@ -81,3 +81,132 @@ A crash outside an assertion, a skipped test or another count needs investigatio
 ## Mistakes kept in the evidence
 
 The audit's own mistakes stay visible in its local evidence: the first `lint.py` run crashed on a tuple loop target and its log was overwritten by the rerun, which treated late binding as an error; the first `history.py` counted local-only refs and large text records as errors; the AUD-017 harness first ran without hiding CUDA; the first panic trace ran before `photo_costs` was built; the first fuzz-reach run named the sources by absolute path; one probe first ran without the record another probe leaves; the first boundary test asserted that L* stays, the opposite of protocol section 9.3; the first version of the reference counted overflowing gaps as rounding, which a test caught (its runs are kept as superseded); and the reference first panicked on a refusal at 380 elements, building a 64-bit mask for 174 rows, until it was changed to report such refusals unclassified; and the Rust checks were first not formatted with rustfmt, which the final format check caught.
+
+## Changes after the audit
+
+The fixes of AUD-020 and AUD-021 changed the public API and part of the documented behaviour of
+`stego-next`. A harness file was changed only where it no longer built or where it encoded the
+old behaviour that a fix changed; each change keeps the check on its finding's defect. The
+results above remain the record of the reviewed commit.
+
+What changed in the crate's API:
+
+- The binary and ternary coders take one `stc::Code` (height and segment) instead of two numbers
+  in opposite orders (AUD-021-API006); `ternary_embed_with`, `ternary_embed_split_with` and
+  `ternary_extract_with` are gone, since `ternary_embed`, `ternary_embed_split` and
+  `ternary_extract` take the code.
+- The layers' matrices are `stc::columns(n, height, stc::layer_seed(seed, layer))` instead of
+  `seed ^ 2` and `seed ^ 1` (AUD-021-API008).
+- `stc::change_probabilities` returns a `Result` and refuses inputs outside its domain
+  (AUD-021-API007).
+- `wetpaper::pack` and `wetpaper::syndrome` fail with `wetpaper::WetPaperError`, and
+  `wetpaper::solve` returns `Result<Option<Vec<u8>>, WetPaperError>`, refusing malformed input,
+  a free position given twice and sizes past the protocol's limits (AUD-020-API009).
+
+The files changed, and why:
+
+- `rust-checks/src/lib.rs`. `an_empty_message_reports_the_lambda_of_no_change` passes
+  `Code::PRODUCT`, the height 10 and segment 128 of its old calls; its assertions are unchanged.
+  `distinct_ternary_seeds_share_no_layer_matrix` built the matrices from `seed ^ 2` and `seed ^ 1`
+  itself, so it could not see a fix of the derivation. It now reads each layer through
+  `ternary_extract`: a vector whose second bits are a random `v` and whose least significant bits
+  are 0, read in the second-bit layer of seed a, against the same `v` as least significant bits,
+  read in the LSB layer of seed b. Shared matrices read the same 64 bits. The seed pairs and both
+  assertions are unchanged, and the old derivation fails them.
+- `reference/src/binary.rs`. The calls build a `Code` from the case's height and segment, and a
+  rendered reproduction says `Code::new(h, s)?`. The expected cost domain follows the rule of
+  AUD-020-API005's fix: the coder divides every cost by the documented power of two whenever the
+  finite costs' absolute values sum past `f64::MAX`, up front, no longer as a retry after
+  `Infeasible`. The domain is therefore `Rescaled` whenever that sum is infinite and `Given`
+  otherwise; the reference's own retry scale and its checks of each group are unchanged.
+- `reference/src/ternary.rs`. The calls take a `Code`; `layers` builds the matrices from
+  `stc::layer_seed`; `check_lambda` takes the `Result` of `change_probabilities` and, where the
+  coder reports λ = +∞ (λ beyond `f64::MAX`, AUD-020-API007's fix), checks that `solve_lambda`
+  returns `Range`; the case generators draw no cost small enough to reach it, so that fix is
+  checked by `AUD-020/rust-checks` and the crate's own tests. `check_layers` checks the layers as the crate now documents them: layer one
+  is minimal among the solutions after which layer two has one, decided with the reference's own
+  GF(2) basis (the new `lsb_feasible`, shared with `split_feasible`), in second-bit costs that are
+  divided by λ where some `λρ` overflows (the new `layer_one_costs`, also used by
+  `layer_one_feasible`); with no layer-one bits, layer two runs over every element with a
+  permitted change at `min(ρ+, ρ−)`, each change in its cheaper direction (the new
+  `check_free_lsb_layer`). `tried_splits` lists the splits the automatic coder now tries (the
+  shares, then every other split whose layers fit the cover by its distance from the expected
+  payload, each once, at most 64), and `classify_capacity` no longer reads the seventh share,
+  which can be gone after the duplicates are removed. The labels the driver prints keep their
+  reviewed names.
+- `reference/src/wet.rs`. `solve`'s `Result` is taken: a case with a repeated free position must
+  be refused with `WetPaperError::Input` (`wet-accepts-repeated-position` otherwise), and any other
+  error is `wet-unexpected-error`.
+- `reference/tests/candidates.rs`. The calls take a `Code`, and every assertion stays, with one
+  new literal: `an_empty_first_layer_takes_the_cheaper_change` uses the message `[0, 0, 0, 1]`,
+  which `[1, 3, 5, 8, …]` carries under the new matrices of seed 3 (it carried `[0, 1, 1, 0]`
+  under the old ones), and asserts that the cover itself does not carry it.
+- `reference/tests/known.rs`. The reproductions of AUD-020-API005 and API006 are fixed, so the
+  tests, renamed `api005_reproduction_now_agrees` and `api006_reproduction_now_embeds`, require
+  agreement with the reference, and that the 102-element case embeds and reads back, instead of
+  the known classes.
+- `proofs/src/proofs.rs`. Two adapters, `binary_embed` and `binary_extract` with the height and
+  the segment as separate arguments, build the `Code`, whose constructor refuses an invalid height
+  or segment with the same `StcError::Input`, so the harnesses keep their arguments and
+  assertions. `pack_places_every_bit` expects `WetPaperError::Input`.
+  `wet_paper_solve_answers_exactly_the_solvable_systems` takes `solve`'s `Result` and asserts that
+  exactly the systems with a repeated position are refused. `src/verbatim.rs` is unchanged: its
+  copies still match the code, and `eliminate` is now a function of its own in `wetpaper.rs`.
+
+`reference-fuzz` and `programs.sh` are unchanged.
+
+On the fixed code:
+
+- `rust-checks` passes both tests.
+- `reference`: the 18 tests pass. With seed 23 and 600 seconds per family, the bulk driver
+  agrees on 2,783,981 binary cases, 2,410,442 ternary cases, 33,562 medium splits and 7,158,370
+  wet-paper systems, and exits 0. It prints two medium refusals (239 and 610 elements), which it
+  leaves unclassified by design.
+- `reference-fuzz` runs 600 seconds (185,542 inputs) without an abort, and its corpus of 1,247
+  inputs replays with every outcome agreeing.
+- `programs.sh` exits 0. Its first check is now refused at the corners file's size bound: 1,024
+  bytes, where a 512 × 512 photo admits 128. The refusal comes before any feature memory is
+  reserved, so the check no longer reaches the path its finding is about. A 640 × 640 photo
+  with 256 distinct windows under the same limit reaches it and exits 1 with a message.
+- Kani, each harness alone with 6 GB and 15 minutes:
+  - `VERIFICATION:- SUCCESSFUL`: `columns_set_the_documented_bits`,
+    `columns_refuse_invalid_arguments`, `trellis_indices_stay_in_bounds`,
+    `binary_extract_matches_the_parity_check_matrix`, `pack_places_every_bit` and
+    `binary_embed_with_an_empty_message_takes_negative_costs`, which failed on the reviewed
+    commit.
+  - Also `VERIFICATION:- SUCCESSFUL`, where the review had no verdict:
+    `binary_embed_is_minimal_for_3_elements_2_bits` (624 s) and
+    `binary_embed_is_minimal_for_4_elements_4_bits` (861 s).
+  - Out of memory at 6 GB: `wet_paper_solve_answers_exactly_the_solvable_systems` and
+    `binary_embed_is_minimal_with_negative_costs_and_no_message`.
+  - No verdict within 15 minutes: `binary_embed_refuses_exactly_invalid_arguments`, the
+    minimality harnesses with non-negative costs and with negative costs and a message, and
+    `binary_embed_is_minimal_for_4_elements_2_bits_segmented`.
+  - The harnesses whose subjects did not change were not run again.
+
+`mutate_decision_rule.py` follows the study code that moved or changed form during the
+remediation: the old and new texts of M01 and M02 (the L* guard, now
+`reaches(bound, TOLERANCE - GUARD)`), M03 (the tolerance, now `over(j["bound"], TOLERANCE)`), M19
+(`bracket`, moved from `admit.py` to `main_variants.py`), M20 and M21 (the finalist rule, moved
+from `screen.py` to `screen_rule.py`, the tie now `top - v[0] < TIE_PP - TIE_TOLERANCE`) and M23
+(the classical null verdict, now `null_net.classical_passes`). Each still changes the same rule in
+the same way, and the IDs are unchanged.
+
+Two checks of `study_checks.py` were changed so that a fix can pass them; each still fails on
+`4c1d0aa` on its own assertion:
+
+- `NullTestChecks.test_an_exact_folded_error_of_045_passes_both_null_tests` computes the network
+  test's folded error as the study now does, exactly from the counts with `base.folded` and
+  `null_net.rule_error(..., exact=True)` (AUD-021-FUN002). Where `base.folded` does not exist, as
+  on the reviewed commit, it computes `min(e, 1 - e)` from the rounded error as before.
+- `CensusChecks.test_scene_groups_do_not_chain_photos_that_are_not_near_identical` accepts the fix
+  of AUD-021-FUN010, which keeps the grouping, since splitting a group would separate a
+  near-identical pair, and records each group's diameter so that a wide group goes to the check
+  after the census. The check requires that the chain be split or that `scenes.diameter` give it
+  its 64 bits; that `scenes.json` records the diameters and lists the wide groups is checked by the
+  study's own suite (`test_study_rules.py`, `CensusRuleTests`). The reviewed commit has no
+  `scenes.diameter`, and the check fails there as before.
+
+The record's file counts (`EnvironmentChecks.test_the_record_counts_the_files_its_fingerprint_covers`)
+pass after the correction of the AUD-019 and AUD-020 sections (AUD-021-DOC005); the check itself is
+unchanged.

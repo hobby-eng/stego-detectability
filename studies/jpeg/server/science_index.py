@@ -9,6 +9,7 @@ import glob
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 import tarfile
@@ -21,6 +22,32 @@ JUDGES_TRAINED = ("B1", "B2", "C")
 JUDGES_SCORED = ("B1", "B2", "C", "D", "E")
 CURVE_SIZES = (5000, 2500)
 CURVE_LOADS = ("0.05", "0.1")
+INDEX = "science-index.json"
+MANIFEST_LIMIT = 64 << 20  # bytes of a result manifest read into memory
+REGULAR = (tarfile.REGTYPE, tarfile.AREGTYPE)
+
+
+def visible(text):
+    """Archive-supplied text as printable characters: C0 and C1 controls and DEL become escapes, so that a
+    member name or manifest line can neither drive the terminal nor forge a line (AUD-021-SEC002)."""
+    return "".join(c if c.isprintable() or c == " " else repr(c)[1:-1] for c in str(text))
+
+
+def reserved(name, scope):
+    """Names that only this machine writes: the verification index and the manifests of other roles.
+    An archive that carries one could pass its own verdict to the report gate (AUD-020-SEC001)."""
+    base = name.rsplit("/", 1)[-1]
+    if base == INDEX or base.startswith(INDEX + "."):
+        return True
+    return base.startswith("MANIFEST-") and base.endswith(".sha256") and name != f"MANIFEST-{scope}.sha256"
+
+
+def invalidate_index(path):
+    """Replace a verification index with an incomplete one before any check, so that a check that stops
+    early leaves no verified index behind (AUD-020-SEC001)."""
+    with open(path + ".part", "w") as stream:
+        json.dump(dict(complete=False, verified=False, problems=["verification has not finished"]), stream)
+    os.replace(path + ".part", path)
 
 
 def sha256(path):
@@ -37,29 +64,109 @@ def manifest_entries(text, root=None):
         digest, raw = line.split("  ", 1)
         relative = Path(raw)
         name = relative.as_posix()
-        if (relative.is_absolute() or name == "." or ".." in relative.parts
+        # A name with a control character is refused, not only shown escaped: a shell that lists the
+        # unpacked folder would print it raw (AUD-021-SEC002).
+        if (relative.is_absolute() or name == "." or ".." in relative.parts or visible(raw) != raw
                 or (root is not None and (root / relative).resolve() != root / relative)
                 or name in entries or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest)):
-            raise ValueError(f"invalid manifest entry: {raw}")
+            raise ValueError(f"invalid manifest entry: {visible(raw)}")
         entries[name] = digest
     return entries
 
 
-def result_members(stream, scope):
-    """Check paths, types and exact membership before extracting or publishing a result."""
-    files = {}
+EXTENDED_LIMIT = 1 << 16  # bytes of one pax header or GNU long name; the archives' names are far shorter
+
+
+def tar_number(field):
+    """A numeric field of a tar header: octal text, or GNU base-256 (a first byte of 0x80, or 0xff when
+    negative)."""
+    if field[:1] in (b"\x80", b"\xff"):
+        value = int.from_bytes(field[1:], "big")
+        return value if field[:1] == b"\x80" else value - (1 << (8 * (len(field) - 1)))
+    return int(field.split(b"\0", 1)[0].strip() or b"0", 8)
+
+
+PAX_RECORD = re.compile(rb"([0-9]{1,20}) ")  # the length prefix of a pax record, as tarfile matches it
+
+
+def pax_keywords(data):
+    """The keywords of a pax header's records, parsed as tarfile parses them: each record is "LENGTH
+    KEYWORD=VALUE\\n", LENGTH counting the whole record, and the records end at the data's end or at a NUL.
+    A header that tarfile would not parse is refused."""
+    keywords, pos = [], 0
+    while pos < len(data) and data[pos] != 0:
+        match = PAX_RECORD.match(data, pos)
+        length = int(match.group(1)) if match else 0
+        if length < 5 or pos + length > len(data) or data[pos + length - 1] != 0x0A:
+            raise ValueError("a pax header that does not parse")
+        keyword, equals, _ = data[match.end():pos + length - 1].partition(b"=")
+        if not keyword or not equals:
+            raise ValueError("a pax header that does not parse")
+        keywords.append(keyword)
+        pos += length
+    return keywords
+
+
+def bounded_headers(archive):
+    """Walk the raw 512-byte headers of a tar before tarfile opens it: tarfile reads a pax header (types x and
+    X) or a GNU long name (L, K) whole into memory, and parsing it takes several times its size, before any
+    member check, so one larger than EXTENDED_LIMIT is refused here (AUD-020-SEC003). The walk must see the
+    headers tarfile reads, so nothing may change where the next header starts: a pax size record is
+    refused (the packer, GNU tar, writes none: it keeps a large size in the header itself), and so are global
+    pax headers and sparse members, which it never writes either."""
+    with open(archive, "rb") as stream:
+        end = os.fstat(stream.fileno()).st_size
+        offset = 0
+        while offset + 512 <= end:
+            stream.seek(offset)
+            header = stream.read(512)
+            if header.count(0) == 512:
+                return
+            kind = header[156:157]
+            try:
+                size = tar_number(header[124:136])
+            except ValueError:
+                raise ValueError(f"the tar header at byte {offset} does not read") from None
+            if size < 0 or kind in (b"g", b"S"):
+                raise ValueError(f"the tar header at byte {offset} is of a kind the packer never writes")
+            if kind in (b"x", b"X", b"L", b"K"):
+                if size > EXTENDED_LIMIT:
+                    raise ValueError(f"a tar extended header of {size} bytes, more than {EXTENDED_LIMIT}")
+                if kind in (b"x", b"X"):
+                    # tarfile reads the header's whole blocks and parses records into its padding too.
+                    keywords = pax_keywords(stream.read((size + 511) // 512 * 512))
+                    if b"size" in keywords or any(k.startswith(b"GNU.sparse") for k in keywords):
+                        raise ValueError("a pax size record or sparse member: the packer writes neither")
+            step = 512 + (size + 511) // 512 * 512
+            if step < 512:
+                raise ValueError(f"the tar header at byte {offset} does not move the walk forward")
+            offset += step
+
+
+def result_members(stream, scope, limit):
+    """Check paths, types, sizes and exact membership before extracting or publishing a result. Only plain
+    regular members count: a sparse member could expand far past the archive (AUD-020-SEC003), and no
+    member, nor all of them, can hold more bytes than the archive of `limit` bytes that carries them."""
+    files, total = {}, 0
     for member in stream:
         relative = Path(member.name)
         name = relative.as_posix()
-        if (relative.is_absolute() or ".." in relative.parts or name == "."
-                or not member.isreg() or name in files):
-            raise ValueError(f"invalid result archive member: {member.name}")
+        if (relative.is_absolute() or ".." in relative.parts or name == "." or visible(member.name) != member.name
+                or member.type not in REGULAR or member.issparse() or name in files):
+            raise ValueError(f"invalid result archive member: {visible(member.name)}")
+        if reserved(name, scope):
+            raise ValueError(f"the archive carries a name only the verifier writes: {visible(member.name)}")
+        total += member.size
+        if member.size < 0 or total > limit:
+            raise ValueError(f"result archive members are larger than the archive: {visible(member.name)}")
         files[name] = member
     manifest = f"MANIFEST-{scope}.sha256"
     if manifest not in files:
         raise ValueError(f"missing {manifest}")
+    if files[manifest].size > MANIFEST_LIMIT:
+        raise ValueError(f"{manifest} is larger than {MANIFEST_LIMIT} bytes")
     with stream.extractfile(files.pop(manifest)) as handle:
-        payload = handle.read()
+        payload = handle.read(MANIFEST_LIMIT + 1)
     entries = manifest_entries(payload.decode())
     if not entries or files.keys() != entries.keys():
         raise ValueError("result archive members do not match its manifest")
@@ -69,8 +176,9 @@ def result_members(stream, scope):
 def unpack_archive(archive, destination, scope):
     """Extract the packer's regular files into a fresh result folder."""
     root = Path(destination).resolve()
+    bounded_headers(archive)
     with tarfile.open(archive, "r:") as stream:
-        manifest, payload, files, _ = result_members(stream, scope)
+        manifest, payload, files, _ = result_members(stream, scope, os.path.getsize(archive))
         for name, member in files.items():
             dest = root / name
             if dest.resolve() != dest:
@@ -78,19 +186,22 @@ def unpack_archive(archive, destination, scope):
             dest.parent.mkdir(parents=True, exist_ok=True)
             with stream.extractfile(member) as source, dest.open("xb") as target:
                 shutil.copyfileobj(source, target, length=1 << 20)
+            if dest.stat().st_size != member.size:
+                raise ValueError(f"member {visible(name)} did not extract to its declared size")
         with (root / manifest).open("xb") as target:
             target.write(payload)
 
 
 def verify_tar(archive, scope, current_manifest):
+    bounded_headers(archive)
     with tarfile.open(archive, "r:") as stream:
-        _, payload, files, entries = result_members(stream, scope)
+        _, payload, files, entries = result_members(stream, scope, os.path.getsize(archive))
         if payload != Path(current_manifest).read_bytes():
             raise ValueError("the manifest changed during publication")
         for name, member in files.items():
             with stream.extractfile(member) as source:
                 if hashlib.file_digest(source, "sha256").hexdigest() != entries[name]:
-                    raise ValueError(f"archive bytes differ from the manifest for {name}")
+                    raise ValueError(f"archive bytes differ from the manifest for {visible(name)}")
 
 
 def archive_manifest(root, scope):
@@ -122,21 +233,35 @@ def package_inputs(scope, path, identity, archive_entries):
     return problems
 
 
-def require_report_archive(work, scopes):
-    """Require a verified index for the current bytes and the requested study stage."""
+def require_report_archive(work, scopes, expected_package=None, expected_seal=None):
+    """Require a verified index for the current bytes and the requested study stage, written here by
+    the scientific check, never carried by the archive, and for the package and development seal that
+    the caller recorded independently of the folder (AUD-020-SEC001)."""
     root = Path(work).resolve()
-    with (root / "science-index.json").open() as stream:
+    if not (root / INDEX).is_file():
+        raise ValueError(f"no {INDEX}: run the scientific check of science_index.py first")
+    with (root / INDEX).open() as stream:
         index = json.load(stream)
     scope = index.get("scope")
     if scope not in scopes or index.get("complete") is not True or index.get("verified") is not True:
         raise ValueError("a complete, independently verified archive for this stage is required")
     manifest, entries = archive_manifest(root, scope)
+    if any(reserved(name, scope) for name in entries):
+        raise ValueError("the archive itself lists the verification index or another role's manifest")
     if index.get("manifest_sha256") != sha256(manifest):
         raise ValueError("the archive manifest changed since verification")
+    pack = root / "pod-logs" / "PACK-IDENTITY"
+    if (not expected_package or not pack.is_file() or read_text(pack).strip() != expected_package
+            or (index.get("identity") or {}).get("pack") != expected_package):
+        raise ValueError("the folder is not from the independently recorded package (PACK-IDENTITY)")
+    if scope == "confirm":
+        seal = root / "dev-seal.json"
+        if not expected_seal or not seal.is_file() or sha256(seal) != expected_seal or index.get("seal") != expected_seal:
+            raise ValueError("the confirmation is not for the independently recorded development seal")
     for relative, digest in entries.items():
         path = root / relative
         if not path.is_file() or sha256(path) != digest:
-            raise ValueError(f"archive member changed since verification: {relative}")
+            raise ValueError(f"archive member changed since verification: {visible(relative)}")
     prefixes = ("admit-", "reference-", "null-net-", "secondary-")
     inputs = [p for p in root.iterdir() if p.suffix in (".json", ".md")
               and (p.name.startswith(prefixes) or p.name == "curve.json")]
@@ -418,21 +543,27 @@ def main():
     ap.add_argument("--b-model", default="efficientnet_b4", help="judge B's network (a rehearsal trains a smaller one)")
     a = ap.parse_args()
     w = a.work
+    out = a.out or os.path.join(w, INDEX)
     if a.unpack or a.check_transfer or a.check_tar:
         if a.archive not in ("screen", "full", "confirm", "confirm-diagnostics"):
             ap.error("archive extraction or transfer verification needs an explicit archive role")
         if a.check_tar:
             verify_tar(a.check_tar, a.archive, Path(w) / f"MANIFEST-{a.archive}.sha256")
             return
+        # Extracted or rechecked bytes are not yet scientifically verified: no earlier index survives.
+        invalidate_index(out)
         if a.unpack:
             unpack_archive(a.unpack, w, a.archive)
         _, entries = archive_manifest(w, a.archive)
         if not entries:
             raise ValueError("the result manifest is empty")
+        if any(reserved(name, a.archive) for name in entries):
+            raise ValueError("the result manifest lists a name only the verifier writes")
         for name, digest in entries.items():
             if sha256(Path(w) / name) != digest:
-                raise ValueError(f"transfer checksum differs for {name}")
+                raise ValueError(f"transfer checksum differs for {visible(name)}")
         return
+    invalidate_index(out)
     problems = []
     manifests = {}
     found = sorted(glob.glob(os.path.join(w, f"MANIFEST-{a.archive or '*'}.sha256")))
@@ -447,6 +578,8 @@ def main():
             manifest_sha = sha256(manifest)
         except (OSError, ValueError) as error:
             problems.append(f"cannot verify archive manifest: {error}")
+    if any(reserved(name, a.archive or "") for name in manifests):
+        problems.append("the archive manifest lists the verification index or another role's manifest")
     if not manifests:
         problems.append("no single MANIFEST-NAME.sha256: not one unpacked result archive")
     differs = []
@@ -534,7 +667,6 @@ def main():
                  manifest_sha256=manifest_sha,
                  manifest_differs=differs, missing=missing, failed_runs=failed, problems=problems,
                  outcomes=outcomes(w), artifacts=listed)
-    out = a.out or os.path.join(w, "science-index.json")
     with open(out + ".part", "w") as f:
         json.dump(index, f, indent=1)
     os.replace(out + ".part", out)
@@ -548,7 +680,7 @@ def main():
     for label, items in (("differ from the manifest", differs), ("missing", missing), ("failed runs", failed),
                          ("problems", problems)):
         if items:
-            print(f"{label} ({len(items)}): " + ", ".join(items[:20]) + (" ..." if len(items) > 20 else ""))
+            print(f"{label} ({len(items)}): " + ", ".join(visible(i) for i in items[:20]) + (" ..." if len(items) > 20 else ""))
     print("COMPLETE" if complete else "INCOMPLETE", flush=True)
     sys.exit(0 if complete else 1)
 
@@ -557,4 +689,4 @@ if __name__ == "__main__":
     try:
         main()
     except (OSError, ValueError, tarfile.TarError) as error:
-        sys.exit(f"Archive verification failed: {error}")
+        sys.exit(f"Archive verification failed: {visible(error)}")

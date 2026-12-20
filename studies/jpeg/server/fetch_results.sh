@@ -36,11 +36,25 @@ mkdir -p "$parent/.verified"
 # dead connection ends instead of hanging (AUD-009-BLD006).
 opts=(-i "$key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o ConnectTimeout=30
   -o ServerAliveInterval=30 -o ServerAliveCountMax=4)
-remote=$(ssh -p "$port" "${opts[@]}" "root@$ip" "cat /workspace/results-$name.tar.current")
-[ "$remote" = "$(ssh -p "$port" "${opts[@]}" "root@$ip" "cut -d' ' -f1 /workspace/results-$name.tar.sha256")" ] ||
+# What the pod writes to standard error, and names that come from the archive, reach this terminal as
+# printable ASCII only, and the acknowledgments' standard output not at all: no escape sequence of the
+# pod's can drive it (AUD-021-SEC002). pod_value checks the values it returns.
+from_pod() { "$@" 2> >(LC_ALL=C tr -cd '\11\12\40-\176' >&2); }
+printable() { printf '%s' "$1" | LC_ALL=C tr -cd '\40-\176'; }
+# A short value read from the pod: at most 256 bytes are held, and a longer reply is refused before any
+# check reads it (AUD-021-SEC003).
+pod_value() {
+  local - value
+  set +o pipefail
+  value=$(from_pod ssh -p "$port" "${opts[@]}" "root@$ip" "$1" | head -c 257)
+  [ "${#value}" -le 256 ] || { echo "the pod's reply to '$1' is longer than 256 bytes; NOT acknowledged" >&2; return 1; }
+  printf '%s\n' "$value"
+}
+remote=$(pod_value "cat /workspace/results-$name.tar.current") || exit 1
+[ "$remote" = "$(pod_value "cut -d' ' -f1 /workspace/results-$name.tar.sha256")" ] ||
   { echo "the latest archive publication has not completed; NOT acknowledged"; exit 1; }
 [[ $remote =~ ^[0-9a-f]{64}$ ]] || { echo "no archive receipt for $name on the pod; NOT acknowledged"; exit 1; }
-gen=$(ssh -p "$port" "${opts[@]}" "root@$ip" "cat /workspace/results-$name.tar.generation")
+gen=$(pod_value "cat /workspace/results-$name.tar.generation") || exit 1
 [[ "$gen" =~ ^[0-9a-f-]{36}$ || "$gen" = local ]] || { echo "no publication generation"; exit 1; }
 if [ "$remote" != "${EXPECT_ARCHIVE_SHA:-$remote}" ] || [ "$gen" != "${EXPECT_ARCHIVE_GENERATION:-$gen}" ]; then
   echo "the requested stage publication changed; retry the stage poll" >&2
@@ -59,7 +73,7 @@ dest=$(mktemp -d "$parent/$name-$(date -u +%Y%m%dT%H%MZ)-XXXXXX")
 # A download that fails its checks is removed, so that retries do not fill the disk; a checked one is
 # kept even when the acknowledgment fails (it may have reached the pod).
 trap '[ "${verified:-0}" = 1 ] || rm -rf "$dest"' EXIT
-scp -P "$port" "${opts[@]}" "root@$ip:/workspace/results-$name.tar" "root@$ip:/workspace/results-$name.tar.sha256" "$dest/"
+from_pod scp -P "$port" "${opts[@]}" "root@$ip:/workspace/results-$name.tar" "root@$ip:/workspace/results-$name.tar.sha256" "$dest/"
 [ "$(cut -d' ' -f1 "$dest/results-$name.tar.sha256")" = "$remote" ] ||
   { echo "the archive digest changed during the download"; exit 1; }
 [ "$(sha256sum "$dest/results-$name.tar" | cut -d' ' -f1)" = "$remote" ] ||
@@ -72,18 +86,15 @@ if [ "$name" = full ]; then
   # Every finished training run (it wrote results.json) must have both its best and its last weights.
   # A run that failed on the server has no results.json; its log is in the archive.
   for run in "$dest"/runs/*/; do
-    [ -f "${run}results.json" ] || { echo "note: $run did not finish (see its runs-*.log)"; continue; }
+    [ -f "${run}results.json" ] || { echo "note: $(printable "$run") did not finish (see its runs-*.log)"; continue; }
     for f in best.pt last.pt; do
-      [ -s "$run$f" ] || { echo "missing $run$f; NOT acknowledged"; exit 1; }
+      [ -s "$run$f" ] || { echo "missing $(printable "$run$f"); NOT acknowledged"; exit 1; }
     done
   done
 fi
-if [ "$name" = full ]; then
-  for record in "$dest"/runs/{B1-,B2-,C-,control-}*/results.json; do
-    [ -f "$record" ] || continue
-    (cd "$(dirname "$record")" && sha256sum --quiet -c checkpoints.sha256) || exit 1
-  done
-fi
+# The runs' checkpoint receipts are archive data: the scientific check below reads them with fixed file
+# names (science_index.check_evidence, seal.training_receipt); no tool here follows the paths they name
+# (AUD-020-SEC004).
 
 verified=1
 echo "$dest" > "$parent/.verified/$remote.part" && mv "$parent/.verified/$remote.part" "$parent/.verified/$remote"
@@ -100,7 +111,7 @@ hash=$(cut -d' ' -f1 "$dest/results-$name.tar.sha256")
 if [ -n "$instance" ] && [ "${MANIFEST_REQUIRED:-1}" = 1 ]; then
   records=${MANIFESTS:-$(cd "$(dirname "$0")/.." && pwd)/vast-manifests}
   mkdir -p "$records"
-  if ! ssh -p "$port" "${opts[@]}" "root@$ip" "python3 -I - $instance $name $hash" > "$dest/MANIFEST.info.part" <<'MANIFEST'
+  if ! from_pod ssh -p "$port" "${opts[@]}" "root@$ip" "python3 -I - $instance $name $hash" > "$dest/MANIFEST.info.part" <<'MANIFEST'
 import json, pathlib, re, sys
 instance, archive, digest = sys.argv[1:]
 root = pathlib.Path("/workspace")
@@ -128,7 +139,7 @@ if [ "$name" = confirm ]; then
   [[ "$hash" =~ ^[a-f0-9]{64}$ && "$seal" =~ ^[a-f0-9]{64}$ ]] || exit 1
   # The atomically replaced completion record is the commit point. Recheck it under the same
   # lock as the publisher when acknowledging the downloaded bytes, even on a concurrent retry.
-  ssh -p "$port" "${opts[@]}" "root@$ip" "bash -s -- $seal $hash ${gen:-}" <<'VERIFY'
+  from_pod ssh -p "$port" "${opts[@]}" "root@$ip" "bash -s -- $seal $hash ${gen:-}" > /dev/null <<'VERIFY'
 set -eu
 exec 8>> /workspace/results-confirm.publish.lock
 flock -w 30 8
@@ -140,7 +151,7 @@ flock -w 30 8
 echo "${2}${3:+ $3}" > /workspace/DOWNLOADED-confirm.part && mv /workspace/DOWNLOADED-confirm.part /workspace/DOWNLOADED-confirm
 VERIFY
 else
-  ssh -p "$port" "${opts[@]}" "root@$ip" "bash -s -- $name $hash ${gen:-}" <<'VERIFY'
+  from_pod ssh -p "$port" "${opts[@]}" "root@$ip" "bash -s -- $name $hash ${gen:-}" > /dev/null <<'VERIFY'
 set -eu
 name=$1
 exec 5>>"/workspace/status/archive-$name.lock"

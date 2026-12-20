@@ -57,15 +57,18 @@ stop_machine() {
       timeout -k 5 45 runpodctl pod stop "$RUNPOD_POD_ID" || timeout -k 5 45 runpodctl stop pod "$RUNPOD_POD_ID"
       ;;
     vast)
-      [ -n "${CONTAINER_ID:-}" ] && [ -n "${CONTAINER_API_KEY:-}" ] || return 1
-      command -v vastai > /dev/null ||
-        timeout -k 5 300 python3 -m pip install --quiet --retries 5 --timeout 60 "vastai==${VASTAI_VERSION:-1.10.0}" > /dev/null 2>&1 ||
-        timeout -k 5 300 python3 -m pip install --quiet --break-system-packages "vastai==${VASTAI_VERSION:-1.10.0}" > /dev/null 2>&1
-      # The CLI exits 0 when the provider refuses too; only its "stopping instance ID." line is an acceptance.
+      [ -n "${CONTAINER_ID:-}" ] && [ -n "${CONTAINER_API_KEY:-}" ] && [[ $CONTAINER_ID =~ ^[0-9]+$ ]] || return 1
+      # The request `vastai stop instance` makes (vastai 1.10.0: PUT /api/v0/instances/ID/ with
+      # {"state": "stopped"} and the key as a bearer token), sent with curl: nothing is installed at stop
+      # time, and the key reaches curl on its standard input, from the shell's own printf, never on a
+      # command line nor in a file (AUD-021-BLD002). Only a reply with "success": true is an acceptance, as
+      # for the CLI.
       local said
-      said=$(timeout -k 5 60 vastai stop instance "$CONTAINER_ID" --api-key "$CONTAINER_API_KEY" 2>&1)
-      echo "$said"
-      grep -qx "stopping instance $CONTAINER_ID\." <<< "$said"
+      said=$(printf 'Authorization: Bearer %s\n' "$CONTAINER_API_KEY" |
+        timeout -k 5 60 curl -sS --max-time 50 -X PUT -H @- -H 'Content-Type: application/json' \
+          --data '{"state": "stopped"}' "https://console.vast.ai/api/v0/instances/$CONTAINER_ID/" 2>&1)
+      echo "$said" | head -c 2000
+      python3 -I -c 'import json, sys; sys.exit(0 if json.loads(sys.argv[1]).get("success") is True else 1)' "$said" 2> /dev/null
       ;;
     *) return 1 ;;
   esac

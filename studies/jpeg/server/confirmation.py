@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from base import representatives
+from base import scored_photos
 from logs import jsonl_records, open_append, recover_appended_record, score_rows
 from seal import digest_of, planned_comparisons
 
@@ -25,12 +25,15 @@ class Confirmation:
         seal = (self.work / "dev-seal.json").read_bytes()
         self.seal = hashlib.sha256(seal).hexdigest()
         self.plan = [tuple(line.split("|")) for line in json.loads(seal)["plan"]]
-        self.cohorts = representatives(self.work / "census.csv", self.work / "scenes.json")
-        self.cohort = self.cohorts.get("test", {})
+        # What the jobs score (base.scored_photos): the cohort of every part and, in the test, the reported
+        # photos beside it, whose rows are expected, checked and receipted like the cohort's while no decision
+        # reads them (AUD-021-FUN011).
+        self.scored = scored_photos(self.work / "census.csv", self.work / "scenes.json")
+        self.test = self.scored.get("test", {})
         self.corpus = load(self.work / "photo-digests.json")
         self.stego = {}
         for row, _ in jsonl_records(self.work / "stego.jsonl", strict=True):
-            if row["path"] in self.cohort and row["status"] == "ok" and row.get("recovered") is True:
+            if row["path"] in self.test and row["status"] == "ok" and row.get("recovered") is True:
                 key = row["path"], row["variant"]
                 receipt = {field: row[field] for field in ("cover_sha256", "jpeg_sha256")}
                 if key in self.stego and self.stego[key] != receipt:
@@ -91,7 +94,7 @@ class Confirmation:
         expected = {}
         for variant in variants:
             bands = self.scopes[run, variant]
-            for path, row in self.cohort.items():
+            for path, row in self.test.items():
                 if None not in bands and row["band"] not in bands:
                     continue
                 expected[path, "original"] = self.corpus[path]
@@ -107,7 +110,7 @@ class Confirmation:
             if row["part"] != part:
                 continue
             key = row["path"], row["variant"]
-            census = self.cohorts.get(part, {}).get(row["path"])
+            census = self.scored.get(part, {}).get(row["path"])
             if (key not in expected or row.get("input_sha256") != expected[key]
                     or row.get("device") != census["device"] or row.get("band") != census["band"]):
                 raise ValueError(f"{diagnostic}: score input or cohort mismatch for {key}")
@@ -221,7 +224,7 @@ def check_targeted(work):
     folder = confirmation.work / "targeted"
     scores = folder / "scores.jsonl"
     confirmation.validate_rows((row for row, _ in jsonl_records(scores, strict=True)), expected, "targeted")
-    calibration = {(photo, "original"): confirmation.corpus[photo] for photo in confirmation.cohorts.get("B", {})}
+    calibration = {(photo, "original"): confirmation.corpus[photo] for photo in confirmation.scored.get("B", {})}
     confirmation.validate_rows((row for row, _ in jsonl_records(scores, strict=True)), calibration, "targeted", part="B")
     summary = load(folder / "summary.json")
     if (summary.get("source") != confirmation.seal

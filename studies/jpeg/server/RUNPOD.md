@@ -75,9 +75,13 @@ extraction.
    ssh-keygen -t ed25519 -f ~/.ssh/runpod -C runpod
    ```
 
-3. **Archive.** From the repository root, build the package using the
-   packaging prerequisites in `studies/jpeg/README.md`.
-   Rebuild it if the scripts change before the run.
+3. **Archive.** First pin the Flickr originals, because the package carries
+   the photo lists: on the computer that holds them, run
+   `flickr_originals.py --originals ORIGINALS --stage STAGE` and commit the
+   Flickr list and `source-roster.json` it updates. Then, from the repository
+   root, build the package using the packaging prerequisites in
+   `studies/jpeg/README.md`. Rebuild it if the scripts or lists change before
+   the run.
 
    ```bash
    bash studies/jpeg/server/pack.sh
@@ -98,10 +102,9 @@ extraction.
    ```
 
    Copy the Flickr originals onto the volume as well, from the computer
-   that holds the folder `flickr_originals.py --stage` filled (STAGE
-   below). The fetcher only checks these files; a missing or changed one
-   fails as `not-uploaded`. Run the tool, and commit the list and roster
-   it updates, before building the archive.
+   that holds the folder `flickr_originals.py --stage` filled in step 3
+   (STAGE below). The fetcher only checks these files; a missing or changed
+   one fails as `not-uploaded`.
 
    ```bash
    tar -C STAGE -cf - flickr | ssh -p PORT -i ~/.ssh/runpod -o IdentitiesOnly=yes root@IP 'mkdir -p /workspace/photos && tar -C /workspace/photos -xf -'

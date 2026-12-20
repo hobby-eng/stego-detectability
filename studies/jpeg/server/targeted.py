@@ -29,7 +29,8 @@ report.py (shared with evaluate.py), written to targeted/summary.json and summar
 
 Development first: the CPU stage scores half A (clean and stego) and half B (clean) and writes
 targeted/summary-dev.*; the test photos are scored only with --open-test, at the confirmation (protocol
-9.3: the test is opened once), into targeted/summary.*.
+9.3: the test is opened once), into targeted/summary.*: the cohort's and, beside them, the reported
+processed and diagnostic photos (base.scored_photos), which only the group breakdown shows.
 
   python3 -I targeted.py --work /workspace/real-stego --photos /workspace/photos --census census.csv \
       [--jobs N] [--limit N] [--open-test]
@@ -40,6 +41,7 @@ import json
 import math
 import os
 import sys
+import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import jpeglib
@@ -52,7 +54,7 @@ from logs import (  # noqa: E402
     jsonl_records, open_append, read_jsonl, read_rows, read_text, recover_appended_record, write_json,
     write_text)
 from workdone import tick  # noqa: E402
-from report import markdown, size_band, summarize  # noqa: E402
+from report import camera, markdown, size_band, summarize, trained_models  # noqa: E402
 
 TESTS = ("chi2", "beta", "rjca_q100", "rjca_blocks_q100", "rjca_q99", "rjca_blocks_q99", "r12_low", "r12_high",
          "r23_low", "mode_shift")
@@ -208,7 +210,7 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--open-test", action="store_true", help="also score the test photos (the confirmation)")
     a = ap.parse_args()
-    from base import representatives
+    from base import scored_photos
     from seal import digest_of, test_scopes
 
     if a.open_test and a.limit:
@@ -216,7 +218,9 @@ def main():
     if a.open_test and os.path.realpath(a.census) != os.path.realpath(os.path.join(a.work, "census.csv")):
         ap.error("confirmation must use the sealed census")
     allowed = test_scopes(a.work, "cpu") if a.open_test else {}
-    cohort = representatives(a.census, os.path.join(a.work, "scenes.json"))
+    # The cohort of each part and, in the test, the reported photos beside it (base.scored_photos), which the
+    # confirmation's targeted check expects; the summary shows them in its group breakdown (AUD-021-FUN011).
+    chosen = scored_photos(a.census, os.path.join(a.work, "scenes.json"))
     out_dir = os.path.join(a.work, "targeted")
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(a.work, "photo-digests.json")) as stream:
@@ -228,16 +232,15 @@ def main():
                 raise ValueError(f"{r['path']}: verified writer result identifies a different cover")
             ok.setdefault(r["path"], {})[r["variant"]] = r["jpeg_sha256"]
     census = read_rows(a.census)
-    # Camera models seen in training: make and model of the photos in the training part.
-    trained = {(r["make"], r["model"]) for r in census if part_of(r["split"], r["device"]) == "train"}
+    trained = trained_models(census)
     photos = []
     for r in census:
         part = part_of(r["split"], r["device"])
         # B sets the thresholds, A is the development comparison; the test is scored once, at the end.
         if part == "test" and not any(None in bands or r["band"] in bands for bands in allowed.values()):
             continue
-        if r["path"] in cohort.get(part, {}) and (part in ("A", "B") or (part == "test" and a.open_test)):
-            r["part"], r["seen_model"] = part, (r["make"], r["model"]) in trained
+        if r["path"] in chosen.get(part, {}) and (part in ("A", "B") or (part == "test" and a.open_test)):
+            r["part"], r["seen_model"] = part, camera(r) in trained
             photos.append(r)
     if a.limit:
         count, kept = {}, []
@@ -285,7 +288,13 @@ def main():
         from seal import recorded_plan
         recorded_plan(a.work, opening=True)
     tasks, valid = [], set()
-    for row in photos:
+    # A resumed run hashes every cached input before the pool starts: tick at the first photo and then
+    # every ten seconds while it lasts (AUD-021-FUN001).
+    ticked = None
+    for count, row in enumerate(photos, 1):
+        if ticked is None or time.monotonic() - ticked >= 10:
+            tick(count, len(photos), "targeted tests: cached inputs checked")
+            ticked = time.monotonic()
         photo = row["path"]
         inputs = planned[photo]
         for variant, (file, sha) in inputs.items():

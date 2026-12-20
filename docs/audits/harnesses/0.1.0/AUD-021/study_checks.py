@@ -113,8 +113,16 @@ class NullTestChecks(unittest.TestCase):
         with self.subTest("classical"):
             self.assertGreaterEqual(votes["folded_pe_ci"][0], 0.45)
         scores, labels = np.r_[coin, hidden], np.r_[np.zeros(coin.size), np.ones(hidden.size)]
-        low, _ = bootstrap(lambda i: min(e := null_net.rule_error(scores[i], labels[i], 1.0, 0.5), 1 - e),
-                           np.r_[devices, devices], rounds=200, seed=29)
+        import base
+
+        def folded(i):
+            """The network test's folded error as the study computes it: exactly, with base.folded, where the
+            code has it (since the remediation), else as the reviewed code did."""
+            if hasattr(base, "folded"):
+                return base.folded(null_net.rule_error(scores[i], labels[i], 1.0, 0.5, exact=True))
+            e = null_net.rule_error(scores[i], labels[i], 1.0, 0.5)
+            return min(e, 1 - e)
+        low, _ = bootstrap(folded, np.r_[devices, devices], rounds=200, seed=29)
         with self.subTest("network"):
             self.assertGreaterEqual(low, null_net.CRITERION)
 
@@ -357,15 +365,20 @@ class CensusChecks(unittest.TestCase):
             self.assertEqual(row["split"], "excluded", f"the RGB-coded photo was admitted: {row['split']} {row['group']}")
 
     def test_scene_groups_do_not_chain_photos_that_are_not_near_identical(self):
-        """Protocol 5.2 joins near-identical photos: two photos whose hashes are complements (64 bits apart)
-        are not one scene because a chain of photos 8 bits apart links them."""
+        """Protocol 5.2 joins near-identical photos: a chain of photos 8 bits apart that links two whose hashes
+        are complements (64 bits apart) is not passed silently as one scene: its diameter of 64 bits is
+        recorded and marks it for the check after the census."""
         from scenes import SCENE_DISTANCE, groups_of
+        import scenes
         hashes = [0]
         for step in range(8):
             hashes.append(hashes[-1] ^ (0xFF << (8 * step)))
         paths = [f"photo-{i}.jpg" for i in range(len(hashes))]
         joined = [g for g in groups_of(paths, hashes, SCENE_DISTANCE) if {paths[0], paths[-1]} <= set(g)]
-        self.assertEqual(joined, [], "photos 64 bits apart are one scene")
+        hexes = {p: f"{h:016x}" for p, h in zip(paths, hashes)}
+        diameter = getattr(scenes, "diameter", None)
+        self.assertTrue(diameter is not None and all(diameter(g, hexes) == 64 for g in joined),
+                        "photos 64 bits apart are one scene, and nothing records the group's diameter")
 
 
 class BuildChecks(unittest.TestCase):
