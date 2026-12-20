@@ -8,7 +8,8 @@
 //! - whether any pattern is valid (feasibility);
 //! - the minimum of the rounded left-to-right sums of the flipped costs, which is what the
 //!   coder's dynamic program minimises (its cost domain), with the costs as given and with the
-//!   costs multiplied by the power of two the coder documents for its overflow retry;
+//!   costs multiplied by the power of two the coder documents for costs whose absolute values
+//!   sum past `f64::MAX` (after the audit: up front, no longer as a retry after `Infeasible`);
 //! - the minimum of the exact sums, to measure the gap between the coder's domain and the true
 //!   optimum.
 
@@ -39,7 +40,7 @@ impl BinaryCase {
     #[must_use]
     pub fn render(&self) -> String {
         format!(
-            "binary_embed(&{:?}, &{}, &{:?}, &{:?}, {}, {})",
+            "binary_embed(&{:?}, &{}, &{:?}, &{:?}, Code::new({}, {})?)",
             self.cover,
             render_costs(&self.costs),
             self.message,
@@ -224,14 +225,20 @@ pub fn compare(case: &BinaryCase) -> BinaryOutcome {
     let abs_rounded: f64 = finite.iter().map(|c| c.abs()).fold(0.0, |a, c| a + c);
     let overflow_regime = Exact::sum(finite.iter().map(|c| c.abs()))
         .is_some_and(|total| total > Exact::sum([f64::MAX]).unwrap_or_default());
+    // The coder divides every cost by the power of two whenever the finite costs' absolute
+    // values sum past f64::MAX (AUD-020-API005's fix), and works on the costs as given otherwise.
     let domain = if !feasible || m == 0 {
         Domain::None
-    } else if minima.iter().all(|g| g.rounded.is_finite()) {
-        Domain::Given
-    } else if abs_rounded.is_finite() || !minima.iter().all(|g| g.rescaled.is_finite()) {
-        Domain::RefusedByDesign
-    } else {
+    } else if abs_rounded.is_finite() {
+        if minima.iter().all(|g| g.rounded.is_finite()) {
+            Domain::Given
+        } else {
+            Domain::RefusedByDesign
+        }
+    } else if minima.iter().all(|g| g.rescaled.is_finite()) {
         Domain::Rescaled
+    } else {
+        Domain::RefusedByDesign
     };
     let mut outcome = BinaryOutcome {
         class: Class::Agree,
@@ -243,14 +250,15 @@ pub fn compare(case: &BinaryCase) -> BinaryOutcome {
         relative_gap: None,
         overflow_regime,
     };
-    let result = stc::binary_embed(
-        &case.cover,
-        &case.costs,
-        &case.message,
-        &case.generators,
-        case.height,
-        case.segment,
-    );
+    let result = stc::Code::new(case.height, case.segment).and_then(|code| {
+        stc::binary_embed(
+            &case.cover,
+            &case.costs,
+            &case.message,
+            &case.generators,
+            code,
+        )
+    });
     match result {
         Ok(stego) => judge_vector(case, &matrix, &groups, &minima, &stego, &mut outcome),
         Err(StcError::Infeasible) if !feasible => {}
@@ -298,13 +306,9 @@ fn judge_vector(
         return;
     }
     // The coder's own reader must agree with the matrix.
-    match stc::binary_extract(
-        stego,
-        case.message.len(),
-        &case.generators,
-        case.height,
-        case.segment,
-    ) {
+    match stc::Code::new(case.height, case.segment)
+        .and_then(|code| stc::binary_extract(stego, case.message.len(), &case.generators, code))
+    {
         Ok(read) if read == case.message => {}
         other => {
             outcome.class = Class::Mismatch("binary-extract-disagrees");

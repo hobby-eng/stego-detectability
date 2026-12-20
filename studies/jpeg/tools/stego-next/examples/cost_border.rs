@@ -1,6 +1,6 @@
 //! How much a 512x512 tile's J-UNIWARD costs differ from the same coefficients' costs in the whole
-//! photo (the tile has mirrored borders, the photo has real neighbours). Research check for
-//! tmp/stego-gpu; public photos only.
+//! photo (the tile has mirrored borders, the photo has real neighbours): a research check of
+//! tile-wise cost maps; public photos only.
 //!
 //! cost_border FULL.bin ROWS COLS QT.bin ROW COL
 //! FULL.bin: int16 LE quantized Y coefficients, (ROWS, COLS, 8, 8) C order; QT.bin: 64 int16.
@@ -8,46 +8,35 @@
 //! of coefficients whose cost differs by more than 5%.
 
 use std::error::Error;
-use std::fs;
+use std::path::Path;
+use std::process::ExitCode;
 
 use stego_next::juniward::distortions;
 use stego_next::model::{BLOCK, DctPlane};
 
-fn read_i16(path: &str) -> Result<Vec<i16>, Box<dyn Error>> {
-    let bytes = fs::read(path)?;
-    let (values, extra) = bytes.as_chunks::<2>();
-    if !extra.is_empty() {
-        return Err("input ends with an incomplete int16 value".into());
-    }
-    Ok(values
-        .iter()
-        .map(|pair| i16::from_le_bytes([pair[0], pair[1]]))
-        .collect())
+mod support {
+    pub mod args;
+    pub mod input;
+    pub mod plane;
+    pub mod raw;
 }
 
-fn main() -> Result<(), Box<dyn Error>> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+use support::args::{arguments, exit, parse};
+use support::plane::read_plane;
+
+fn main() -> ExitCode {
+    exit("cost_border", run())
+}
+
+fn run() -> Result<(), Box<dyn Error>> {
+    let args = arguments();
     let [full, rows, cols, qt, row, col] = args.as_slice() else {
         return Err("usage: cost_border FULL.bin ROWS COLS QT.bin ROW COL".into());
     };
-    let (rows, cols, row, col): (usize, usize, usize, usize) =
-        (rows.parse()?, cols.parse()?, row.parse()?, col.parse()?);
-    let coefficients = read_i16(full)?;
-    let table = read_i16(qt)?;
-    if table.len() != BLOCK {
-        return Err("expected exactly 64 quantization values".into());
-    }
-    let mut quant = [0_u16; BLOCK];
-    for (step, value) in quant.iter_mut().zip(table) {
-        *step = u16::try_from(value)?;
-    }
-    let photo = DctPlane {
-        blocks_wide: cols,
-        blocks_high: rows,
-        coefficients,
-        quant,
-    };
-    photo.validate().map_err(|e| format!("{e:?}"))?;
+    let (rows, cols): (usize, usize) = (parse("ROWS", rows)?, parse("COLS", cols)?);
+    let (row, col): (usize, usize) = (parse("ROW", row)?, parse("COL", col)?);
+    let photo = read_plane("FULL.bin", Path::new(full), rows, cols, Path::new(qt))?;
+    let quant = photo.quant;
     let side = 64;
     // The crop must lie inside the photo row by row; a linear index alone would wrap a too-wide crop
     // into the next block row.

@@ -1,6 +1,6 @@
 //! Binary STC embedding efficiency on the constant profile against the bound α / h⁻¹(α).
 
-use stego_next::stc::{HEIGHT, SEGMENT_BITS, binary_embed, columns};
+use stego_next::stc::{Code, HEIGHT, SEGMENT_BITS, binary_embed, columns};
 
 fn entropy(p: f64) -> f64 {
     -p * p.log2() - (1.0 - p) * (1.0 - p).log2()
@@ -30,19 +30,14 @@ fn main() -> Result<(), stego_next::stc::StcError> {
     let n = 100_000;
     println!("segment  alpha  efficiency  bound  loss");
     for segment in [SEGMENT_BITS, usize::MAX] {
+        let code = Code::new(HEIGHT, segment)?;
         for alpha in [0.5, 0.25, 0.1, 0.05] {
             let m = (alpha * n as f64) as usize;
             let cover: Vec<u8> = (0..n).map(|_| bit()).collect();
             let message: Vec<u8> = (0..m).map(|_| bit()).collect();
             let costs = vec![1.0; n];
-            let Ok(stego) = binary_embed(
-                &cover,
-                &costs,
-                &message,
-                &columns(n, HEIGHT, 1)?,
-                HEIGHT,
-                segment,
-            ) else {
+            let Ok(stego) = binary_embed(&cover, &costs, &message, &columns(n, HEIGHT, 1)?, code)
+            else {
                 println!("failed");
                 continue;
             };

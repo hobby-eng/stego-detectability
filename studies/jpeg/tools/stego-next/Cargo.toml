@@ -3,7 +3,7 @@ name = "stego-next"
 version = "0.1.0"
 edition = "2024"
 publish = false
-description = "Research crate: ternary STC and JPEG cost models (J-UNIWARD, J-MiPOD) for MnemoCode's next JPEG profile."
+description = "Research crate for MnemoCode's next JPEG profile: binary and ternary STC, the wet-paper hidden record, the change policy, JPEG cost models (J-UNIWARD, J-MiPOD, J-CRFW, UERD) and the study's helper programs (photo_costs, sca_dctr)."
 license-file = "LICENSING.md"
 
 [dependencies]

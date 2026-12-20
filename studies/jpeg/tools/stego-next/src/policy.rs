@@ -86,4 +86,81 @@ mod tests {
         assert_eq!(one(5, AC_LIMIT, ZeroRule::Unrestricted), Permitted::Minus);
         assert_eq!(one(5, -AC_LIMIT, ZeroRule::Unrestricted), Permitted::Plus);
     }
+
+    /// `permitted` on a two-block plane, by hand from the documented rule: the DC of either
+    /// block never changes; zeros on the off-diagonal modes (1, 2), (2, 1) and (3, 0) of
+    /// `u + v = 3` are kept from `from = 3` but not from 4, on (3, 3) of the second block from
+    /// either; at ±AC_LIMIT only the inward change is permitted, and a value beyond it none.
+    #[test]
+    fn permitted_follows_the_documented_rule_on_a_plane() {
+        use Permitted::{Both, Minus, None, Plus};
+        let mut plane = DctPlane {
+            blocks_wide: 2,
+            blocks_high: 1,
+            coefficients: vec![7; 2 * BLOCK],
+            quant: [1; BLOCK],
+        };
+        let table: [(usize, i16, [Permitted; 4]); 17] = [
+            (0, 5, [None, None, None, None]),
+            (1, 0, [Both, None, Both, Both]),
+            (9, 0, [Both, None, Both, Both]),
+            (10, 0, [Both, None, None, Both]),
+            (17, 0, [Both, None, None, Both]),
+            (24, 0, [Both, None, None, Both]),
+            (12, 1, [Both, None, Both, Both]),
+            (33, -1, [Both, None, Both, Both]),
+            (40, 2, [Both, Both, Both, Both]),
+            (62, AC_LIMIT, [Minus, Minus, Minus, Minus]),
+            (63, -AC_LIMIT, [Plus, Plus, Plus, Plus]),
+            (61, AC_LIMIT + 1, [None, None, None, None]),
+            (60, -AC_LIMIT - 1, [None, None, None, None]),
+            (64, 0, [None, None, None, None]),
+            (64 + 27, 0, [Both, None, None, None]),
+            (64 + 16, 0, [Both, None, Both, Both]),
+            (64 + 5, 3, [Both, Both, Both, Both]),
+        ];
+        for &(position, value, _) in &table {
+            plane.coefficients[position] = value;
+        }
+        let positions: Vec<usize> = table.iter().map(|&(position, _, _)| position).collect();
+        let rules = [
+            ZeroRule::Unrestricted,
+            ZeroRule::NoZeros,
+            ZeroRule::HighFrequencyZeros { from: 3 },
+            ZeroRule::HighFrequencyZeros { from: 4 },
+        ];
+        for (r, rule) in rules.into_iter().enumerate() {
+            let expected: Vec<Permitted> = table.iter().map(|row| row.2[r]).collect();
+            assert_eq!(
+                permitted(&plane, &positions, rule),
+                Ok(expected),
+                "{rule:?}"
+            );
+        }
+    }
+
+    /// A position outside the plane and an invalid plane are refused.
+    #[test]
+    fn positions_outside_the_plane_are_refused() {
+        let mut plane = DctPlane {
+            blocks_wide: 1,
+            blocks_high: 1,
+            coefficients: vec![2; BLOCK],
+            quant: [1; BLOCK],
+        };
+        let rule = ZeroRule::Unrestricted;
+        assert_eq!(
+            permitted(&plane, &[BLOCK], rule),
+            Err(CostError::Permission)
+        );
+        assert_eq!(
+            permitted(&plane, &[1, usize::MAX], rule),
+            Err(CostError::Permission)
+        );
+        assert_eq!(permitted(&plane, &[], rule), Ok(vec![]));
+        plane.quant[0] = 0;
+        assert_eq!(permitted(&plane, &[1], rule), Err(CostError::Quantization));
+        plane.coefficients.pop();
+        assert_eq!(permitted(&plane, &[1], rule), Err(CostError::Shape));
+    }
 }

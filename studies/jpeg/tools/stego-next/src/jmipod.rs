@@ -61,8 +61,10 @@ impl CostModel for JMiPod {
 /// of at most `max(1 bit, 1e-6 · payload_bits)`.
 /// Zero payload returns `lambda = 0` and the finite-cost floor `beta = 1e-300`
 /// for `Both`. Empty capacity, invalid/non-finite payloads and payloads at or above
-/// ternary capacity return [`CostError::Payload`]. One-direction policies return
-/// [`CostError::Unsupported`]; invalid dimensions and positions use the shared errors.
+/// ternary capacity return [`CostError::Payload`]; a payload search that does not converge
+/// returns [`CostError::Computation`]. One-direction policies and more than `u32::MAX`
+/// positions return [`CostError::Unsupported`]; invalid dimensions and positions use the
+/// shared errors.
 ///
 /// Additional memory is about 16 bytes per position (plus 4 when the positions are not
 /// ascending) plus bounded tile buffers.

@@ -4,8 +4,36 @@
 use crate::verbatim::{bit_end, eliminate, segment_spans};
 use stego_next::model::{BLOCK, CostError, DctPlane, Permitted};
 use stego_next::policy::{AC_LIMIT, ZeroRule, permitted};
-use stego_next::stc::{StcError, binary_embed, binary_extract, columns, lsb, second_bit};
-use stego_next::wetpaper::{magnitude_bit, pack, solve, syndrome};
+use stego_next::stc::{Code, StcError, columns, lsb, second_bit};
+use stego_next::wetpaper::{WetPaperError, magnitude_bit, pack, solve, syndrome};
+
+/// `stc::binary_embed` with the code's height and segment as separate arguments, as these
+/// harnesses were written: since AUD-021-API006's fix the crate takes one `Code`, whose
+/// constructor refuses a height outside 1 to 16 or a zero segment with the same input error.
+fn binary_embed(
+    cover: &[u8],
+    costs: &[f64],
+    message: &[u8],
+    generators: &[u32],
+    height: usize,
+    segment: usize,
+) -> Result<Vec<u8>, StcError> {
+    Code::new(height, segment)
+        .and_then(|code| stego_next::stc::binary_embed(cover, costs, message, generators, code))
+}
+
+/// `stc::binary_extract` with the code's height and segment as separate arguments (see
+/// [`binary_embed`]).
+fn binary_extract(
+    stego: &[u8],
+    length: usize,
+    generators: &[u32],
+    height: usize,
+    segment: usize,
+) -> Result<Vec<u8>, StcError> {
+    Code::new(height, segment)
+        .and_then(|code| stego_next::stc::binary_extract(stego, length, generators, code))
+}
 
 /// The message bit owning column `j` of `n` when `m ≥ 1` bits share them, written from the
 /// documented ranges `⌊kn/m⌋ … ⌊(k+1)n/m⌋ − 1` as the largest `k` with `k·n < (j+1)·m`.
@@ -470,7 +498,7 @@ fn pack_places_every_bit() {
     let message: [u8; L] = kani::any();
     let result = pack(&message);
     if message.iter().any(|&b| b > 1) {
-        assert_eq!(result, Err(StcError::Input));
+        assert_eq!(result, Err(WetPaperError::Input));
         return;
     }
     assert!(result.is_ok(), "valid message refused");
@@ -545,7 +573,8 @@ fn wet_paper_elimination_is_exact_for_5_by_3() {
 
 /// Through the public API with the keyed columns: for every key, every 3 positions (free sites)
 /// and every right-hand side of up to 3 bits, `wetpaper::solve` answers exactly when some
-/// assignment of the free bits gives the target syndrome, and its answer does.
+/// assignment of the free bits gives the target syndrome, and its answer does. Since
+/// AUD-020-API009's fix a position given twice is an input error instead.
 #[kani::proof]
 #[kani::unwind(5)]
 #[kani::solver(kissat)]
@@ -557,9 +586,18 @@ fn wet_paper_solve_answers_exactly_the_solvable_systems() {
     let target = vec![kani::any::<u64>() & ((1 << bits) - 1)];
     let answer = solve(&positions, key, bits, &target, &mut || 0);
     let reads = |x: &[u8]| syndrome(positions.iter().copied().zip(x.iter().copied()), key, bits);
+    let repeated = positions[0] == positions[1]
+        || positions[0] == positions[2]
+        || positions[1] == positions[2];
+    assert_eq!(
+        answer.is_err(),
+        repeated,
+        "repeated positions are refused, others are not"
+    );
     match answer {
-        Some(x) => assert_eq!(reads(&x), Ok(target)),
-        None => {
+        Err(error) => assert_eq!(error, WetPaperError::Input),
+        Ok(Some(x)) => assert_eq!(reads(&x), Ok(target)),
+        Ok(None) => {
             let z: [u8; F] = kani::any();
             kani::assume(z.iter().all(|&b| b <= 1));
             assert_ne!(reads(&z), Ok(target));

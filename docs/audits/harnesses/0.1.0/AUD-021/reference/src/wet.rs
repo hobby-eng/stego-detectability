@@ -10,7 +10,8 @@
 //! the system is solvable, that the answer satisfies it and leaves every wet site alone, that it
 //! draws one coin per variable outside the pivots (`f − rank`), and, on small systems, that the
 //! map from coins to solutions is a bijection onto all `2^(f − rank)` solutions, which makes the
-//! solution uniform when the coins are.
+//! solution uniform when the coins are. After the audit (AUD-020-API009) `solve` returns a
+//! `Result`, and a free position given twice is an input error, which the reference expects.
 
 use crate::Class;
 use crate::gf2::{self, Bits};
@@ -146,7 +147,22 @@ pub fn compare(case: &WetCase) -> WetOutcome {
         state: case.coins,
         drawn: 0,
     };
-    let answer = wetpaper::solve(&positions, case.key, k, &target, &mut || coins.draw());
+    let repeated = positions
+        .iter()
+        .enumerate()
+        .any(|(i, p)| positions[..i].contains(p));
+    let answer = match wetpaper::solve(&positions, case.key, k, &target, &mut || coins.draw()) {
+        Err(wetpaper::WetPaperError::Input) if repeated => return outcome,
+        Err(error) => {
+            fail(&mut outcome, "wet-unexpected-error", format!("{error:?}"));
+            return outcome;
+        }
+        Ok(_) if repeated => {
+            fail(&mut outcome, "wet-accepts-repeated-position", String::new());
+            return outcome;
+        }
+        Ok(answer) => answer,
+    };
     let Some(x) = answer else {
         if feasible {
             fail(
@@ -216,7 +232,7 @@ fn bijection(
             next += 1;
             bit
         };
-        let Some(x) = wetpaper::solve(positions, key, k, target, &mut coins) else {
+        let Ok(Some(x)) = wetpaper::solve(positions, key, k, target, &mut coins) else {
             return Err(format!("assignment {assignment} refused"));
         };
         let sum = combine(columns, x.iter().copied().enumerate(), k);

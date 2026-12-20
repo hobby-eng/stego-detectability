@@ -1,0 +1,21 @@
+# Tokens of the inputs the target `input_parsers` reads, for libFuzzer's -dict option: the NPY
+# format's magic, versions and header keys and values (NumPy's format specification), and a
+# window corner line.
+npy_magic="\x93NUMPY"
+npy_version_1="\x01\x00"
+npy_version_2="\x02\x00"
+npy_version_3="\x03\x00"
+key_descr="'descr'"
+value_int16="'<i2'"
+key_fortran_order="'fortran_order'"
+value_false="False"
+value_true="True"
+key_shape="'shape'"
+shape_table="(8, 8)"
+shape_tile="(64, 64, 8, 8)"
+dict_open="{"
+dict_close="}"
+separator_colon=": "
+separator_comma=", "
+header_end=" \x0a"
+corner_line="0 0\x0a"

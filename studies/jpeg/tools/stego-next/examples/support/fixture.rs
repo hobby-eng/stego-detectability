@@ -105,15 +105,19 @@ mod tests {
 
     #[test]
     fn spread_positions_do_not_overflow() -> Res<()> {
-        // 1041 × 1 blocks: i · len exceeds u32::MAX, which wrapped on 32-bit targets.
+        // 1041 × 1 blocks: i · len exceeds u32::MAX, which wrapped on 32-bit targets. The
+        // expected values are computed in 128 bits too, so that the test runs on such a target.
         let len = 1041 * 64;
         assert_eq!(spread(len - 1, len, len)?, len - 1);
-        assert_eq!(spread(65_000, len, 66_000)?, 65_000 * len / 66_000);
+        let expected = 65_000_u128 * len as u128 / 66_000;
+        assert_eq!(spread(65_000, len, 66_000)? as u128, expected);
+        assert_eq!(expected, 65_614);
         assert_eq!(
             spread(usize::MAX - 1, usize::MAX, usize::MAX)?,
             usize::MAX - 1
         );
         assert!(spread(3, 10, 3).is_err());
+        assert!(spread(0, 10, 0).is_err());
         Ok(())
     }
 }

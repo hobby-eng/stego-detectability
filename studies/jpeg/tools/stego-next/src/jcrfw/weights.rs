@@ -12,35 +12,15 @@
 //!   in the IJG quality estimated from the table and clamp to `0..=16` (our choice).
 
 use crate::jmipod::sampling::{BlockRect, Dct, SIDE, TILE_BLOCKS};
+use crate::juniward::{LOW, TAPS, high_pass, reflect};
 use crate::model::{BLOCK, DctPlane};
 
-const TAPS: usize = 16;
 /// S-UNIWARD's stabilizing constant in the spatial domain.
 const SIGMA: f64 = 1.0;
 /// Pixels of context per side: residuals need 15, their impact another 15.
 pub(crate) const HALO: usize = 32;
 /// Weight of the heavy (last zigzag) modes.
 pub(crate) const HEAVY: f64 = 5.0;
-
-/// Daubechies-8 decomposition low-pass filter (the same constants as `juniward.rs`).
-const LOW: [f64; TAPS] = [
-    -0.000_117_476_784_124_769_53,
-    0.000_675_449_406_450_569_3,
-    -0.000_391_740_373_376_947_05,
-    -0.004_870_352_993_451_574,
-    0.008_746_094_047_405_777,
-    0.013_981_027_917_398_282,
-    -0.044_088_253_930_794_755,
-    -0.017_369_301_001_807_547,
-    0.128_747_426_620_478_47,
-    0.000_472_484_573_913_282_8,
-    -0.284_015_542_961_546_9,
-    -0.015_829_105_256_349_306,
-    0.585_354_683_654_206_7,
-    0.675_630_736_297_289_8,
-    0.312_871_590_914_299_95,
-    0.054_415_842_243_104_01,
-];
 
 /// JPEG zigzag order: natural index (`u * 8 + v`) of the k-th zigzag mode.
 const ZIGZAG: [usize; BLOCK] = [
@@ -96,17 +76,6 @@ pub(crate) fn mode_weights(heavy: usize) -> [f64; BLOCK] {
         weights[mode] = HEAVY;
     }
     weights
-}
-
-/// Half-sample symmetric reflection of a coordinate into `0..len`.
-fn reflect(coordinate: isize, len: usize) -> usize {
-    let period = 2 * len as isize;
-    let value = coordinate.rem_euclid(period);
-    if value < len as isize {
-        value as usize
-    } else {
-        (period - 1 - value) as usize
-    }
 }
 
 /// S-UNIWARD block weights for the blocks marked in `needed` (block index order); other entries
@@ -197,8 +166,7 @@ fn correlate(
 /// reference code's `conv2`; checked against conseal), and the cost of a pixel sums
 /// `|K| / (σ + |W|)` over every residual it touches, including those in the reflected margin.
 pub(crate) fn window_costs(pixels: &[f64], columns: usize, rows: usize) -> Vec<f64> {
-    let high: [f64; TAPS] =
-        std::array::from_fn(|i| LOW[TAPS - 1 - i] * if i % 2 == 0 { -1.0 } else { 1.0 });
+    let high = high_pass();
     let reverse = |f: &[f64; TAPS]| -> [f64; TAPS] { std::array::from_fn(|i| f[TAPS - 1 - i]) };
     let (width, height) = (columns - 2 * HALO, rows - 2 * HALO);
     let mut cost = vec![0.0; width * height];

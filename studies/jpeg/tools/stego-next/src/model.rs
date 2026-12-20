@@ -96,12 +96,14 @@ pub enum CostError {
     /// `permitted` does not have one entry per position, or a position is out of range or
     /// repeated.
     Permission,
-    /// The payload cannot be carried by the permitted coefficients.
+    /// The payload is not finite, is negative, or is not below the ternary capacity of the
+    /// permitted coefficients.
     Payload,
-    /// The model got a coefficient it does not support, such as one permitted direction
-    /// where the model needs both.
+    /// The model got input it does not support: one permitted direction where the model needs
+    /// both, or more positions than it can index (J-MiPOD and J-CRFW: more than `u32::MAX`).
     Unsupported,
-    /// The model could not compute finite costs with its required accuracy.
+    /// The model's solver did not reach finite costs with its required accuracy, for a payload
+    /// the permitted coefficients can carry.
     Computation,
 }
 
@@ -119,3 +121,24 @@ impl fmt::Display for CostError {
 }
 
 impl std::error::Error for CostError {}
+
+/// The synthetic plane of the cost models' known answers from conseal: 4 × 3 blocks whose
+/// coefficients differ from block to block (block energies 1,256 to 2,382), DC values from −20
+/// to 20 and a quantization table with `q01 = 2` and `q10 = 4`.
+#[cfg(test)]
+pub(crate) fn conseal_plane() -> DctPlane {
+    let coefficient = |i: usize| {
+        let (block, mode) = (i / BLOCK, i % BLOCK);
+        if mode == 0 {
+            ((block * 23) % 41) as i16 - 20
+        } else {
+            (((mode * 37 + block * 11) * (block + 3)) % 13) as i16 - 6
+        }
+    };
+    DctPlane {
+        blocks_wide: 4,
+        blocks_high: 3,
+        coefficients: (0..12 * BLOCK).map(coefficient).collect(),
+        quant: std::array::from_fn(|m| (1 + (m % 8 + m / 8) / 2 + m % 5) as u16),
+    }
+}

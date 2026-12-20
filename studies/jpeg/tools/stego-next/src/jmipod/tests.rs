@@ -128,7 +128,7 @@ fn malformed_planes_positions_and_policies_are_refused() {
         change_probabilities(&wrong, &[1], &[Permitted::Both], 0.1).unwrap_err(),
         CostError::Shape
     );
-    // blocks fits in usize but blocks · 64 does not: the shared validator alone would wrap.
+    // blocks fits in usize but blocks · 64 does not: the validator refuses it, never wrapping.
     let wrapped = DctPlane {
         blocks_wide: usize::MAX / 64 + 1,
         blocks_high: 1,
@@ -186,6 +186,18 @@ fn payload_validation_counts_only_both_positions() {
         .unwrap();
     assert_eq!(costs.plus, [probability::RHO_MAX, f64::INFINITY]);
     assert_eq!(costs.plus, costs.minus);
+}
+
+/// More positions than the `u32` sorting permutation indexes are an unsupported input, not a
+/// shape or payload error (the path cannot be reached with real memory, so the bound is checked
+/// on its own).
+#[test]
+fn more_positions_than_u32_indexes_are_unsupported() {
+    assert_eq!(sampling::index_count(0), Ok(0));
+    assert_eq!(sampling::index_count(u32::MAX as usize), Ok(u32::MAX));
+    if let Some(beyond) = (u32::MAX as usize).checked_add(1) {
+        assert_eq!(sampling::index_count(beyond), Err(CostError::Unsupported));
+    }
 }
 
 #[test]

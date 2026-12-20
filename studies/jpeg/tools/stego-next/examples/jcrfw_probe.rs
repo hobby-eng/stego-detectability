@@ -1,20 +1,25 @@
 //! Public-data numerical/benchmark harness for the independent J-CRFW model.
 //! Input: a raw DCT fixture (`support/fixture.rs`): u64 LE block width/height, 64 u16 LE
 //! quantizers, block-major i16 LE DCTs.
-use std::{env, error::Error, fs::File, io::BufReader, time::Instant};
+use std::{error::Error, fs::File, io::BufReader, path::Path, process::ExitCode, time::Instant};
 use stego_next::{
     jcrfw::{FrequencyProfile, JCrfw},
     model::{DctPlane, Permitted},
 };
 
 mod support {
+    pub mod args;
     pub mod fixture;
 }
+use support::args::{arguments, exit, parse};
 use support::fixture::{read_fixture, spread};
 
 type Failure = Box<dyn Error>;
-fn read_plane(path: &str) -> Result<DctPlane, Failure> {
-    let fixture = read_fixture(&mut BufReader::new(File::open(path)?))?;
+fn read_plane(path: &Path) -> Result<DctPlane, Failure> {
+    let fixture = File::open(path)
+        .map_err(Failure::from)
+        .and_then(|file| read_fixture(&mut BufReader::new(file)))
+        .map_err(|error| format!("coefficients.bin {}: {error}", path.display()))?;
     Ok(DctPlane {
         blocks_wide: fixture.blocks_wide,
         blocks_high: fixture.blocks_high,
@@ -22,27 +27,31 @@ fn read_plane(path: &str) -> Result<DctPlane, Failure> {
         quant: fixture.quant,
     })
 }
-fn main() -> Result<(), Failure> {
-    let args: Vec<_> = env::args().skip(1).collect();
-    if args.len() != 4 {
+fn main() -> ExitCode {
+    exit("jcrfw_probe", run())
+}
+
+fn run() -> Result<(), Failure> {
+    let args = arguments();
+    let [input, profile, rate, selection] = args.as_slice() else {
         return Err(
             "usage: jcrfw_probe coefficients.bin auto|75|95|uniform bpnzAC positions|all".into(),
         );
-    }
-    let plane = read_plane(&args[0])?;
-    let profile = match args[1].as_str() {
+    };
+    let plane = read_plane(Path::new(input))?;
+    let profile = match parse::<String>("profile", profile)?.as_str() {
         "75" => FrequencyProfile::Paper75,
         "95" => FrequencyProfile::Paper95,
         "uniform" => FrequencyProfile::Uniform,
         "auto" => FrequencyProfile::Auto,
-        _ => return Err("unknown profile".into()),
+        other => return Err(format!("unknown profile {other:?}").into()),
     };
-    let rate: f64 = args[2].parse()?;
+    let rate: f64 = parse("bpnzAC", rate)?;
     let eligible = plane.coefficients.len() / 64 * 63;
-    let count = if args[3] == "all" {
+    let count = if selection == "all" {
         eligible
     } else {
-        args[3].parse::<usize>()?.min(eligible)
+        parse::<usize>("positions", selection)?.min(eligible)
     };
     if count == 0 {
         return Err("empty selection".into());

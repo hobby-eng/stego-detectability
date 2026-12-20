@@ -1,36 +1,45 @@
+//! Raw little-endian value files, read whole.
+
 use std::error::Error;
 
 type Res<T> = Result<T, Box<dyn Error>>;
 
-pub const WINDOW: usize = 512;
-
+/// The values of `bytes`, `WIDTH` bytes each, decoded by `decode`. Bytes that do not make a
+/// whole last value are an error; the output is reserved fallibly.
 pub fn values<const WIDTH: usize, T>(
     bytes: &[u8],
     decode: impl Fn([u8; WIDTH]) -> T,
 ) -> Res<Vec<T>> {
     let (complete, extra) = bytes.as_chunks::<WIDTH>();
     if !extra.is_empty() {
-        return Err("input ends with an incomplete value".into());
+        return Err(format!(
+            "{} bytes do not make whole {WIDTH}-byte values",
+            bytes.len()
+        )
+        .into());
     }
-    Ok(complete.iter().copied().map(decode).collect())
+    let mut out = Vec::new();
+    out.try_reserve_exact(complete.len())?;
+    out.extend(complete.iter().copied().map(decode));
+    Ok(out)
 }
 
-/// Reads the windows' corners (blocks) and checks that each lies inside the photo: pixel offsets.
-pub fn window_corners(text: &str, h: usize, w: usize) -> Res<Vec<(usize, usize)>> {
-    let mut places = Vec::new();
-    if h < WINDOW || w < WINDOW {
-        return Err("image smaller than a window".into());
-    }
-    for line in text.lines().filter(|line| !line.trim().is_empty()) {
-        let mut it = line.split_whitespace();
-        let (r, c): (usize, usize) = (
-            it.next().ok_or("corner")?.parse()?,
-            it.next().ok_or("corner")?.parse()?,
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn whole_values_decode_and_a_partial_one_is_refused() {
+        assert_eq!(
+            values(&[1, 0, 0xfe, 0xff], i16::from_le_bytes).unwrap(),
+            [1, -2]
         );
-        if it.next().is_some() || r > (h - WINDOW) / 8 || c > (w - WINDOW) / 8 {
-            return Err(format!("window at ({r}, {c}) outside the photo").into());
-        }
-        places.push((r * 8, c * 8));
+        assert_eq!(
+            values(&[1, 0, 2], i16::from_le_bytes)
+                .unwrap_err()
+                .to_string(),
+            "3 bytes do not make whole 2-byte values"
+        );
+        assert!(values(&[], f64::from_le_bytes).unwrap().is_empty());
     }
-    Ok(places)
 }

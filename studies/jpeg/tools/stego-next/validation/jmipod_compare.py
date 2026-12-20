@@ -3,6 +3,12 @@
 Run with the hash-pinned oracle environment. Reference source is never read.
 The supervisor admits bounded image jobs and samples whole-machine memory
 every five seconds. Generated fixtures, maps and results stay in target.
+
+The campaign's identity binds the probe binary to the sources Cargo built it
+from (its dep-info file): a probe older than any of them is refused, and a
+resumed campaign must list exactly the same sources with the same digests.
+Each case has an attempt limit and a wall-clock limit; a case that exceeds
+either is recorded as failed with its reason.
 """
 
 import argparse
@@ -22,6 +28,14 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT = ROOT / "target/jmipod-comparison"
+DEFAULT_PROBE = ROOT / "target/release/examples/jmipod_probe"
+# A case stopped for resource recovery starts again at most this often in all.
+DEFAULT_ATTEMPTS = 3
+# Wall-clock seconds of one attempt of a case, its probe runs included.
+DEFAULT_CASE_SECONDS = 4 * 3600
+# Files the campaign depends on besides the probe's own sources.
+CAMPAIGN_FILES = ("Cargo.toml", "Cargo.lock", "validation/public-cases.json",
+                  "validation/requirements-jmipod.txt")
 FI_SCALE = 20.0  # TIFS Eq. (27) normalizes the oracle's integer kernel by 20.
 RATES = (0.05, 0.4)
 LEGACY_CONTROLLER = (
@@ -131,7 +145,8 @@ def oracle_versions():
             for name in ("conseal", "jpeglib", "numpy", "scipy")}
 
 
-def cache_context(fixture_digest, case, positions, rate=None, payload=None):
+def cache_context(fixture_digest, case, positions, rate=None, payload=None,
+                  probe=DEFAULT_PROBE):
     context = {
         "schema": 1, "fixture_sha256": fixture_digest,
         "public_image_sha256": case["sha256"], "positions": positions,
@@ -141,9 +156,7 @@ def cache_context(fixture_digest, case, positions, rate=None, payload=None):
     if rate is not None:
         context.update({
             "calculation_contract": calculation_contract(),
-            "driver_sha256": sha256(
-                ROOT / "target/release/examples/jmipod_probe"
-            ),
+            "driver_sha256": sha256(probe),
             "policy": "Both including DC", "rate": rate,
             "payload_bits": payload,
         })
@@ -243,6 +256,7 @@ def ternary_entropy(beta):
 
 def compare_rate(
     coefficients, quant, information, nonzero_ac, rate, fixture_path, output,
+    probe=DEFAULT_PROBE, seconds=DEFAULT_CASE_SECONDS,
 ):
     import conseal
     import numpy as np
@@ -255,11 +269,10 @@ def compare_rate(
     if not np.array_equal(plus, minus):
         raise ValueError("the oracle did not produce symmetric probabilities")
     beta_path = output / f"beta-{rate}.bin"
-    driver = ROOT / "target/release/examples/jmipod_probe"
     completed = subprocess.run(
-        [str(driver), str(fixture_path), "0", repr(payload),
+        [str(probe), str(fixture_path), "0", repr(payload),
          str(beta_path), "all"],
-        check=True, capture_output=True, text=True,
+        check=True, capture_output=True, text=True, timeout=seconds,
     )
     measurement = json.loads(completed.stdout)
     if measurement["quantity"] != "beta":
@@ -329,7 +342,7 @@ def worker(args, manifest):
     for rate in RATES:
         result_path = output / f"result-{rate}.json"
         context = cache_context(fixture_digest, case, coefficients.size,
-                                rate, rate * nonzero_ac)
+                                rate, rate * nonzero_ac, args.probe)
         contexts[rate] = context
         if args.resume:
             key = str(result_path.relative_to(args.output))
@@ -357,7 +370,8 @@ def worker(args, manifest):
         result = cached.get(rate)
         if result is None:
             result = compare_rate(coefficients, quant, information, nonzero_ac,
-                                  rate, fixture_path, output)
+                                  rate, fixture_path, output, args.probe,
+                                  args.case_seconds)
             path = output / f"result-{rate}.json"
             write_json(path.with_suffix(".meta.json"), {
                 "context": contexts[rate], "sha256": sha256(path),
@@ -373,24 +387,64 @@ def worker(args, manifest):
     }), flush=True)
 
 
-def source_identity():
-    paths = [ROOT / "Cargo.toml", ROOT / "src/model.rs",
-             ROOT / "src/jmipod.rs",
-             ROOT / "examples/jmipod_probe.rs", ROOT / "examples/support/fixture.rs", Path(__file__).resolve()]
-    paths += sorted((ROOT / "src/jmipod").rglob("*.rs"))
-    paths += [ROOT / "validation/public-cases.json",
-              ROOT / "validation/requirements-jmipod.txt"]
-    return {str(p.relative_to(ROOT)): sha256(p) for p in paths}
+def dep_info_sources(probe, root=ROOT):
+    """The sources Cargo built `probe` from: its dep-info file `probe.d` names
+    the binary, a colon and every source (spaces escaped by backslashes).
+    Each must lie under `root`; returns their paths relative to it."""
+    text = probe.with_name(probe.name + ".d").read_text()
+    head, separator, tail = text.partition(": ")
+    if not separator or Path(head.replace("\\ ", " ")).resolve() != probe.resolve():
+        raise ValueError(f"the dep-info of {probe} names another binary")
+    names = []
+    for token in tail.replace("\\ ", "\0").split():
+        source = Path(token.replace("\0", " ")).resolve()
+        if not source.is_relative_to(root):
+            raise ValueError(f"the probe was built from {source}, outside {root}")
+        names.append(source.relative_to(root))
+    if not names:
+        raise ValueError(f"the dep-info of {probe} lists no source")
+    return sorted(set(names))
+
+
+def check_probe(probe, root=ROOT):
+    """Refuses a probe older than any source it was built from: an edit after
+    the last build would not be in the binary the campaign runs."""
+    built = probe.stat().st_mtime_ns
+    for name in dep_info_sources(probe, root):
+        if (root / name).stat().st_mtime_ns > built:
+            raise ValueError(f"the probe {probe} is older than {name}; rebuild it")
+
+
+def source_identity(probe=DEFAULT_PROBE, root=ROOT):
+    """SHA-256 of every source of the probe, of the campaign's other inputs and
+    of this script, by path relative to `root`."""
+    names = set(dep_info_sources(probe, root)) | {Path(name) for name in CAMPAIGN_FILES}
+    script = Path(__file__).resolve()
+    if script.is_relative_to(root):
+        names.add(script.relative_to(root))
+    return {str(name): sha256(root / name) for name in sorted(names)}
+
+
+def compare_sources(previous, current, script):
+    """A resumed campaign lists the same sources in both directions, with the
+    same digests, the controller script excepted."""
+    added = sorted(set(current) - set(previous))
+    removed = sorted(set(previous) - set(current))
+    if added or removed:
+        raise ValueError(f"the probe's sources changed: added {added}, removed {removed}")
+    for name, checksum in previous.items():
+        if name != script and current[name] != checksum:
+            raise ValueError(f"numerical source changed: {name}")
 
 
 def prepare_campaign(args):
     durable_directory(args.output)
-    identity = source_identity()
-    driver = ROOT / "target/release/examples/jmipod_probe"
+    check_probe(args.probe)
+    identity = source_identity(args.probe)
     current = {
         "calculation_contract": calculation_contract(),
         "checkpoint_contract": checkpoint_contract(),
-        "sources": identity, "driver_sha256": sha256(driver),
+        "sources": identity, "driver_sha256": sha256(args.probe),
         "manifest_sha256": args.manifest_sha256,
         "versions": {
             name: importlib.metadata.version(name)
@@ -436,10 +490,8 @@ def prepare_campaign(args):
                             "result": row["sha256"], "fixture": sha256(original_fixture),
                         }
             current["legacy_result_sha256"] = legacy
-        for name, checksum in previous["sources"].items():
-            if name != str(Path(__file__).resolve().relative_to(ROOT)):
-                if current["sources"].get(name) != checksum:
-                    raise ValueError(f"numerical source changed: {name}")
+        compare_sources(previous["sources"], current["sources"],
+                        str(Path(__file__).resolve().relative_to(ROOT)))
         recorded_manifest = previous.get("manifest_sha256")
         if recorded_manifest is None and "checkpoint_contract" not in previous:
             recorded_manifest = previous["sources"].get("validation/public-cases.json")
@@ -502,6 +554,24 @@ def stop_jobs(jobs):
             log.close()
 
 
+def requeue_or_fail(indexes, attempts, limit):
+    """The cases stopped for resource recovery that start again, and those
+    that have used up their `limit` attempts."""
+    again = [index for index in indexes if attempts.get(index, 0) < limit]
+    spent = [index for index in indexes if attempts.get(index, 0) >= limit]
+    return again, spent
+
+
+def end_overdue(active, started, now, limit):
+    """Stops the jobs of `active` running longer than `limit` seconds at `now`
+    and returns their case indexes; `active` keeps the others."""
+    overdue = [item for item in active if now - started[item[0]] > limit]
+    if overdue:
+        stop_jobs(overdue)
+        active[:] = [item for item in active if item not in overdue]
+    return [item[0] for item in overdue]
+
+
 @contextmanager
 def supervisor_signals():
     # Defer cancellation until ownership of any newly spawned job is recorded.
@@ -532,6 +602,9 @@ def supervise(args, manifest, cancelled):
     active = []
     completed = []
     failed = []
+    reasons = {}
+    attempts = {}
+    started = {}
     environment = os.environ.copy()
     environment.update({
         "NUMBA_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1",
@@ -558,6 +631,7 @@ def supervise(args, manifest, cancelled):
             previous_sample = now
             write_json(args.output / "progress.json", {
                 "completed": completed, "failed": failed,
+                "failure_reasons": {str(k): v for k, v in reasons.items()},
                 "active": [item[0] for item in active],
                 "pending": pending, **observed,
             })
@@ -574,16 +648,30 @@ def supervise(args, manifest, cancelled):
                 if active:
                     print("resource recovery: ending workers", flush=True)
                     stop_jobs(active)
-                    pending = [item[0] for item in active] + pending
+                    again, spent = requeue_or_fail(
+                        [item[0] for item in active], attempts, args.attempts)
+                    for index in spent:
+                        failed.append(index)
+                        reasons[index] = (f"stopped for memory in all "
+                                          f"{attempts[index]} attempts")
+                        print(f"case {index}: failed, {reasons[index]}", flush=True)
+                    pending = again + pending
                     active.clear()
                 time.sleep(5)
                 continue
+            for index in end_overdue(active, started, time.monotonic(),
+                                     args.case_seconds):
+                failed.append(index)
+                reasons[index] = f"exceeded {args.case_seconds} s"
+                print(f"case {index}: failed, {reasons[index]}", flush=True)
             for item in active[:]:
                 index, job, peak, log = item
                 code = job.poll()
                 if code is not None:
                     stop_jobs([item])
                     (completed if code == 0 else failed).append(index)
+                    if code != 0:
+                        reasons[index] = f"exit {code}"
                     active.remove(item)
                     print(f"case {index}: exit {code}", flush=True)
             while pending and len(active) < args.jobs:
@@ -603,7 +691,8 @@ def supervise(args, manifest, cancelled):
                     sys.executable, "-I", str(Path(__file__).resolve()),
                     "--manifest", str(args.manifest), "--manifest-sha256", args.manifest_sha256,
                     "--output", str(args.output), "--public-root", manifest["public_root"],
-                    "--worker", str(index),
+                    "--worker", str(index), "--probe", str(args.probe),
+                    "--case-seconds", str(args.case_seconds),
                 ]
                 if args.resume:
                     command.append("--resume")
@@ -616,6 +705,8 @@ def supervise(args, manifest, cancelled):
                     log.close()
                     raise
                 active.append((index, job, expected_peak, log))
+                attempts[index] = attempts.get(index, 0) + 1
+                started[index] = time.monotonic()
                 pending.pop(0)
                 if cancelled[0] is not None:
                     return 128 + cancelled[0]
@@ -630,7 +721,8 @@ def supervise(args, manifest, cancelled):
         stop_jobs(active)
     if cancelled[0] is not None:
         return 128 + cancelled[0]
-    if source_identity() != identity:
+    check_probe(args.probe)
+    if source_identity(args.probe) != identity:
         raise RuntimeError("reviewed sources changed during comparison")
     rows = []
     for index in completed:
@@ -639,6 +731,7 @@ def supervise(args, manifest, cancelled):
                     for rate in RATES)
     summary = {
         "completed_images": len(completed), "failed_images": failed,
+        "failure_reasons": {str(k): v for k, v in reasons.items()},
         "comparisons": len(rows),
         "passes": bool(rows) and not failed and all(row["passes"] for row in rows),
         "results": rows,
@@ -662,9 +755,18 @@ def main():
     parser.add_argument("--cases", type=int, nargs="+")
     parser.add_argument("--worker", type=int)
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--probe", type=Path, default=DEFAULT_PROBE,
+                        help="the jmipod_probe binary; its dep-info file sits next to it")
+    parser.add_argument("--attempts", type=int, default=DEFAULT_ATTEMPTS,
+                        help="starts of a case at most, restarts after memory recovery included")
+    parser.add_argument("--case-seconds", type=int, default=DEFAULT_CASE_SECONDS,
+                        help="wall-clock seconds of one attempt of a case")
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error("jobs must be positive")
+    if args.attempts < 1 or args.case_seconds < 1:
+        parser.error("attempts and case seconds must be positive")
+    args.probe = args.probe.resolve()
     raw_manifest = args.manifest.read_bytes()
     digest = hashlib.sha256(raw_manifest).hexdigest()
     if args.manifest_sha256 is not None and args.manifest_sha256 != digest:

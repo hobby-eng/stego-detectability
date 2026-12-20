@@ -22,21 +22,13 @@ impl<'a> Selection<'a> {
         positions: &'a [usize],
         permitted: &'a [Permitted],
     ) -> Result<Self, CostError> {
-        // The shared validator currently leaves this last multiplication unchecked.
-        // Check the caller-controlled dimensions before entering that validator.
-        plane
-            .blocks_wide
-            .checked_mul(plane.blocks_high)
-            .and_then(|n| n.checked_mul(BLOCK))
-            .ok_or(CostError::Shape)?;
         plane.validate()?;
         if positions.len() != permitted.len()
             || positions.iter().any(|&p| p >= plane.coefficients.len())
         {
             return Err(CostError::Permission);
         }
-        // The sorting permutation is stored as u32 (4 bytes per position); 200 MP is 2e8.
-        let count = u32::try_from(positions.len()).map_err(|_| CostError::Unsupported)?;
+        let count = index_count(positions.len())?;
         let sorted = positions.windows(2).all(|p| p[0] < p[1]);
         let order = if sorted {
             None
@@ -125,6 +117,12 @@ impl<'a> Selection<'a> {
             }
         }
     }
+}
+
+/// The sorting permutation is stored as `u32` (4 bytes per position; 200 MP is 2e8 positions):
+/// more positions than `u32` indexes are refused as [`CostError::Unsupported`].
+pub(crate) fn index_count(positions: usize) -> Result<u32, CostError> {
+    u32::try_from(positions).map_err(|_| CostError::Unsupported)
 }
 
 #[derive(Clone, Copy)]
@@ -354,27 +352,5 @@ impl Raster {
             coordinate(x, self.full_width),
             coordinate(y, self.full_height),
         )
-    }
-}
-
-pub(crate) struct Sum {
-    total: f64,
-    correction: f64,
-}
-impl Sum {
-    pub(crate) fn new() -> Self {
-        Self {
-            total: 0.0,
-            correction: 0.0,
-        }
-    }
-    pub(crate) fn add(&mut self, value: f64) {
-        let adjusted = value - self.correction;
-        let next = self.total + adjusted;
-        self.correction = (next - self.total) - adjusted;
-        self.total = next;
-    }
-    pub(crate) fn value(&self) -> f64 {
-        self.total
     }
 }

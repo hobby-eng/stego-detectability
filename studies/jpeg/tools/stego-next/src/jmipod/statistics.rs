@@ -1,4 +1,5 @@
-use super::sampling::{BlockRect, Dct, Raster, SIDE, Selection, Sum, TILE_BLOCKS};
+use super::probability::Sum;
+use super::sampling::{BlockRect, Dct, Raster, SIDE, Selection, TILE_BLOCKS};
 use crate::model::{BLOCK, DctPlane};
 
 pub(super) fn fisher_information(plane: &DctPlane, selection: &Selection<'_>) -> Vec<f64> {
@@ -8,7 +9,7 @@ pub(super) fn fisher_information(plane: &DctPlane, selection: &Selection<'_>) ->
 }
 
 pub(crate) fn global_noise(plane: &DctPlane, dct: &Dct) -> f64 {
-    let mut sum = Sum::new();
+    let mut sum = Sum::default();
     for y in (0..plane.blocks_high).step_by(TILE_BLOCKS) {
         for x in (0..plane.blocks_wide).step_by(TILE_BLOCKS) {
             let tile = BlockRect::tile(plane, x, y, TILE_BLOCKS);

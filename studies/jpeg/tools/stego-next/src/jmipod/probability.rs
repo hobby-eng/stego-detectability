@@ -112,7 +112,8 @@ pub(crate) fn validate_payload(capacity: usize, payload: f64) -> Result<(), Cost
 }
 
 /// Solves `ln λ` for `payload > 0` bits over the finite entries of `view` and writes `out`
-/// (indexed like `view.values`). Returns `ln λ`, or [`CostError::Payload`] if the search fails.
+/// (indexed like `view.values`). Returns `ln λ`, or [`CostError::Computation`] if the search
+/// does not converge (`validate_payload` has already refused a payload beyond the capacity).
 pub(crate) fn solve(
     view: View<'_>,
     payload: f64,
@@ -345,15 +346,15 @@ impl Table {
     }
 }
 
-/// Neumaier-compensated sum.
+/// Neumaier-compensated sum, shared by the statistics, the payload search and J-CRFW.
 #[derive(Default)]
-struct Sum {
+pub(crate) struct Sum {
     total: f64,
     correction: f64,
 }
 
 impl Sum {
-    fn add(&mut self, value: f64) {
+    pub(crate) fn add(&mut self, value: f64) {
         let next = self.total + value;
         self.correction += if self.total.abs() >= value.abs() {
             (self.total - next) + value
@@ -363,7 +364,7 @@ impl Sum {
         self.total = next;
     }
 
-    fn value(&self) -> f64 {
+    pub(crate) fn value(&self) -> f64 {
         self.total + self.correction
     }
 }
@@ -462,7 +463,7 @@ fn search(
         }
         ln_lambda = next;
     }
-    Err(CostError::Payload)
+    Err(CostError::Computation)
 }
 
 /// One exact pass at `ln λ`: writes `out`, returns the exact payload and its slope in `ln λ`.
@@ -524,7 +525,7 @@ fn exact(
     if miss.abs() <= (REQUIRED * payload).max(1.0) {
         return Ok(evaluated);
     }
-    Err(CostError::Payload)
+    Err(CostError::Computation)
 }
 
 #[cfg(test)]

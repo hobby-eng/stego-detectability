@@ -9,11 +9,28 @@
 
 use std::error::Error;
 use std::fs;
+use std::path::Path;
+use std::process::ExitCode;
+
 use stego_next::model::Costs;
-use stego_next::stc::{SEGMENT_BITS, ternary_embed, ternary_extract};
+use stego_next::stc::{Code, ternary_embed, ternary_extract};
+
+mod support {
+    pub mod args;
+    pub mod input;
+    pub mod raw;
+}
+
+use support::args::{arguments, exit, parse};
+use support::input::{coefficient_count, read};
+use support::raw::values;
 
 const AC_LIMIT: i32 = 1023;
 const OVERHEAD: usize = 61; // 56 framing bytes + 5 body header bytes, as in MnemoCode
+/// Seeds of the two records' layer matrices: unrelated values, as two independent record keys
+/// would give (the seed selects both matrices of a ternary code).
+const REAL_SEED: u64 = 0x7a1c_e5d2_93b0_4f68;
+const DECOY_SEED: u64 = 0xc4f8_1d36_0b9e_a527;
 
 /// SplitMix64, enough for a keyed shuffle in a demonstration.
 struct Mix(u64);
@@ -50,49 +67,42 @@ fn costs_of(y: &[i16], cost: &[f32], sites: &[usize], wet: &dyn Fn(usize) -> boo
     Costs { plus, minus }
 }
 
-fn main() -> Result<(), Box<dyn Error>> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+fn main() -> ExitCode {
+    exit("two_records", run())
+}
+
+fn run() -> Result<(), Box<dyn Error>> {
+    let args = arguments();
     let [y_path, rows, cols, cost_path, decoy, real, out_y, out_map] = args.as_slice() else {
         return Err("usage: two_records Y.bin ROWS COLS COSTS.bin DECOY_BYTES REAL_BYTES OUT_Y.bin OUT_MAP.bin".into());
     };
-    let (rows, cols): (usize, usize) = (rows.parse()?, cols.parse()?);
-    let raw = fs::read(y_path)?;
-    let raw_cost = fs::read(cost_path)?;
-    let (coefficients, tail) = raw.as_chunks::<2>();
-    let (costs, cost_tail) = raw_cost.as_chunks::<4>();
-    let count = rows
-        .checked_mul(cols)
-        .and_then(|blocks| blocks.checked_mul(64));
-    if Some(coefficients.len()) != count
-        || costs.len() != coefficients.len()
-        || !tail.is_empty()
-        || !cost_tail.is_empty()
-    {
-        return Err("sizes do not match".into());
-    }
-    let mut y: Vec<i16> = coefficients
-        .iter()
-        .map(|&bytes| i16::from_le_bytes(bytes))
-        .collect();
-    let cost: Vec<f32> = costs
-        .iter()
-        .map(|&bytes| f32::from_le_bytes(bytes))
-        .collect();
+    let (rows, cols): (usize, usize) = (parse("ROWS", rows)?, parse("COLS", cols)?);
+    let count =
+        coefficient_count(rows, cols).map_err(|error| format!("ROWS × COLS: {error}"))? as u64;
+    let mut y: Vec<i16> = values(
+        &read("Y.bin", Path::new(y_path), 2 * count, 2 * count)?,
+        i16::from_le_bytes,
+    )
+    .map_err(|error| format!("Y.bin: {error}"))?;
+    let cost: Vec<f32> = values(
+        &read("COSTS.bin", Path::new(cost_path), 4 * count, 4 * count)?,
+        f32::from_le_bytes,
+    )
+    .map_err(|error| format!("COSTS.bin: {error}"))?;
     let cover = y.clone();
     let sites: Vec<usize> = (0..y.len()).filter(|&i| cost[i].is_finite()).collect();
     let capacity = sites
         .len()
         .checked_mul(2)
         .ok_or("too many editable coefficients")?;
-    let bits = |argument: &str| -> Result<usize, Box<dyn Error>> {
-        argument
-            .parse::<usize>()?
+    let bits = |name: &str, argument| -> Result<usize, Box<dyn Error>> {
+        parse::<usize>(name, argument)?
             .checked_add(OVERHEAD)
             .and_then(|bytes| bytes.checked_mul(8))
-            .ok_or_else(|| "payload size overflow".into())
+            .ok_or_else(|| format!("{name}: payload size overflow").into())
     };
-    let decoy_bits = bits(decoy)?;
-    let real_bits = bits(real)?;
+    let decoy_bits = bits("DECOY_BYTES", decoy)?;
+    let real_bits = bits("REAL_BYTES", real)?;
     let total = decoy_bits
         .checked_add(real_bits)
         .filter(|&bits| bits <= capacity)
@@ -120,10 +130,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         &real_cover,
         &real_costs,
         &real_message,
-        0x0002,
-        SEGMENT_BITS,
+        REAL_SEED,
+        Code::PRODUCT,
     )
-    .map_err(|e| format!("{e:?}"))?;
+    .map_err(|e| format!("the real record: {e}"))?;
     for (&s, &v) in region.iter().zip(&r.stego) {
         y[s] = i16::try_from(v)?;
     }
@@ -137,10 +147,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         &decoy_cover,
         &decoy_costs,
         &decoy_message,
-        0x0001,
-        SEGMENT_BITS,
+        DECOY_SEED,
+        Code::PRODUCT,
     )
-    .map_err(|e| format!("{e:?}"))?;
+    .map_err(|e| format!("the decoy: {e}"))?;
     for (&s, &v) in order.iter().zip(&d.stego) {
         y[s] = i16::try_from(v)?;
     }
@@ -149,9 +159,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     let final_region: Vec<i32> = region.iter().map(|&s| i32::from(y[s])).collect();
     let final_order: Vec<i32> = order.iter().map(|&s| i32::from(y[s])).collect();
     let real_ok =
-        ternary_extract(&final_region, r.layer_bits, 0x0002, SEGMENT_BITS)? == real_message;
+        ternary_extract(&final_region, r.layer_bits, REAL_SEED, Code::PRODUCT)? == real_message;
     let decoy_ok =
-        ternary_extract(&final_order, d.layer_bits, 0x0001, SEGMENT_BITS)? == decoy_message;
+        ternary_extract(&final_order, d.layer_bits, DECOY_SEED, Code::PRODUCT)? == decoy_message;
     let editable_kept = sites.iter().all(|&s| y[s].unsigned_abs() >= 2);
 
     let mut map = vec![0u8; y.len()];

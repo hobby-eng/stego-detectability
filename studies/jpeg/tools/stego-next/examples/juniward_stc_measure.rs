@@ -10,7 +10,7 @@ use stego_next::juniward::JUniward;
 use stego_next::model::{BLOCK, CostModel, Costs, DctPlane, Permitted};
 use stego_next::policy::{ZeroRule, permitted};
 use stego_next::stc::{
-    SEGMENT_BITS, change_probabilities, solve_lambda, ternary_embed, ternary_extract,
+    Code, HEIGHT, SEGMENT_BITS, change_probabilities, solve_lambda, ternary_embed, ternary_extract,
 };
 
 /// Libjpeg's luminance table at quality 90, natural order.
@@ -47,7 +47,7 @@ fn bound(costs: &Costs, bits: f64) -> Result<(f64, f64), Box<dyn Error>> {
     let lambda = solve_lambda(costs, bits).map_err(|e| format!("{e:?}"))?;
     let (mut distortion, mut changes) = (0.0, 0.0);
     for (&p, &m) in costs.plus.iter().zip(&costs.minus) {
-        let [up, down] = change_probabilities(lambda, p, m);
+        let [up, down] = change_probabilities(lambda, p, m).map_err(|e| format!("{e:?}"))?;
         if up > 0.0 {
             distortion += up * p;
         }
@@ -70,6 +70,7 @@ fn coding_loss(rng: &mut Rng) -> Result<(), Box<dyn Error>> {
     println!("coding loss, {n} elements, log-uniform asymmetric costs");
     println!("segment  bits/element  distortion/bound  changes/bound  layers");
     for segment in [SEGMENT_BITS, usize::MAX] {
+        let code = Code::new(HEIGHT, segment).map_err(|e| format!("{e:?}"))?;
         for rate in [0.01, 0.02, 0.05, 0.1, 0.2, 0.4, 0.8] {
             let bits = (rate * n as f64) as usize;
             let message: Vec<u8> = (0..bits).map(|_| (rng.next() & 1) as u8).collect();
@@ -78,11 +79,11 @@ fn coding_loss(rng: &mut Rng) -> Result<(), Box<dyn Error>> {
             } else {
                 segment.to_string()
             };
-            let Ok(result) = ternary_embed(&cover, &costs, &message, 11, segment) else {
+            let Ok(result) = ternary_embed(&cover, &costs, &message, 11, code) else {
                 println!("{label:>7}  {rate:>12}  could not embed");
                 continue;
             };
-            if ternary_extract(&result.stego, result.layer_bits, 11, segment)? != message {
+            if ternary_extract(&result.stego, result.layer_bits, 11, code)? != message {
                 return Err("round trip failed".into());
             }
             let (distortion, changes) = bound(&costs, bits as f64)?;
@@ -143,7 +144,7 @@ fn speed(rng: &mut Rng) -> Result<(), Box<dyn Error>> {
     let message: Vec<u8> = (0..bits).map(|_| (rng.next() & 1) as u8).collect();
     let start = Instant::now();
     let result =
-        ternary_embed(&cover, &sub, &message, 3, SEGMENT_BITS).map_err(|e| format!("{e:?}"))?;
+        ternary_embed(&cover, &sub, &message, 3, Code::PRODUCT).map_err(|e| format!("{e:?}"))?;
     println!(
         "ternary STC, {} usable coefficients (|q|>=2), {bits} bits: {:.2} s, {} changes, layers {:?}",
         usable.len(),

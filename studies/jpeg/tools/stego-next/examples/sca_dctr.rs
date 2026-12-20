@@ -1,16 +1,22 @@
-//! DCTR and SCA-DCTR features of many 512 x 512 windows of one photo (judges D and E of protocol 3.4,
-//! tmp/real-stego): the Rust form of `tmp/real-stego/server/dctr_fast.py`, which matches sealwatch's
-//! DCTR and a transcription of DDE Lab's SCA_DCTR.m (Denemark, Boroumand, Fridrich, IEEE TIFS 11(8),
-//! 2016). Public photos only.
+//! DCTR and SCA-DCTR features of many 512 x 512 windows of one photo (judges D and E of the
+//! protocol, section 3.4): the Rust form of `studies/jpeg/server/dctr_fast.py`, which matches
+//! sealwatch's DCTR and a transcription of DDE Lab's SCA_DCTR.m (Denemark, Boroumand, Fridrich,
+//! IEEE TIFS 11(8), 2016). Public photos only.
 //!
 //! sca_dctr PIXELS.bin HEIGHT WIDTH STEP CORNERS.txt OUT.bin [BETA.bin QT.bin]
 //! - PIXELS.bin: float64 LE luminance decompressed without rounding or clipping, minus 128 (the input
 //!   of DDE Lab's DCTR.m and SCA_DCTR.m and of sealwatch's extract_from_file), HEIGHT x WIDTH, row-major.
 //! - STEP: DCTR's quantization step of the photo's quality.
-//! - CORNERS.txt: one window per line, "ROW COL" in blocks (top-left), whole windows inside the photo.
+//! - CORNERS.txt: one window per line, "ROW COL" in blocks (top-left), whole windows inside the photo,
+//!   no more than the photo's distinct windows.
 //! - BETA.bin and QT.bin: SCA-DCTR. Float32 LE change probabilities (HEIGHT/8, WIDTH/8, 8, 8), as
 //!   `stego-lab selection` writes them, and the 64 int16 LE luminance quantization steps. Without them: DCTR.
 //! - OUT.bin: float32 LE, one row of 64 x 25 x 5 = 8,000 features per window, in sealwatch's order.
+//!
+//! A refused input ends with exit status 1 and a message that names the argument or file, the line
+//! of a corner, and the expected and actual sizes; nothing is written then. Memory for the photo,
+//! its working planes and the features is reserved fallibly, so a photo or window list too large
+//! for the machine ends the same way.
 //!
 //! Residuals: the pixels convolved ("valid") with each 8 x 8 DCT basis pattern (separable), divided by
 //! STEP, rounded half away from zero with sealwatch's tolerance (a value within 5.00001e-6 of a half
@@ -19,16 +25,32 @@
 //! pattern. Each of the 25 merged phase groups of a mode is a histogram normalised by its total
 //! (count, or weight).
 use std::error::Error;
+use std::ffi::OsStr;
 use std::fs;
+use std::io::{BufWriter, Write};
+use std::path::Path;
+use std::process::ExitCode;
 
 type Res<T> = Result<T, Box<dyn Error>>;
 
 const T: usize = 4;
 mod support {
+    pub mod args;
+    pub mod input;
     pub mod raw;
+    pub mod windows;
 }
 
-use support::raw::{WINDOW, values, window_corners};
+use support::args::{arguments, exit, parse};
+use support::input::{coefficient_count, read};
+use support::raw::values;
+use support::windows::{WINDOW, corners_size, window_corners};
+
+const USAGE: &str =
+    "usage: sca_dctr PIXELS.bin HEIGHT WIDTH STEP CORNERS.txt OUT.bin [BETA.bin QT.bin]";
+/// An 8x8 IDCT over signed 16-bit coefficients and positive 16-bit quantizers is bounded by
+/// 8 * 32768^2, including the level shift, within this rounded limit.
+const PIXEL_LIMIT: f64 = 1.0e10;
 const VALID: usize = WINDOW - 7;
 /// np.isclose(frac, 0.5) with numpy's default tolerances, as sealwatch rounds.
 const HALF: f64 = 0.5 - (1e-8 + 1e-5 * 0.5);
@@ -64,9 +86,18 @@ fn groups() -> Vec<Vec<(usize, usize)>> {
     out
 }
 
+/// `len` zeros, reserved fallibly: a photo too large for the memory ends in an error, not an
+/// abort.
+fn zeros(len: usize) -> Res<Vec<f64>> {
+    let mut out = Vec::new();
+    out.try_reserve_exact(len)?;
+    out.resize(len, 0.0);
+    Ok(out)
+}
+
 /// Vertical "valid" convolution of a (h, w) plane with an 8-tap kernel: (h - 7, w).
-fn conv_rows(x: &[f64], h: usize, w: usize, k: &[f64; 8]) -> Vec<f64> {
-    let mut out = vec![0.0; (h - 7) * w];
+fn conv_rows(x: &[f64], h: usize, w: usize, k: &[f64; 8]) -> Res<Vec<f64>> {
+    let mut out = zeros((h - 7) * w)?;
     for i in 0..h - 7 {
         let row = &mut out[i * w..(i + 1) * w];
         for (t, &kt) in k.iter().rev().enumerate() {
@@ -76,13 +107,13 @@ fn conv_rows(x: &[f64], h: usize, w: usize, k: &[f64; 8]) -> Vec<f64> {
             }
         }
     }
-    out
+    Ok(out)
 }
 
 /// Horizontal "valid" convolution of a (h, w) plane with an 8-tap kernel: (h, w - 7).
-fn conv_cols(x: &[f64], h: usize, w: usize, k: &[f64; 8]) -> Vec<f64> {
+fn conv_cols(x: &[f64], h: usize, w: usize, k: &[f64; 8]) -> Res<Vec<f64>> {
     let wo = w - 7;
-    let mut out = vec![0.0; h * wo];
+    let mut out = zeros(h * wo)?;
     for i in 0..h {
         let src = &x[i * w..(i + 1) * w];
         let row = &mut out[i * wo..(i + 1) * wo];
@@ -94,7 +125,7 @@ fn conv_cols(x: &[f64], h: usize, w: usize, k: &[f64; 8]) -> Vec<f64> {
             *o = sum;
         }
     }
-    out
+    Ok(out)
 }
 
 fn quantized(r: f64, step: f64) -> u8 {
@@ -111,9 +142,9 @@ fn quantized(r: f64, step: f64) -> u8 {
 }
 
 /// The SCA map of the whole photo: per pixel, sum over DCT modes of beta * Q * |basis|.
-fn spatial(beta: &[f32], qt: &[i16], h: usize, w: usize, a: &[[f64; 8]; 8]) -> Vec<f64> {
+fn spatial(beta: &[f32], qt: &[i16], h: usize, w: usize, a: &[[f64; 8]; 8]) -> Res<Vec<f64>> {
     let (rows, cols) = (h / 8, w / 8);
-    let mut out = vec![0.0; h * w];
+    let mut out = zeros(h * w)?;
     for br in 0..rows {
         for bc in 0..cols {
             let block = &beta[(br * cols + bc) * 64..(br * cols + bc + 1) * 64];
@@ -132,7 +163,7 @@ fn spatial(beta: &[f32], qt: &[i16], h: usize, w: usize, a: &[[f64; 8]; 8]) -> V
             }
         }
     }
-    out
+    Ok(out)
 }
 
 /// One mode's histograms of every window: residual codes `r` and weights `q` over a (h - 7, w - 7) plane.
@@ -194,24 +225,28 @@ fn features(
     let count = places
         .len()
         .checked_mul(64 * 25 * (T + 1))
-        .ok_or("too many feature windows")?;
+        .ok_or("the windows' features exceed the address space")?;
     let mut feats = Vec::new();
     feats.try_reserve_exact(count)?;
     feats.resize(count, 0.0_f32);
     for mr in 0..8 {
-        let xv = conv_rows(x, h, w, &a[mr]);
-        let sv = weights_map.map(|s| conv_rows(s, h, w, &abs_a[mr]));
+        let xv = conv_rows(x, h, w, &a[mr])?;
+        let sv = weights_map
+            .map(|s| conv_rows(s, h, w, &abs_a[mr]))
+            .transpose()?;
         for mc in 0..8 {
-            let r: Vec<u8> = conv_cols(&xv, hv, w, &a[mc])
-                .into_iter()
-                .map(|v| quantized(v, step))
-                .collect();
-            let q: Option<Vec<f64>> = sv.as_ref().map(|s| {
-                conv_cols(s, hv, w, &abs_a[mc])
-                    .into_iter()
-                    .map(|v| v.max(0.0).sqrt())
-                    .collect()
-            });
+            let residuals = conv_cols(&xv, hv, w, &a[mc])?;
+            let mut r: Vec<u8> = Vec::new();
+            r.try_reserve_exact(residuals.len())?;
+            r.extend(residuals.into_iter().map(|v| quantized(v, step)));
+            let q: Option<Vec<f64>> = sv
+                .as_ref()
+                .map(|s| conv_cols(s, hv, w, &abs_a[mc]))
+                .transpose()?
+                .map(|mut weights| {
+                    weights.iter_mut().for_each(|v| *v = v.max(0.0).sqrt());
+                    weights
+                });
             histograms(
                 &r,
                 q.as_deref(),
@@ -226,58 +261,116 @@ fn features(
     Ok(feats)
 }
 
-fn main() -> Res<()> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+fn main() -> ExitCode {
+    exit("sca_dctr", run())
+}
+
+fn run() -> Res<()> {
+    let args = arguments();
     let (pix, h, w, step, corners, out, sca) = match args.as_slice() {
         [p, h, w, s, c, o] => (p, h, w, s, c, o, None),
         [p, h, w, s, c, o, b, q] => (p, h, w, s, c, o, Some((b, q))),
-        _ => return Err(
-            "usage: sca_dctr PIXELS.bin HEIGHT WIDTH STEP CORNERS.txt OUT.bin [BETA.bin QT.bin]"
-                .into(),
-        ),
+        _ => return Err(USAGE.into()),
     };
-    let (h, w): (usize, usize) = (h.parse()?, w.parse()?);
-    let step: f64 = step.parse()?;
+    let (h, w): (usize, usize) = (parse("HEIGHT", h)?, parse("WIDTH", w)?);
+    let step: f64 = parse("STEP", step)?;
     if !step.is_finite() || step <= 0.0 {
-        return Err("STEP must be finite and positive".into());
+        return Err(format!("STEP {step} is not finite and positive").into());
     }
-    let x = values(&fs::read(pix)?, f64::from_le_bytes)?;
-    if Some(x.len()) != h.checked_mul(w)
-        || h < WINDOW
-        || w < WINDOW
-        || h % 8 != 0
-        || w % 8 != 0
-        // An 8x8 IDCT over signed 16-bit coefficients and positive 16-bit quantizers
-        // is bounded by 8 * 32768^2, including the level shift within this rounded limit.
-        || x.iter().any(|value| !(-1.0e10..=1.0e10).contains(value))
+    let pixels = dimensions(h, w)?;
+    // The corners first: a list longer than the photo's windows is refused before the plane, and
+    // before any memory in proportion to it, is taken.
+    let path = Path::new(corners);
+    let text = String::from_utf8(read("CORNERS.txt", path, 0, corners_size(h, w))?)
+        .map_err(|_| format!("CORNERS.txt {}: not UTF-8 text", path.display()))?;
+    let places = window_corners(&text, h, w)
+        .map_err(|error| format!("CORNERS.txt {}: {error}", path.display()))?;
+    let x = plane_values("PIXELS.bin", pix, pixels, f64::from_le_bytes)?;
+    if let Some((i, value)) = x.iter().enumerate().find(|(_, value)| !value.is_finite()) {
+        return Err(format!("PIXELS.bin: pixel {i} is {value}, not finite").into());
+    }
+    if let Some((i, value)) = x
+        .iter()
+        .enumerate()
+        .find(|(_, value)| !(-PIXEL_LIMIT..=PIXEL_LIMIT).contains(*value))
     {
-        return Err(
-            "invalid JPEG pixel values or dimensions (whole blocks of at least one window required)"
-                .into(),
-        );
+        return Err(format!(
+            "PIXELS.bin: pixel {i} is {value}, beyond any JPEG's ±{PIXEL_LIMIT:e}"
+        )
+        .into());
     }
-    let places = window_corners(&fs::read_to_string(corners)?, h, w)?;
     let weights_map = match sca {
         Some((b, q)) => {
-            let beta = values(&fs::read(b)?, f32::from_le_bytes)?;
-            let qt = values(&fs::read(q)?, i16::from_le_bytes)?;
-            if beta.len() != x.len()
-                || qt.len() != 64
-                || beta.iter().any(|value| !(0.0..=1.0).contains(value))
-                || qt.iter().any(|value| *value <= 0)
+            let beta = plane_values("BETA.bin", b, pixels, f32::from_le_bytes)?;
+            if let Some((i, value)) = beta
+                .iter()
+                .enumerate()
+                .find(|(_, value)| !(0.0..=1.0).contains(*value))
             {
-                return Err("invalid selection probabilities or quantization table".into());
+                return Err(format!("BETA.bin: value {i} is {value}, not a probability").into());
             }
-            Some(spatial(&beta, &qt, h, w, &dct_matrix()))
+            let qt = plane_values("QT.bin", q, 64, i16::from_le_bytes)?;
+            if let Some((i, value)) = qt.iter().enumerate().find(|(_, value)| **value <= 0) {
+                return Err(format!("QT.bin: step {i} is {value}, not positive").into());
+            }
+            let map = spatial(&beta, &qt, h, w, &dct_matrix())
+                .map_err(|error| format!("BETA.bin: the selection map: {error}"))?;
+            Some(map)
         }
         None => None,
     };
-    let feats = features(&x, h, w, step, &places, weights_map.as_deref())?;
-    let bytes: Vec<u8> = feats.iter().flat_map(|v| v.to_le_bytes()).collect();
-    let temporary = format!("{out}.part");
-    fs::write(&temporary, bytes)?;
-    fs::rename(temporary, out)?;
-    Ok(())
+    let feats = features(&x, h, w, step, &places, weights_map.as_deref()).map_err(|error| {
+        let windows = if places.len() == 1 {
+            "window"
+        } else {
+            "windows"
+        };
+        format!(
+            "the features of {} {windows} of a {h} × {w} photo: {error}",
+            places.len()
+        )
+    })?;
+    write_features(out, &feats)
+        .map_err(|error| format!("OUT.bin {}: {error}", Path::new(out).display()).into())
+}
+
+/// The pixels of an `h × w` photo: whole blocks, at least one window on each side, and no more
+/// than a JPEG file can describe.
+fn dimensions(h: usize, w: usize) -> Res<usize> {
+    for (name, value) in [("HEIGHT", h), ("WIDTH", w)] {
+        if value < WINDOW {
+            return Err(format!("{name} {value} is below the {WINDOW}-pixel window").into());
+        }
+        if value % 8 != 0 {
+            return Err(format!("{name} {value} is not a multiple of 8 (whole blocks)").into());
+        }
+    }
+    coefficient_count(h / 8, w / 8).map_err(|error| format!("HEIGHT × WIDTH: {error}").into())
+}
+
+/// `count` values of `WIDTH` bytes from the file `path`, given as argument `name`, whose size is
+/// checked before it is read.
+fn plane_values<const WIDTH: usize, V>(
+    name: &str,
+    path: &OsStr,
+    count: usize,
+    decode: impl Fn([u8; WIDTH]) -> V,
+) -> Res<Vec<V>> {
+    let bytes = (count as u64).saturating_mul(WIDTH as u64);
+    values(&read(name, Path::new(path), bytes, bytes)?, decode)
+        .map_err(|error| format!("{name}: {error}").into())
+}
+
+/// Writes the features as float32 LE to `OUT.part`, then renames it to `out`.
+fn write_features(out: &OsStr, feats: &[f32]) -> std::io::Result<()> {
+    let mut temporary = out.to_os_string();
+    temporary.push(".part");
+    let mut writer = BufWriter::new(fs::File::create(&temporary)?);
+    for value in feats {
+        writer.write_all(&value.to_le_bytes())?;
+    }
+    writer.into_inner().map_err(|error| error.into_error())?;
+    fs::rename(temporary, out)
 }
 
 #[cfg(test)]
@@ -298,7 +391,7 @@ mod tests {
             block[10] = (1 + (3 * (i / 64) + i % 64) % 11) as f32 / 16.0;
         }
         let qt: Vec<i16> = (0..64).map(|i| 1 + i % 7).collect();
-        let map = spatial(&beta, &qt, WINDOW, WINDOW, &dct_matrix());
+        let map = spatial(&beta, &qt, WINDOW, WINDOW, &dct_matrix())?;
         let dctr = features(&x, WINDOW, WINDOW, 1.0, &[(0, 0)], None)?;
         let sca = features(&x, WINDOW, WINDOW, 1.0, &[(0, 0)], Some(&map))?;
         // DCTR from sealwatch. Weighted rows from the project's independent NumPy port

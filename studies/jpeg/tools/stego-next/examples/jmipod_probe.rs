@@ -9,6 +9,8 @@ use std::{
     error::Error,
     fs::File,
     io::{BufReader, BufWriter, Write},
+    path::Path,
+    process::ExitCode,
     time::Instant,
 };
 use stego_next::{
@@ -17,12 +19,17 @@ use stego_next::{
 };
 
 mod support {
+    pub mod args;
     pub mod fixture;
 }
+use support::args::{arguments, exit, parse};
 use support::fixture::{read_fixture, spread};
 
-fn read_plane(path: &str) -> Result<DctPlane, Box<dyn Error>> {
-    let fixture = read_fixture(&mut BufReader::new(File::open(path)?))?;
+fn read_plane(path: &Path) -> Result<DctPlane, Box<dyn Error>> {
+    let fixture = File::open(path)
+        .map_err(Box::<dyn Error>::from)
+        .and_then(|file| read_fixture(&mut BufReader::new(file)))
+        .map_err(|error| format!("INPUT {}: {error}", path.display()))?;
     Ok(DctPlane {
         blocks_wide: fixture.blocks_wide,
         blocks_high: fixture.blocks_high,
@@ -45,18 +52,18 @@ fn memory_kib(key: &str) -> Result<u64, Box<dyn Error>> {
 }
 
 fn run() -> Result<(), Box<dyn Error>> {
-    let args: Vec<_> = std::env::args().collect();
-    if !(5..=6).contains(&args.len()) {
+    let args = arguments();
+    let [input, selected, payload, output, mode @ ..] = args.as_slice() else {
         return Err("expected INPUT SELECTED_COUNT PAYLOAD_BITS OUTPUT [costs|all]".into());
-    }
-    let (costs_mode, include_dc) = match args.get(5).map(String::as_str) {
-        None => (false, false),
-        Some("costs") => (true, false),
-        Some("all") => (false, true),
-        Some(_) => return Err("mode must be omitted, 'costs', or 'all'".into()),
     };
-    let plane = read_plane(&args[1])?;
-    let selected: usize = args[2].parse()?;
+    let (costs_mode, include_dc) = match mode {
+        [] => (false, false),
+        [mode] if mode == "costs" => (true, false),
+        [mode] if mode == "all" => (false, true),
+        _ => return Err("the mode must be omitted, 'costs', or 'all'".into()),
+    };
+    let plane = read_plane(Path::new(input))?;
+    let selected: usize = parse("SELECTED_COUNT", selected)?;
     let count = if selected == 0 {
         plane.coefficients.len()
     } else {
@@ -75,7 +82,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             }
         })
         .collect();
-    let payload: f64 = args[3].parse()?;
+    let payload: f64 = parse("PAYLOAD_BITS", payload)?;
     let initial_rss = memory_kib("VmRSS:")?;
     let started = Instant::now();
     let (values, lambda, second) = if costs_mode {
@@ -87,7 +94,10 @@ fn run() -> Result<(), Box<dyn Error>> {
     };
     let elapsed = started.elapsed().as_secs_f64();
     let peak_rss = memory_kib("VmHWM:")?;
-    let mut writer = BufWriter::new(File::create(&args[4])?);
+    let mut writer = BufWriter::new(
+        File::create(output)
+            .map_err(|error| format!("OUTPUT {}: {error}", Path::new(output).display()))?,
+    );
     for value in &values {
         writer.write_all(&value.to_le_bytes())?;
     }
@@ -107,6 +117,6 @@ fn run() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn main() -> Result<(), Box<dyn Error>> {
-    run()
+fn main() -> ExitCode {
+    exit("jmipod_probe", run())
 }

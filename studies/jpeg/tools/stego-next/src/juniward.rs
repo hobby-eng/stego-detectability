@@ -12,12 +12,13 @@ use crate::model::{BLOCK, CostError, CostModel, Costs, DctPlane, Permitted};
 const SIDE: usize = 8;
 const TILE: usize = 512;
 const HALO: usize = 16;
-const TAPS: usize = 16;
+/// Taps of the Daubechies-8 filters.
+pub(crate) const TAPS: usize = 16;
 const IMPACT: usize = SIDE + TAPS - 1;
 /// The stabilizing constant of the J-UNIWARD paper.
 pub const SIGMA: f64 = 1.0 / 64.0;
 /// Daubechies-8 decomposition low-pass filter.
-const LOW: [f64; TAPS] = [
+pub(crate) const LOW: [f64; TAPS] = [
     -0.000_117_476_784_124_769_53,
     0.000_675_449_406_450_569_3,
     -0.000_391_740_373_376_947_05,
@@ -35,6 +36,12 @@ const LOW: [f64; TAPS] = [
     0.312_871_590_914_299_95,
     0.054_415_842_243_104_01,
 ];
+
+/// The Daubechies-8 decomposition high-pass filter: the low-pass filter reversed, with every
+/// other tap negated.
+pub(crate) fn high_pass() -> [f64; TAPS] {
+    std::array::from_fn(|i| LOW[TAPS - 1 - i] * if i % 2 == 0 { -1.0 } else { 1.0 })
+}
 
 /// The J-UNIWARD cost model. Stateless; costs do not depend on the payload.
 #[derive(Clone, Copy, Debug, Default)]
@@ -154,7 +161,7 @@ impl Filters {
                 0.5 * scale * ((2 * x + 1) as f64 * u as f64 * std::f64::consts::PI / 16.0).cos()
             })
         });
-        let high = std::array::from_fn(|i| LOW[TAPS - 1 - i] * if i % 2 == 0 { -1.0 } else { 1.0 });
+        let high = high_pass();
         let impacts = [impact(&LOW, &basis), impact(&high, &basis)];
         Self {
             basis,
@@ -165,7 +172,7 @@ impl Filters {
     }
 }
 
-/// `impact[f][s]` = |Σ_i basis[i][f] · filter[i + TAPS − 1 − s]|: the response of the full
+/// `impact[f][s] = |Σ_i basis[i][f] · filter[i + TAPS − 1 − s]|`: the response of the full
 /// correlation used by [`horizontal`] and [`vertical`] at offset `s` from the block start.
 fn impact(filter: &[f64; TAPS], basis: &[[f64; SIDE]; SIDE]) -> [[f64; IMPACT]; SIDE] {
     std::array::from_fn(|frequency| {
@@ -347,7 +354,6 @@ fn vertical(rows: &[f64], columns: usize, height: usize, filter: &[f64; TAPS]) -
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::panic)]
 mod tests {
     use super::*;
 
@@ -483,5 +489,80 @@ mod tests {
             JUniward.costs(&plane, &[1], &rules, 0.0).unwrap_err(),
             CostError::Permission
         );
+    }
+
+    /// conseal 2026.11's J-UNIWARD costs of the synthetic plane of `model::conseal_plane`,
+    /// decompressed by `scipy.fft.idctn(..., norm="ortho") + 128` without rounding: DC and AC
+    /// modes in edge, corner and interior blocks. Computed with `conseal.juniward._costmap.
+    /// _compute_cost` (the off-by-one fix, non-separable; the separable form agrees to 6e-13)
+    /// after replacing `conseal.tools.spatial.daubechies8` by the same filter bank built from
+    /// this module's full-precision taps, in the `aud018-env` environment, by a scratch script
+    /// that rebuilds the plane from the same formulas. With the 10-digit taps conseal ships the
+    /// costs move by up to 1.2e-7 relative; the next test pins the taps to those digits. A change
+    /// of σ, of a filter tap or of the DCT basis moves these values far beyond 1e-11.
+    #[test]
+    fn costs_match_conseal_on_a_synthetic_plane() {
+        let plane = crate::model::conseal_plane();
+        let expected = [
+            (0, 5.017_749_077_299_102_5),
+            (1, 9.225_397_712_658_367),
+            (8, 23.730_609_676_247_024),
+            (9, 36.299_169_875_488_715),
+            (27, 77.697_807_539_690_13),
+            (63, 23.857_545_682_579_24),
+            (64 + 7, 24.618_532_027_893_103),
+            (64 + 56, 42.063_260_578_229_034),
+            (128 + 36, 52.196_948_358_515_47),
+            (192, 3.777_966_645_421_679),
+            (320, 3.616_128_138_999_509_5),
+            (320 + 18, 35.914_843_830_121_62),
+            (384 + 45, 24.160_374_282_697_084),
+            (448 + 62, 31.996_493_327_784_552),
+            (704 + 1, 5.593_199_454_086_736_5),
+            (704 + 63, 21.494_339_682_280_96),
+        ];
+        let positions: Vec<usize> = expected.iter().map(|&(p, _)| p).collect();
+        let costs = distortions(&plane, &positions);
+        for (&(position, value), &cost) in expected.iter().zip(&costs) {
+            assert!(
+                (cost / value - 1.0).abs() < 1e-11,
+                "{position}: {cost} vs {value}"
+            );
+        }
+    }
+
+    /// The high-pass taps equal those of the reference J-UNIWARD code, which prints them to ten
+    /// decimal places (`hpdf` in conseal 2026.11's `tools/spatial.py`), within half a unit of
+    /// the tenth place; the low-pass taps follow from them.
+    #[test]
+    fn filter_taps_match_the_reference_code() {
+        let reference = [
+            -0.054_415_842_2,
+            0.312_871_590_9,
+            -0.675_630_736_3,
+            0.585_354_683_7,
+            0.015_829_105_3,
+            -0.284_015_543_0,
+            -0.000_472_484_6,
+            0.128_747_426_6,
+            0.017_369_301_0,
+            -0.044_088_253_9,
+            -0.013_981_027_9,
+            0.008_746_094_0,
+            0.004_870_353_0,
+            -0.000_391_740_4,
+            -0.000_675_449_4,
+            -0.000_117_476_8,
+        ];
+        for (i, (tap, printed)) in high_pass().iter().zip(reference).enumerate() {
+            assert!(
+                (tap - printed).abs() <= 5e-11,
+                "tap {i}: {tap} vs {printed}"
+            );
+        }
+        for (i, &low) in LOW.iter().enumerate() {
+            let sign = if i % 2 == 0 { 1.0 } else { -1.0 };
+            assert_eq!(low, sign * high_pass()[TAPS - 1 - i]);
+        }
     }
 }

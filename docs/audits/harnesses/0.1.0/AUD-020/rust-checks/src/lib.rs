@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests {
     use stego_next::model::{BLOCK, Costs, DctPlane};
-    use stego_next::stc::{binary_embed, ternary_embed, ternary_extract};
+    use stego_next::stc::{Code, binary_embed, ternary_embed, ternary_extract};
     use stego_next::uerd;
 
     /// Binary STC promises the minimum total cost; mixed-sign costs near `f64::MAX` must not make
@@ -12,7 +12,8 @@ mod tests {
     fn binary_embed_keeps_the_cheapest_path_when_mixed_sign_costs_overflow() {
         let m = f64::MAX;
         let costs = [-0.9 * m, -m, m, 0.5 * m, -0.9 * m];
-        let stego = binary_embed(&[1; 5], &costs, &[1, 1, 0, 0], &[1; 5], 1, usize::MAX);
+        let stego = Code::new(1, usize::MAX)
+            .and_then(|code| binary_embed(&[1; 5], &costs, &[1, 1, 0, 0], &[1; 5], code));
         // Flipping 2, 3 and 4 costs 0.6 M; flipping 2 alone costs M.
         assert_eq!(stego, Ok(vec![1, 1, 0, 0, 0]));
     }
@@ -28,8 +29,14 @@ mod tests {
             minus[i] = 0.0;
         }
         let message = [1_u8, 0, 1];
-        let result = ternary_embed(&vec![0; n], &Costs { plus, minus }, &message, 12, 128);
-        let read = result.and_then(|t| ternary_extract(&t.stego, t.layer_bits, 12, 128));
+        let result = ternary_embed(
+            &vec![0; n],
+            &Costs { plus, minus },
+            &message,
+            12,
+            Code::PRODUCT,
+        );
+        let read = result.and_then(|t| ternary_extract(&t.stego, t.layer_bits, 12, Code::PRODUCT));
         assert_eq!(read, Ok(message.to_vec()));
     }
 
@@ -43,8 +50,8 @@ mod tests {
                 plus: vec![cost; 64],
                 minus: vec![cost; 64],
             };
-            let read = ternary_embed(&[0; 64], &costs, &message, 3, 128)
-                .and_then(|t| ternary_extract(&t.stego, t.layer_bits, 3, 128));
+            let read = ternary_embed(&[0; 64], &costs, &message, 3, Code::PRODUCT)
+                .and_then(|t| ternary_extract(&t.stego, t.layer_bits, 3, Code::PRODUCT));
             assert_eq!(read, Ok(message.to_vec()), "cost {cost:e}");
         }
     }

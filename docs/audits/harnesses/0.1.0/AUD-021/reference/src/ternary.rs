@@ -15,7 +15,13 @@
 //!   uses the coder's.
 //! - The layers' parity-check matrices are the binary coder's (see [`Matrix`]) with the columns
 //!   `stc::columns(n, h, seed ^ 2)` for layer one and `seed ^ 1` for layer two
-//!   (`stc.rs:492,512,574,581`, the only facts taken from the code).
+//!   (`stc.rs:492,512,574,581`, the only facts taken from the code). After the audit
+//!   (AUD-021-API008) the crate documents `stc::columns(n, h, stc::layer_seed(seed, layer))`.
+//! - After the audit (AUD-020-API006, AUD-021-API011, API012) the coder documents its layers as:
+//!   layer one the cheapest solution after which layer two has one (exhaustively on covers of up
+//!   to 16 elements), in costs divided by λ where some `λρ` overflows; with no layer-one bits,
+//!   layer two at `min(ρ+, ρ−)` per element, each change in its cheaper direction; and the
+//!   automatic split tries every split, nearest to the expected payload first, up to 64.
 //!
 //! The comparison checks the stego values (±1 changes in permitted directions only), both
 //! syndromes, the reported fields, the payload equation for `λ`, the optimality of each layer by
@@ -69,14 +75,15 @@ impl TernaryCase {
         } else {
             self.segment.to_string()
         };
+        let code = format!("Code::new({}, {segment})?", self.height);
         match self.first {
             Some(first) => format!(
-                "ternary_embed_split_with(&{:?}, {costs}, &{:?}, {}, {segment}, {first}, {})",
-                self.cover, self.message, self.seed, self.height
+                "ternary_embed_split(&{:?}, {costs}, &{:?}, {}, {code}, {first})",
+                self.cover, self.message, self.seed
             ),
             None => format!(
-                "ternary_embed_with(&{:?}, {costs}, &{:?}, {}, {segment}, {})",
-                self.cover, self.message, self.seed, self.height
+                "ternary_embed(&{:?}, {costs}, &{:?}, {}, {code})",
+                self.cover, self.message, self.seed
             ),
         }
     }
@@ -229,6 +236,17 @@ fn syndrome_mask(columns: &[u64], v: &[u8]) -> u64 {
 /// Minimum of `Σ cost` over flip patterns `d` (allowed where `allowed` is set) with
 /// `H · d = target`, by Gray-code enumeration; None when no pattern is valid.
 fn minimum(columns: &[u64], costs: &[f64], allowed: u32, target: u64) -> Option<f64> {
+    minimum_where(columns, costs, allowed, target, |_| true)
+}
+
+/// [`minimum`] over the valid patterns that `accept` also takes.
+fn minimum_where(
+    columns: &[u64],
+    costs: &[f64],
+    allowed: u32,
+    target: u64,
+    accept: impl Fn(u32) -> bool,
+) -> Option<f64> {
     let n = columns.len();
     let (mut pattern, mut syndrome, mut best) = (0_u32, 0_u64, None::<f64>);
     for step in 0..(1_u64 << n) {
@@ -237,7 +255,7 @@ fn minimum(columns: &[u64], costs: &[f64], allowed: u32, target: u64) -> Option<
             pattern ^= 1 << bit;
             syndrome ^= columns[bit];
         }
-        if syndrome == target && pattern & !allowed == 0 {
+        if syndrome == target && pattern & !allowed == 0 && accept(pattern) {
             let cost: f64 = (0..n)
                 .filter(|&i| (pattern >> i) & 1 == 1)
                 .map(|i| costs[i])
@@ -255,8 +273,13 @@ fn layers(case: &TernaryCase, first: usize) -> Option<(Matrix, Matrix)> {
     if first > m || first > n || m - first > n {
         return None;
     }
-    let second = stc::columns(n, case.height, case.seed ^ 2).ok()?;
-    let lsb = stc::columns(n, case.height, case.seed ^ 1).ok()?;
+    let second = stc::columns(
+        n,
+        case.height,
+        stc::layer_seed(case.seed, stc::Layer::Second),
+    )
+    .ok()?;
+    let lsb = stc::columns(n, case.height, stc::layer_seed(case.seed, stc::Layer::Lsb)).ok()?;
     Some((
         Matrix::new(n, first, &second, case.height, case.segment),
         Matrix::new(n, m - first, &lsb, case.height, case.segment),
@@ -279,18 +302,7 @@ pub fn split_feasible(case: &TernaryCase, first: usize) -> bool {
     let toward_ok = (0..n)
         .filter(|&i| items[i].rho_toward.is_finite())
         .fold(0_u32, |acc, i| acc | (1 << i));
-    let rows1 = h1.rows;
-    let columns1: Vec<Bits> = h1
-        .columns
-        .iter()
-        .map(|rows| {
-            let mut v = gf2::zeros(rows1);
-            for &r in rows {
-                gf2::set(&mut v, r);
-            }
-            v
-        })
-        .collect();
+    let columns1 = bit_columns(&h1);
     let (mut pattern, mut syndrome) = (0_u32, 0_u64);
     for step in 0..(1_u64 << n) {
         if step > 0 {
@@ -301,31 +313,61 @@ pub fn split_feasible(case: &TernaryCase, first: usize) -> bool {
         if syndrome != target2 || pattern & !toward_ok != 0 {
             continue;
         }
-        // Layer two: base parities after layer one, free where unflipped and away is finite.
-        let mut target1 = gf2::zeros(rows1);
-        for (r, &bit) in case.message[first..].iter().enumerate() {
-            if bit == 1 {
-                gf2::set(&mut target1, r);
-            }
-        }
-        let mut basis = Basis::new(rows1);
-        for i in 0..n {
-            let flipped = (pattern >> i) & 1 == 1;
-            if p1(x[i]) ^ u8::from(flipped) == 1 {
-                gf2::xor_into(&mut target1, &columns1[i]);
-            }
-            if !flipped && items[i].rho_away.is_finite() {
-                basis.insert(&columns1[i]);
-            }
-        }
-        if basis.contains(&target1) {
+        if lsb_feasible(case, &items, &x, &columns1, h1.rows, first, pattern) {
             return true;
         }
     }
     false
 }
 
-/// The layer-one sizes the automatic split tries at `λ` (`stc.rs:400-406`).
+/// The columns of a matrix as GF(2) vectors of its rows.
+fn bit_columns(matrix: &Matrix) -> Vec<Bits> {
+    matrix
+        .columns
+        .iter()
+        .map(|rows| {
+            let mut v = gf2::zeros(matrix.rows);
+            for &r in rows {
+                gf2::set(&mut v, r);
+            }
+            v
+        })
+        .collect()
+}
+
+/// Whether layer two has a solution after the layer-one flips `pattern`: base parities after
+/// layer one, free where unflipped and the away change is finite, decided over GF(2).
+fn lsb_feasible(
+    case: &TernaryCase,
+    items: &[Element],
+    x: &[i64],
+    columns1: &[Bits],
+    rows1: usize,
+    first: usize,
+    pattern: u32,
+) -> bool {
+    let mut target1 = gf2::zeros(rows1);
+    for (r, &bit) in case.message[first..].iter().enumerate() {
+        if bit == 1 {
+            gf2::set(&mut target1, r);
+        }
+    }
+    let mut basis = Basis::new(rows1);
+    for i in 0..case.cover.len() {
+        let flipped = (pattern >> i) & 1 == 1;
+        if p1(x[i]) ^ u8::from(flipped) == 1 {
+            gf2::xor_into(&mut target1, &columns1[i]);
+        }
+        if !flipped && items[i].rho_away.is_finite() {
+            basis.insert(&columns1[i]);
+        }
+    }
+    basis.contains(&target1)
+}
+
+/// The layer-one sizes the automatic split tries at `λ` (`stc.rs:400-406`; after the audit the
+/// crate documents the shares first, then every other split whose layers fit the cover by its
+/// distance from the expected payload, each once, at most 64).
 #[must_use]
 pub fn tried_splits(case: &TernaryCase, lambda: f64) -> Vec<usize> {
     let expected: f64 = elements(case)
@@ -343,10 +385,26 @@ pub fn tried_splits(case: &TernaryCase, lambda: f64) -> Vec<usize> {
             }
         })
         .sum();
-    SPLITS
-        .iter()
-        .map(|share| ((expected * share).round() as usize).min(case.message.len()))
-        .collect()
+    let (m, n) = (case.message.len(), case.cover.len());
+    let fits = |s: usize| s <= n && m - s <= n;
+    let mut tried: Vec<usize> = Vec::new();
+    for share in SPLITS {
+        let s = ((expected * share).round() as usize).min(m);
+        if fits(s) && !tried.contains(&s) {
+            tried.push(s);
+        }
+    }
+    let mut rest: Vec<usize> = (0..=m)
+        .filter(|&s| fits(s) && !tried.contains(&s))
+        .collect();
+    rest.sort_by(|a, b| {
+        (*a as f64 - expected)
+            .abs()
+            .total_cmp(&(*b as f64 - expected).abs())
+    });
+    tried.extend(rest);
+    tried.truncate(64);
+    tried
 }
 
 /// Compares the coder on one case with the reference.
@@ -356,25 +414,12 @@ pub fn compare(case: &TernaryCase) -> TernaryOutcome {
         plus: case.plus.clone(),
         minus: case.minus.clone(),
     };
-    let result = match case.first {
-        Some(first) => stc::ternary_embed_split_with(
-            &case.cover,
-            &costs,
-            &case.message,
-            case.seed,
-            case.segment,
-            first,
-            case.height,
-        ),
-        None => stc::ternary_embed_with(
-            &case.cover,
-            &costs,
-            &case.message,
-            case.seed,
-            case.segment,
-            case.height,
-        ),
-    };
+    let result = stc::Code::new(case.height, case.segment).and_then(|code| match case.first {
+        Some(first) => {
+            stc::ternary_embed_split(&case.cover, &costs, &case.message, case.seed, code, first)
+        }
+        None => stc::ternary_embed(&case.cover, &costs, &case.message, case.seed, code),
+    });
     let mut outcome = TernaryOutcome {
         class: Class::Agree,
         detail: String::new(),
@@ -462,7 +507,9 @@ fn judge(case: &TernaryCase, t: &Ternary, outcome: &mut TernaryOutcome) -> Resul
     if h2.syndrome(&second) != case.message[..first] || h1.syndrome(&low) != case.message[first..] {
         return fail("ternary-wrong-syndrome", String::new());
     }
-    match stc::ternary_extract_with(&t.stego, t.layer_bits, case.seed, case.segment, case.height) {
+    match stc::Code::new(case.height, case.segment)
+        .and_then(|code| stc::ternary_extract(&t.stego, t.layer_bits, case.seed, code))
+    {
         Ok(read) if read == case.message => {}
         other => return fail("ternary-extract-disagrees", format!("{other:?}")),
     }
@@ -485,9 +532,24 @@ fn check_lambda(
 ) -> Result<(), String> {
     let m = case.message.len() as f64;
     let lambda = t.lambda;
+    if lambda == f64::INFINITY {
+        // After AUD-020-API007's fix the coder reports λ = +∞ exactly where λ exceeds f64::MAX.
+        let costs = Costs {
+            plus: case.plus.clone(),
+            minus: case.minus.clone(),
+        };
+        return match stc::solve_lambda(&costs, m) {
+            Err(StcError::Range) => Ok(()),
+            other => Err(format!("λ = +∞ where solve_lambda gives {other:?}")),
+        };
+    }
     for i in 0..case.cover.len() {
         let ours = probabilities(lambda, case.plus[i], case.minus[i]);
-        let theirs = stc::change_probabilities(lambda, case.plus[i], case.minus[i]);
+        let Ok(theirs) = stc::change_probabilities(lambda, case.plus[i], case.minus[i]) else {
+            return Err(format!(
+                "change_probabilities refuses λ = {lambda:e} at element {i}"
+            ));
+        };
         if (ours[0] - theirs[0]).abs() > 1e-12 || (ours[1] - theirs[1]).abs() > 1e-12 {
             return Err(format!(
                 "change_probabilities at element {i}: {theirs:?} vs {ours:?}"
@@ -542,8 +604,11 @@ fn check_layers(case: &TernaryCase, t: &Ternary, h2: &Matrix, h1: &Matrix) -> Re
     let items = elements(case);
     let x: Vec<i64> = case.cover.iter().map(|&v| i64::from(v)).collect();
     let y: Vec<i64> = t.stego.iter().map(|&v| i64::from(v)).collect();
-    // Layer one.
-    let c2: Vec<f64> = items.iter().map(|e| layer_one_cost(t.lambda, e)).collect();
+    if first == 0 {
+        return check_free_lsb_layer(case, &items, &x, &y, &masks(h1));
+    }
+    // Layer one: minimal among the solutions after which layer two has one.
+    let c2 = layer_one_costs(t.lambda, &items);
     let cols2 = masks(h2);
     let x2: Vec<u8> = x.iter().map(|&v| p2(v)).collect();
     let target2 = mask_of(&case.message[..first]) ^ syndrome_mask(&cols2, &x2);
@@ -552,7 +617,10 @@ fn check_layers(case: &TernaryCase, t: &Ternary, h2: &Matrix, h1: &Matrix) -> Re
         .fold(0_u32, |acc, i| acc | (1 << i));
     let chosen2: Vec<usize> = (0..n).filter(|&i| p2(y[i]) != x2[i]).collect();
     let cost2: f64 = chosen2.iter().map(|&i| c2[i]).sum();
-    let best2 = minimum(&cols2, &c2, finite2, target2);
+    let columns1 = bit_columns(h1);
+    let best2 = minimum_where(&cols2, &c2, finite2, target2, |pattern| {
+        lsb_feasible(case, &items, &x, &columns1, h1.rows, first, pattern)
+    });
     let scale2: f64 = c2.iter().filter(|c| c.is_finite()).map(|c| c.abs()).sum();
     match best2 {
         Some(best) if cost2 <= best + 1e-9 * scale2.max(1e-300) => {}
@@ -577,6 +645,67 @@ fn check_layers(case: &TernaryCase, t: &Ternary, h2: &Matrix, h1: &Matrix) -> Re
     let cost1: f64 = (0..n).filter(|&i| p1(y[i]) != base[i]).map(|i| c1[i]).sum();
     let scale1: f64 = c1.iter().filter(|c| c.is_finite()).sum();
     match minimum(&cols1, &c1, free1, target1) {
+        Some(best) if cost1 <= best + 1e-9 * scale1.max(1e-300) => Ok(()),
+        other => Err(format!("layer two costs {cost1:e}, minimum {other:?}")),
+    }
+}
+
+/// Layer-one costs at `λ` as the coder documents them: `ln((1 − q)/q)`, all divided by `λ` (then
+/// above 1) when some finite toward cost overflows `λρ`, which keeps every finite cost finite and
+/// the minimiser unchanged (AUD-020-API006's fix).
+fn layer_one_costs(lambda: f64, items: &[Element]) -> Vec<f64> {
+    let overflow = items
+        .iter()
+        .any(|e| e.rho_toward.is_finite() && (lambda * e.rho_toward).is_infinite());
+    items
+        .iter()
+        .map(|e| {
+            if !overflow {
+                layer_one_cost(lambda, e)
+            } else if e.rho_toward.is_finite() {
+                // ln((1 − q)/q) = λρt + ln(1 + e^{−λρa}), divided by λ.
+                e.rho_toward + log_sum_exp(&[0.0, log_weight(lambda, e.rho_away)]) / lambda
+            } else {
+                f64::INFINITY
+            }
+        })
+        .collect()
+}
+
+/// With no layer-one bits nothing constrains the second bit: layer two is one binary layer over
+/// every element with a permitted change, at `min(ρ+, ρ−)`, each change in its cheaper
+/// direction (AUD-021-API012's fix).
+fn check_free_lsb_layer(
+    case: &TernaryCase,
+    items: &[Element],
+    x: &[i64],
+    y: &[i64],
+    cols1: &[u64],
+) -> Result<(), String> {
+    let n = case.cover.len();
+    let c1: Vec<f64> = items.iter().map(|e| e.rho_toward.min(e.rho_away)).collect();
+    let free1 = (0..n)
+        .filter(|&i| c1[i].is_finite())
+        .fold(0_u32, |acc, i| acc | (1 << i));
+    let base: Vec<u8> = x.iter().map(|&v| p1(v)).collect();
+    let target1 = mask_of(&case.message) ^ syndrome_mask(cols1, &base);
+    let mut cost1 = 0.0;
+    for i in (0..n).filter(|&i| y[i] != x[i]) {
+        let paid = if y[i] > x[i] {
+            case.plus[i]
+        } else {
+            case.minus[i]
+        };
+        if paid != c1[i] {
+            return Err(format!(
+                "element {i} takes the dearer change: {paid:e} where {:e} is permitted",
+                c1[i]
+            ));
+        }
+        cost1 += paid;
+    }
+    let scale1: f64 = c1.iter().filter(|c| c.is_finite()).sum();
+    match minimum(cols1, &c1, free1, target1) {
         Some(best) if cost1 <= best + 1e-9 * scale1.max(1e-300) => Ok(()),
         other => Err(format!("layer two costs {cost1:e}, minimum {other:?}")),
     }
@@ -653,10 +782,7 @@ fn layer_one_feasible(case: &TernaryCase, first: usize, lambda: f64) -> bool {
         return false;
     };
     let n = case.cover.len();
-    let c2: Vec<f64> = elements(case)
-        .iter()
-        .map(|e| layer_one_cost(lambda, e))
-        .collect();
+    let c2 = layer_one_costs(lambda, &elements(case));
     let cols2 = masks(&h2);
     let x2: Vec<u8> = case.cover.iter().map(|&v| p2(i64::from(v))).collect();
     let target2 = mask_of(&case.message[..first]) ^ syndrome_mask(&cols2, &x2);
@@ -750,8 +876,8 @@ fn classify_capacity(case: &TernaryCase, costs: &Costs) -> Failure {
         "{} returned Capacity; capacity {capacity} bits",
         case.render()
     );
-    let lambda = match stc::solve_lambda(costs, m as f64) {
-        Ok(lambda) => lambda,
+    match stc::solve_lambda(costs, m as f64) {
+        Ok(_) => {}
         Err(_) => {
             let tiny = costs
                 .plus
@@ -766,11 +892,11 @@ fn classify_capacity(case: &TernaryCase, costs: &Costs) -> Failure {
             };
             return (class, detail);
         }
-    };
-    // The automatic split reports the error of its last try (share 0.9).
-    let last = match case.first {
-        Some(first) => first,
-        None => tried_splits(case, lambda)[SPLITS.len() - 1],
+    }
+    // After the audit the automatic split tries only splits whose layers fit the cover, so it
+    // reports Capacity only for a payload beyond the capacity.
+    let Some(last) = case.first else {
+        return (Class::Mismatch("ternary-unexpected-capacity"), detail);
     };
     if last > n || m.saturating_sub(last) > n {
         return (Class::Agree, String::new());

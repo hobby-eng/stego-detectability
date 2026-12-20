@@ -226,6 +226,32 @@ fn impossible_payloads_are_rejected() {
     assert!(solve_fi(&spread(1000), bits).is_ok());
 }
 
+/// A search that cannot reach its payload is a computation failure, not a payload refusal:
+/// `validate_payload` refuses payloads beyond the capacity first, so the solvers are called here
+/// directly with one, as a non-converging search would leave them.
+#[test]
+fn solver_failures_are_computation_errors() {
+    let fi = spread(64);
+    let ln_fi: Vec<f64> = fi.iter().map(|v| v.ln()).collect();
+    let view = View {
+        values: &ln_fi,
+        order: None,
+    };
+    // Ten bits past the capacity: the exact passes also accept a miss of up to one bit.
+    let beyond = 64.0 * 3.0f64.log2() + 10.0;
+    let mut out = vec![0.0; fi.len()];
+    assert_eq!(
+        solve(view, beyond, &mut out, Output::Beta),
+        Err(CostError::Computation)
+    );
+    assert_eq!(table_lambda(view, beyond), Err(CostError::Computation));
+    assert_eq!(
+        exact(view, beyond, 0.0, &mut out, Output::Cost),
+        Err(CostError::Computation)
+    );
+    assert!(solve(view, 10.0, &mut out, Output::Beta).is_ok());
+}
+
 #[test]
 fn uncapped_cost_solves_its_equation_past_the_floor() {
     // ρ (2 + e^ρ) = e^k in logarithms, from k = −60 to far past the floor's k ≈ 697.3;

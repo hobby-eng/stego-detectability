@@ -1,5 +1,5 @@
-//! Embeds random messages into 512x512 luminance tiles for the detectability comparison
-//! (`tmp/stego-next-compare/DETECTABILITY-PLAN.md`, stage 1, and `tmp/stego-gpu`).
+//! Embeds random messages into 512x512 luminance tiles for the first stage of the research
+//! comparison of embedding methods by detectability.
 //!
 //! Reads `DATA/tiles/<tile>.npy` (int16, 64x64x8x8 quantized luminance coefficients, jpeglib's
 //! layout) and `<tile>.qt.npy` (int16, 8x8). Writes `OUT/<method>-<payload>/<tile>.npy`: one int32
@@ -23,22 +23,36 @@ use std::error::Error;
 use std::fs;
 use std::io::Write;
 use std::path::Path;
+use std::process::ExitCode;
 
 use stego_next::jcrfw::JCrfw;
 use stego_next::jmipod::JMiPod;
 use stego_next::juniward::JUniward;
 use stego_next::model::{BLOCK, CostModel, DctPlane, Permitted};
 use stego_next::policy::{ZeroRule, permitted};
-use stego_next::stc::{HEIGHT, SEGMENT_BITS, binary_embed, columns, ternary_embed};
+use stego_next::stc::{Code, binary_embed, columns, ternary_embed};
 
 const BLOCKS: usize = 64;
+/// The longest NPY header read: NumPy pads headers to 64 bytes, far below this.
+const NPY_HEADER: u64 = 65_536;
+/// The longest list of tiles read.
+const TILES_BYTES: u64 = 64 << 20;
 
 mod support {
+    pub mod args;
+    pub mod input;
     pub mod npy;
 }
 
-fn read_npy_i16(path: &Path, shape: &[usize]) -> Result<Vec<i16>, Box<dyn Error>> {
-    support::npy::npy_i16(&fs::read(path)?, shape)
+use support::args::{arguments, exit, parse};
+use support::input::{coefficient_count, read};
+
+/// An int16 NPY file of `shape` (`count` values), refused before reading when its size cannot be
+/// the values plus a header.
+fn read_npy_i16(path: &Path, shape: &[usize], count: usize) -> Result<Vec<i16>, Box<dyn Error>> {
+    let data = 2 * count as u64;
+    let bytes = read("NPY tile", path, data + 10, data + 12 + NPY_HEADER)?;
+    support::npy::npy_i16(&bytes, shape)
         .map_err(|error| format!("{}: {error}", path.display()).into())
 }
 
@@ -97,8 +111,12 @@ fn plane_of(data: &Path, tile: &str) -> Result<DctPlane, Box<dyn Error>> {
     if raw_file.parent() != Some(data) || table_file.parent() != Some(data) {
         return Err("tile input escapes the tile directory".into());
     }
-    let raw = read_npy_i16(&raw_file, &[BLOCKS, BLOCKS, 8, 8])?;
-    let qt = read_npy_i16(&table_file, &[8, 8])?;
+    let raw = read_npy_i16(
+        &raw_file,
+        &[BLOCKS, BLOCKS, 8, 8],
+        coefficient_count(BLOCKS, BLOCKS)?,
+    )?;
+    let qt = read_npy_i16(&table_file, &[8, 8], BLOCK)?;
     let mut quant = [0_u16; BLOCK];
     for (step, value) in quant.iter_mut().zip(&qt) {
         *step = u16::try_from(*value)?;
@@ -170,8 +188,9 @@ fn embed(
             .map(|(&step, (&plus, &minus))| if step > 0 { plus } else { minus })
             .collect();
         let cover: Vec<u8> = values.iter().map(|q| (q.abs() % 2) as u8).collect();
-        let matrix = columns(cover.len(), HEIGHT, seed)?;
-        let stego = binary_embed(&cover, &flip_costs, &message, &matrix, HEIGHT, SEGMENT_BITS)
+        let code = Code::PRODUCT;
+        let matrix = columns(cover.len(), code.height(), seed)?;
+        let stego = binary_embed(&cover, &flip_costs, &message, &matrix, code)
             .map_err(|e| format!("{e:?}"))?;
         return Ok(cover
             .iter()
@@ -181,7 +200,7 @@ fn embed(
             .map(|(i, _)| (positions[i], moves[i]))
             .collect());
     }
-    let result = ternary_embed(&values, &costs, &message, seed, SEGMENT_BITS)
+    let result = ternary_embed(&values, &costs, &message, seed, Code::PRODUCT)
         .map_err(|e| format!("{e:?}"))?;
     Ok(values
         .iter()
@@ -209,15 +228,24 @@ fn valid_tile(tile: &str) -> bool {
             .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, b'_' | b'-' | b'.'))
 }
 
-fn main() -> Result<(), Box<dyn Error>> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+fn main() -> ExitCode {
+    exit("tile_embed", run())
+}
+
+fn run() -> Result<(), Box<dyn Error>> {
+    let args = arguments();
     let [data, out, methods, payloads, tiles_file] = args.as_slice() else {
         return Err("usage: tile_embed DATA OUT METHODS PAYLOADS TILES-FILE".into());
     };
     let (data, out) = (Path::new(data), Path::new(out));
+    let methods: String = parse("METHODS", methods)?;
+    let payloads: String = parse("PAYLOADS", payloads)?;
     let payloads: Vec<f64> = payloads
         .split(',')
-        .map(str::parse)
+        .map(|rate| {
+            rate.parse()
+                .map_err(|error| format!("PAYLOADS {rate:?}: {error}"))
+        })
         .collect::<Result<_, _>>()?;
     if payloads
         .iter()
@@ -234,7 +262,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     }) {
         return Err("unknown tile embedding method".into());
     }
-    let tiles = fs::read_to_string(tiles_file)?;
+    let tiles_path = Path::new(tiles_file);
+    let tiles = String::from_utf8(read("TILES-FILE", tiles_path, 0, TILES_BYTES)?)
+        .map_err(|_| format!("TILES-FILE {}: not UTF-8 text", tiles_path.display()))?;
     let tiles = tiles.lines().map(str::trim).filter(|t| !t.is_empty());
     if !tiles.clone().all(valid_tile) {
         return Err("invalid tile name".into());

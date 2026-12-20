@@ -16,10 +16,103 @@ import jmipod_compare as comparison
 
 
 class IdentityTests(unittest.TestCase):
-    def test_the_campaign_identity_covers_every_source_of_the_probe(self):
-        identity = comparison.source_identity()
-        for source in ("examples/jmipod_probe.rs", "examples/support/fixture.rs", "src/model.rs"):
-            self.assertIn(source, identity)
+    """The campaign's identity follows the probe's dep-info file (synthetic files)."""
+
+    def setUp(self):
+        scratch = comparison.ROOT / "target/jmipod-checkpoint-tests"
+        scratch.mkdir(parents=True, exist_ok=True)
+        self.temporary = tempfile.TemporaryDirectory(dir=scratch)
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name).resolve()
+        self.sources = ["src/lib.rs", "src/jmipod/probability.rs",
+                        "examples/jmipod_probe.rs", "examples/support/two words.rs"]
+        for name in self.sources + list(comparison.CAMPAIGN_FILES):
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"synthetic {name}\n")
+        self.probe = self.root / "target/release/examples/jmipod_probe"
+        self.probe.parent.mkdir(parents=True)
+        self.probe.write_bytes(b"synthetic probe")
+        self.write_dep_info(self.sources)
+
+    def write_dep_info(self, names):
+        escaped = [str(self.root / name).replace(" ", "\\ ") for name in names]
+        self.probe.with_name("jmipod_probe.d").write_text(
+            f"{self.probe}: {' '.join(escaped)}\n")
+
+    def test_the_identity_lists_every_source_of_the_dep_info(self):
+        identity = comparison.source_identity(self.probe, self.root)
+        for name in self.sources + list(comparison.CAMPAIGN_FILES):
+            self.assertEqual(identity[name], comparison.sha256(self.root / name))
+        self.assertEqual(
+            set(identity), set(self.sources) | set(comparison.CAMPAIGN_FILES))
+
+    def test_a_source_outside_the_tree_or_another_binary_is_refused(self):
+        self.write_dep_info(self.sources + ["../outside.rs"])
+        with self.assertRaisesRegex(ValueError, "outside"):
+            comparison.source_identity(self.probe, self.root)
+        self.probe.with_name("jmipod_probe.d").write_text(
+            f"{self.root / 'other'}: {self.root / 'src/lib.rs'}\n")
+        with self.assertRaisesRegex(ValueError, "another binary"):
+            comparison.dep_info_sources(self.probe, self.root)
+
+    def test_an_unrebuilt_edit_is_refused(self):
+        now = time.time()
+        os.utime(self.probe, (now, now))
+        comparison.check_probe(self.probe, self.root)
+        # An edit of a library source after the last build of the probe.
+        edited = self.root / "src/jmipod/probability.rs"
+        os.utime(edited, (now + 10, now + 10))
+        with self.assertRaisesRegex(ValueError, "older than src/jmipod/probability.rs"):
+            comparison.check_probe(self.probe, self.root)
+        os.utime(self.probe, (now + 20, now + 20))
+        comparison.check_probe(self.probe, self.root)
+
+    def test_a_resumed_campaign_compares_its_sources_both_ways(self):
+        previous = comparison.source_identity(self.probe, self.root)
+        script = "validation/jmipod_compare.py"
+        comparison.compare_sources(previous, dict(previous), script)
+        added = dict(previous, **{"src/new.rs": "0" * 64})
+        with self.assertRaisesRegex(ValueError, r"added \['src/new.rs'\]"):
+            comparison.compare_sources(previous, added, script)
+        removed = dict(previous)
+        del removed["src/lib.rs"]
+        with self.assertRaisesRegex(ValueError, r"removed \['src/lib.rs'\]"):
+            comparison.compare_sources(previous, removed, script)
+        changed = dict(previous, **{"src/lib.rs": "0" * 64})
+        with self.assertRaisesRegex(ValueError, "numerical source changed: src/lib.rs"):
+            comparison.compare_sources(previous, changed, script)
+        with_script = dict(previous, **{script: "1" * 64})
+        comparison.compare_sources(with_script, dict(with_script, **{script: "2" * 64}), script)
+
+
+class LimitTests(unittest.TestCase):
+    """A case past its attempt or time limit ends as a recorded failure."""
+
+    def test_cases_past_their_attempts_are_not_started_again(self):
+        attempts = {1: 1, 2: 3, 3: 2}
+        self.assertEqual(comparison.requeue_or_fail([1, 2, 3], attempts, 3), ([1, 3], [2]))
+        self.assertEqual(comparison.requeue_or_fail([4], {}, 1), ([4], []))
+
+    def test_an_overdue_case_is_stopped_and_reported(self):
+        scratch = comparison.ROOT / "target/jmipod-checkpoint-tests"
+        scratch.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as folder:
+            logs = [(Path(folder) / f"{i}.log").open("w") for i in range(2)]
+            jobs = [subprocess.Popen([sys.executable, "-c", "import time;time.sleep(30)"],
+                                     stdout=log, stderr=log, start_new_session=True)
+                    for log in logs]
+            active = [(4, jobs[0], 0, logs[0]), (5, jobs[1], 0, logs[1])]
+            try:
+                started = {4: 0.0, 5: 95.0}
+                self.assertEqual(comparison.end_overdue(active, started, 100.0, 10), [4])
+                self.assertEqual([item[0] for item in active], [5])
+                self.assertIsNotNone(jobs[0].poll())
+                self.assertTrue(logs[0].closed)
+                self.assertIsNone(jobs[1].poll())
+                self.assertEqual(comparison.end_overdue(active, started, 100.0, 10), [])
+            finally:
+                comparison.stop_jobs(active)
 
 
 class CheckpointTests(unittest.TestCase):

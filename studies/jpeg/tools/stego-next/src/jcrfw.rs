@@ -42,8 +42,8 @@ mod weights;
 
 use std::f64::consts::LN_2;
 
-use crate::jmipod::probability::{self, Output, View};
-use crate::jmipod::sampling::{Selection, Sum};
+use crate::jmipod::probability::{self, Output, Sum, View};
+use crate::jmipod::sampling::Selection;
 use crate::model::{BLOCK, CostError, CostModel, Costs, DctPlane, Permitted};
 
 /// Updates of the coupled solve at most, the exact one included.
@@ -156,9 +156,10 @@ impl JCrfw {
     ///
     /// Errors: [`CostError::Shape`] or [`CostError::Quantization`] for an invalid plane,
     /// [`CostError::Permission`] for mismatched, out-of-range or repeated positions,
-    /// [`CostError::Unsupported`] for one-direction permissions, [`CostError::Payload`] for a
-    /// payload that is not finite, negative or at least the ternary capacity of the permitted
-    /// positions. Zero payload returns `λ = 0`, `β = 1e-300` and `ρ ≈ 690.8` for permitted
+    /// [`CostError::Unsupported`] for one-direction permissions or more than `u32::MAX`
+    /// positions, [`CostError::Payload`] for a payload that is not finite, negative or at least
+    /// the ternary capacity of the permitted positions, [`CostError::Computation`] when the
+    /// payload search does not converge. Zero payload returns `λ = 0`, `β = 1e-300` and `ρ ≈ 690.8` for permitted
     /// positions, as J-MiPOD does.
     ///
     /// Working memory is about 24 bytes per position plus the per-block terms and bounded tiles.
@@ -212,7 +213,7 @@ fn zero_payload(permitted: &[Permitted]) -> Solution {
             }
         })
         .collect();
-    let mut bits = Sum::new();
+    let mut bits = Sum::default();
     for (&b, p) in beta.iter().zip(permitted) {
         if both(p) {
             bits.add(ternary_bits(b, probability::RHO_MAX));
@@ -502,8 +503,8 @@ impl<'a> Coupling<'a> {
     /// Payload, energy and the residual of `β_i FI_i = λ ρ_i / ln 2` at the returned `β`,
     /// summed in ascending position order.
     fn diagnostics(&self, beta: &[f64], rho: &[f64], lambda: f64) -> Diagnostics {
-        let (mut bits, mut energy) = (Sum::new(), Sum::new());
-        let (mut weighted, mut mass, mut worst) = (Sum::new(), Sum::new(), 0.0_f64);
+        let (mut bits, mut energy) = (Sum::default(), Sum::default());
+        let (mut weighted, mut mass, mut worst) = (Sum::default(), Sum::default(), 0.0_f64);
         let order = self.selection.order();
         for rank in 0..self.positions.len() {
             let index = order.map_or(rank, |o| o[rank] as usize);
