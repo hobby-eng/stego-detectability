@@ -525,6 +525,16 @@ The rehearsal kit now has a test module per subject; `pack.sh` packs all of them
 - An independent review of the changes found one medium problem (the control's tar walk skipped data where tarfile does not) and six low ones (two sealed writers outside the helper, exit 1 on a failed record write, the control runs in the seal's partition check, a reason the census's `small` exclusion replaced, the figure caption, an unused guard export and an overstated guard test); all are fixed above, with tests.
 - Not covered: CUDA training, a provider run, real photos and `pip-audit`, which needs the network.
 
+## Supply-chain check of 20 December 2026
+
+`pip-audit` 2.10.1 was run against OSV on 20 December 2026, after the AUD-020 and AUD-021 remediation; it is the check that both remediation records above list as not covered, and the part of AUD-021-SEC001 that AUD-022 found unrun. It finds no known vulnerability:
+
+- in the Python environment the remediation's checks ran in: 41 packages, among them Pillow 13.0.0, torch 2.14.1+cpu, torchvision 0.29.1+cpu, NumPy 2.3.5, SciPy 1.18.1, jpeglib 1.0.2, timm 1.0.32 and sealwatch 2026.6, none skipped;
+- in the pinned requirements of the AUD-017 harness, whose torch and torchvision lines name URLs and are covered by the environment above;
+- in the J-MiPOD comparison's requirements (`tools/stego-next/validation/requirements-jmipod.txt`).
+
+The advisories AUD-021 listed for Pillow 12.1.1 are fixed in 13.0.0. No dependency pin has changed since. Advisories published after 20 December 2026 are not covered.
+
 ## Documentation structure
 
 The prelaunch audits and the December 10 follow-up share one report and one JSON companion. The repository README links directly to the Python pipeline and Rust research helpers. The JPEG third-party notice is now beside the protocol and run guide.
