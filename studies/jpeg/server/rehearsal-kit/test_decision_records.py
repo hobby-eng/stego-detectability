@@ -204,11 +204,11 @@ class DecisionRecordTests(unittest.TestCase):
         """AUD-020-FUN015: a family without a twin and scores that identify no checkpoint exit 3, not 1."""
         with TemporaryDirectory() as work:
             (Path(work) / "families.json").write_text(json.dumps([dict(name="m1ju-x"), dict(name="m2ju-y", null_twin="nm2ju-y-0.02")]))
-            self.assertEqual(run_server("null_net.py", "--work", work, "--family", "m1ju-x").returncode, 3)
-            self.assertEqual(run_server("null_net.py", "--work", work, "--family", "m2ju-y").returncode, 3)
+            run_server("null_net.py", "--work", work, "--family", "m1ju-x", code=3)
+            run_server("null_net.py", "--work", work, "--family", "m2ju-y", code=3)
             # AUD-020-FUN015: an error of the evidence that the judgement does not classify is exit 3 too.
             (Path(work) / "families.json").unlink()
-            self.assertEqual(run_server("null_net.py", "--work", work, "--family", "m2ju-y").returncode, 3)
+            run_server("null_net.py", "--work", work, "--family", "m2ju-y", code=3)
 
     def test_the_learning_curve_family_is_not_replaced(self):
         """AUD-021-FUN005: while a Mode 1 finalist lacks a B1 record, no curve family is chosen."""

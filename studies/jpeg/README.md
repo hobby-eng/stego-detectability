@@ -82,9 +82,11 @@ python3 -I studies/jpeg/server/rehearsal-kit/local_smoke.py \
 ```
 
 The fixture generates synthetic JPEGs, compares a decoy pair, verifies the
-saved files, trains a small CNN and the selected CPU ensembles, checks the
-pinned SRNet on small input windows, and records
-an inconclusive confirmation. Keep the run with the package identity used for it.
+saved files, trains a small CNN and records
+an inconclusive confirmation. Two steps are optional: SRNet scores small input
+windows when the pinned checkpoint is in `studies/jpeg/weights/`, and the CPU
+ensembles of judges D and E train when `--sca-tool` is given. The line before
+`SYNTHETIC SMOKE PASSED` names each of them as done or skipped. Keep the run with the package identity used for it.
 
 Regenerating the base manifest `photos.jsonl` requires the public dataset tree, configured through
 `PHOTO_ROOT`, and the CSAFE index files `csafe.json` and `csafe-index.json`,

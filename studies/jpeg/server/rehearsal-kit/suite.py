@@ -25,12 +25,24 @@ def collect():
     gc.collect()
 
 
-def run_server(script, *args):
-    """Run a server program with resource warnings on; fail on an unclosed file in it."""
+def said(done, limit=1500):
+    """What a finished program ended with, for a failure's message: its exit code and the end of its standard
+    error as visible text."""
+    text = done.stderr if isinstance(done.stderr, str) else (done.stderr or b"").decode(errors="replace")
+    text = "".join(c if c.isprintable() or c == "\n" else repr(c)[1:-1] for c in text.strip()[-limit:])
+    return f"exit {done.returncode}, standard error: {text or 'empty'}"
+
+
+def run_server(script, *args, code=None):
+    """Run a server program with resource warnings on; fail on an unclosed file in it and, when `code` is given,
+    on another exit code, naming the program and what it said (AUD-023-ARC005). A test that expects a refusal
+    gives its code or checks the result itself."""
     done = subprocess.run([sys.executable, "-I", "-W", "always::ResourceWarning", SERVER / script, *map(str, args)],
                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     if "ResourceWarning" in done.stderr:
         raise AssertionError(f"{script} left a file open:\n{done.stderr[-2000:]}")
+    if code is not None and done.returncode != code:
+        raise AssertionError(f"{script}: expected exit {code}, got {said(done)}")
     return done
 
 

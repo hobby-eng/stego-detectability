@@ -36,7 +36,9 @@ lab="$rehearsal/core-target/release/stego-lab"
 sca_tool="$rehearsal/helpers-target/release/examples/sca_dctr"
 "$lab" --version
 printf '%s\n' "$pin" > "$rehearsal/stego-core-commit.txt"
-sha256sum "$lab" "$sca_tool" > "$rehearsal/tools.sha256"
+tools=("$lab")
+[ ! -x "$sca_tool" ] || tools+=("$sca_tool")
+sha256sum "${tools[@]}" > "$rehearsal/tools.sha256"
 ~~~
 
 The roster check is silent on success. The revision and clean-checkout checks
@@ -63,10 +65,10 @@ exercise SRNet inference as well.
 | 3 | `windows.py`, `train.py` and `score_grid.py` | `windows/`, `runs/`, `scores/` | The small CPU CNN trains for one epoch in FP32. Its score rows refer to A and B. |
 | 4 | `targeted.py` and `dctr_judge.py` | `targeted/`, `dctr/` and `scores/` | The targeted measurements, DCTR ensemble and SCA-DCTR ensemble finish. |
 | 5 | `admit.py` and `seal.py` | `admit-dev.json`, `dev-seal.json`, `admit-confirm.json` | The seal checks, confirmation records `nothing_to_confirm: true`, and the score files contain no test rows. |
-| 6 | `final_report.py` and `figures.py` | `final-report.md`, `figures/` | The report and ten figures with CSVs are present. The log ends in `SYNTHETIC SMOKE PASSED`. |
+| 6 | `final_report.py` and `figures.py` | `final-report.md`, `figures/` | The report and ten figures with CSVs are present. The log ends in `SYNTHETIC SMOKE PASSED`, after a line that names each optional step as done or skipped. |
 
 To check the CNN path alone, leave out `--sca-tool "$sca_tool"` and skip the
-`sca_dctr` build. That run omits training and scoring for D and E. The rehearsal
+`sca_dctr` build; `tools.sha256` then names `stego-lab` only. That run omits training and scoring for D and E. The rehearsal
 uses fixture-sized cohorts, so its metrics are unsuitable for scientific use.
 
 ## 3. Verify the writer and the settings

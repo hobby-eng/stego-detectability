@@ -137,4 +137,9 @@ for file in (work / "scores").glob("*.jsonl"):
     assert all(json.loads(line)["part"] != "test" for line in file.read_text().splitlines())
 run("final_report.py", "--work", work, "--local-preview")
 run("figures.py", "--work", work, "--stage", "dev", "--local-preview")
+# A green run says nothing of a step it left out (AUD-023-DOC010).
+weights = [folder / "weights/jin_srnet.ckpt" for folder in (server, server.parent)]  # a package, or the repository
+optional = {"SRNet scores (pinned checkpoint)": any(path.is_file() for path in weights),
+            "judges D and E (--sca-tool)": args.sca_tool is not None}
+print("optional steps: " + "; ".join(f"{step} {'done' if ran else 'SKIPPED'}" for step, ran in optional.items()), flush=True)
 print("SYNTHETIC SMOKE PASSED", flush=True)

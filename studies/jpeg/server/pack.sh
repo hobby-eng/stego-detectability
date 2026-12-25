@@ -67,7 +67,7 @@ fi
 [ -f "$here/VAST.md" ] && cp "$here/VAST.md" "$P/"
 # The local synthetic rehearsal and bracket checker.
 mkdir "$P/rehearsal-kit"
-cp "$here"/rehearsal-kit/{bracket_check.py,local_smoke.py,suite.py,test_regressions.py,test_laptop_tools.py,test_decision_records.py,test_study_rules.py,test_census_rules.py,test_declarations.py,test_photo_sources.py,test_decision_rules.py,test_decision_answers.py,test_operations.py,test_report_groups.py} "$P/rehearsal-kit/"
+cp "$here"/rehearsal-kit/{bracket_check.py,local_smoke.py,suite.py,test_regressions.py,test_laptop_tools.py,test_decision_records.py,test_study_rules.py,test_census_rules.py,test_declarations.py,test_photo_sources.py,test_decision_rules.py,test_decision_answers.py,test_operations.py,test_source_tools.py,test_report_groups.py} "$P/rehearsal-kit/"
 git -C "$core" archive "$rev" Cargo.toml Cargo.lock rust-toolchain.toml src lab xtask LICENSE-MIT LICENSE-APACHE |
   tar -C "$P/stego-core" -xf -
 printf '%s\n' "$rev" > "$P/stego-core/COMMIT"

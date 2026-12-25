@@ -33,14 +33,14 @@ class DeclarationAndWriterTests(unittest.TestCase):
             done, paths = self.declare(out, screening_summary(("grow1", "hfz8"), "grow1", mode2), "juniward|grow1",
                                        "juniward|hfz8", "jmipod|grow1", f"juniward|{mode2}")
             self.assertEqual(done.returncode, 0, done.stderr)
-            self.assertEqual(run_server("main_variants.py", "--check", *paths).returncode, 0)
+            run_server("main_variants.py", "--check", *paths, code=0)
             original = json.loads((out / "variants.json").read_text())
             for name, key, value in (("m2ju-grow1_binary-0.05", "share", 0.5), ("m1ju-grow1-0.05", "seed_of", "m1ju-grow1-0.02"),
                                      ("m1ju-grow1-0.05", "rule", "grow1,split=third")):
                 edited = [dict(v, **{key: value}) if v["name"] == name else v for v in original]
                 (out / "variants.json").write_text(json.dumps(edited))
                 with self.subTest(key=key):
-                    self.assertEqual(run_server("main_variants.py", "--check", *paths).returncode, 2)
+                    run_server("main_variants.py", "--check", *paths, code=2)
 
     def test_a_screening_summary_is_a_decision_only_when_its_rows_give_its_finalists(self):
         """AUD-020-API002: finalists that the rule does not give for the summary's rows are refused, and the
@@ -126,9 +126,9 @@ class DeclarationAndWriterTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             work = Path(directory)
             listed = json.loads((server / "screen-variants.json").read_text())
-            self.assertEqual(run_server("screen_variants.py", "--check", server / "screen-variants.json").returncode, 0)
+            run_server("screen_variants.py", "--check", server / "screen-variants.json", code=0)
             (work / "edited.json").write_text(json.dumps([dict(listed[0], share=0.5), *listed[1:]]))
-            self.assertEqual(run_server("screen_variants.py", "--check", work / "edited.json").returncode, 2)
+            run_server("screen_variants.py", "--check", work / "edited.json", code=2)
             summary = work / "summary.json"
             summary.write_text(json.dumps(screening_summary(("grow1", "hfz8,sigma=-4"), "grow1", None)))
             from screen_variants import generated
@@ -189,7 +189,7 @@ print(json.dumps(stats))
         """AUD-020-FUN007: the first variant of a group stays ok when the second returns a malformed list."""
         with TemporaryDirectory() as directory:
             root = Path(directory)
-            run_server("make_stego.py", *self.writer_case(root, (0.05, 0.1)))
+            run_server("make_stego.py", *self.writer_case(root, (0.05, 0.1)), code=0)
             records = {json.loads(line)["variant"]: json.loads(line)["status"]
                        for line in (root / "work/stego.jsonl").read_text().splitlines() if line.strip()}
         self.assertEqual(records, {"pv-full-0.05": "ok", "pv-full-0.1": "invalid"})
@@ -203,7 +203,7 @@ print(json.dumps(stats))
         with TemporaryDirectory() as directory:
             root = Path(directory)
             args = self.writer_case(root, (0.05,))
-            self.assertEqual(run_server("make_stego.py", *args).returncode, 0)
+            run_server("make_stego.py", *args, code=0)
             calls, steps = {}, []
             original, step = make_stego.file_hash, make_stego.Progress.step
 

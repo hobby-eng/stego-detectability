@@ -157,7 +157,7 @@ class StudyRuleTests(unittest.TestCase):
             common = ("--list", work / "list.jsonl", "--photos", work)
             for script, extra in (("scenes.py", ("--jobs", "1", "--out", work / "scenes.json")),
                                   ("census.py", ("--scenes", work / "scenes.json", "--out", work / "census.csv"))):
-                self.assertEqual(run_server(script, *common, *extra).returncode, 0)
+                run_server(script, *common, *extra, code=0)
             with open(work / "census.csv", newline="") as stream:
                 rows = {"/".join(r["path"].split("/")[-2:]): r for r in csv.DictReader(stream)}
         twins = ("iPhone14_3/a.jpg", "iPhone14_5/a.jpg")
@@ -386,7 +386,7 @@ class StudyRuleTests(unittest.TestCase):
             (run / "admit-dev.json").write_bytes(dev_path.read_bytes())
             check_request_origin(requests, run)
             paths = ("--variants", work / "variants.json", "--families", work / "families.json")
-            self.assertEqual(run_server("main_variants.py", "--check", *paths, "--work", run).returncode, 0)
+            run_server("main_variants.py", "--check", *paths, "--work", run, code=0)
             (run / "admit-dev.json").write_text("{}")  # the next round's analysis replaced it
             done = run_server("main_variants.py", "--check", *paths, "--work", run)
             self.assertEqual(done.returncode, 2)
@@ -707,9 +707,9 @@ class StudyRuleTests(unittest.TestCase):
             work = Path(directory)
             summary = work / "summary.json"
             summary.write_text(json.dumps(screening_summary(("grow1", "hfz8"), "grow1", None)))
-            self.assertEqual(run_server("main_variants.py", "--finalist", "juniward|grow1", "--finalist", "juniward|hfz8",
+            run_server("main_variants.py", "--finalist", "juniward|grow1", "--finalist", "juniward|hfz8",
                                         "--finalist", "jmipod|grow1", "--screening", summary,
-                                        "--variants", work / "v0.json", "--families", work / "f0.json").returncode, 0)
+                                        "--variants", work / "v0.json", "--families", work / "f0.json", code=0)
             rounds = ((dict(families={"m1ju-full": requesting(0.0141), "m1ju-grow1": requesting()}), "1"),
                       (dict(families={"m1ju-full": requesting(), "m1ju-grow1": requesting(0.0316)}), "2"))
             digests = {}

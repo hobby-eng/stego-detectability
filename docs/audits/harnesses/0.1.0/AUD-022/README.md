@@ -25,6 +25,10 @@ CARGO_PROBE=1 bash "$audit/run_probes.sh" "$py"
 Every script works in temporary folders (`TMPDIR` or `/tmp`) and removes them; none writes in the repository. `run_probes.sh`
 writes about 400 MB there.
 
+`run_probes.sh`, `each_mutation.sh` and two of the probes' expectations were changed after the audit, for AUD-023-ARC002 and
+AUD-023-ARC003 of [AUD-023](../../../../../studies/jpeg/audits/0.1.0.md#aud-023): a probe or a mutation run that did not run to
+its end is no longer taken for an answer. The digests in the audit's JSON record are of the files as the audit left them.
+
 ## What each script checks and the expected result on the reviewed commit
 
 - `tests_on_base.py PYTHON [BASE] [HEAD]` runs the six rehearsal-kit modules of HEAD (default `fc245a3`) against the server
@@ -45,10 +49,13 @@ writes about 400 MB there.
   inventory's counting, and gives each size at BASE. Expected on `fc245a3`: four limits broken (`test_regressions.py` 1,215 and
   `test_study_rules.py` 1,192 lines of code; `census.main` 183 and `science_index.main` 154), exit 1 (AUD-022-ARC001).
 - `each_mutation.sh PYTHON` applies each of AUD-021's 26 decision-rule mutations (`../AUD-021/mutate_decision_rule.py`) alone
-  to a copy of `studies/jpeg/server` and runs `test_decision_rules.py` on it. Expected: 26 lines, each with a failing suite
-  (1 to 17 failed checks), `26 mutations`, exit 0. About three minutes.
+  to a copy of `studies/jpeg/server` and runs `test_decision_rules.py` on it. The unchanged copy must pass first. A mutation is
+  `caught` only when the suite ran the same number of tests and at least one assertion failed; `NOT CAUGHT` is a suite that
+  passed, `NOT SHOWN` one that ended in any other way. Expected: `unchanged: exit 0`, 26 lines `caught` (1 to 17 failed checks),
+  `26 mutations`, exit 0. About three minutes.
 - `run_probes.sh PYTHON` runs the reproductions in `probes/` on a copy of HEAD's `studies/jpeg` and prints one line per defect:
-  `reproduced` or `not reproduced`. It exits 1 while any defect reproduces, 0 when none does, 2 when the copy cannot be made.
+  `reproduced`, `not reproduced`, or `DID NOT RUN` with the end of its output when a probe did not run to its end. It exits 3
+  when a probe did not run, else 1 while any defect reproduces, 0 when none does, 2 when the copy cannot be made.
   Expected on `fc245a3`: every line `reproduced`, the two optional probes `skipped` unless enabled, exit 1.
 
 | Probe | What it shows on the reviewed commit | Finding |

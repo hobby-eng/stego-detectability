@@ -800,10 +800,10 @@ class ReportTests(unittest.TestCase):
             (work / "scores").mkdir(parents=True)
             (work / "admit-dev.json").write_text("{}\n")
             (work / "scores/B1-x-0.05.jsonl").write_text('{"path": "a.jpg"}\n')
-            self.assertEqual(run_server("rehearsal-kit/bracket_check.py", "snapshot", work, before).returncode, 0)
-            self.assertEqual(run_server("rehearsal-kit/bracket_check.py", "rerun", work, before).returncode, 0)
+            run_server("rehearsal-kit/bracket_check.py", "snapshot", work, before, code=0)
+            run_server("rehearsal-kit/bracket_check.py", "rerun", work, before, code=0)
             (work / "admit-dev.json").write_text('{"changed": true}\n')
-            self.assertEqual(run_server("rehearsal-kit/bracket_check.py", "rerun", work, before).returncode, 1)
+            run_server("rehearsal-kit/bracket_check.py", "rerun", work, before, code=1)
 
 
     def test_the_finalist_comparison_shows_every_cell_in_one_unit(self):

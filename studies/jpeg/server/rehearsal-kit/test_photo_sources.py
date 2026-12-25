@@ -382,8 +382,9 @@ class OriginalsTests(unittest.TestCase):
         jpeg(disk / "a/17.jpg", (64, 48), camera=False)  # the listed size without EXIF
         return disk                                      # 15: not on the disk
 
-    def run_tool(self, server, disk, stage, *extra):
-        return run_server("flickr_originals.py", "--server", server, "--originals", disk, "--stage", stage, *extra)
+    def run_tool(self, server, disk, stage, *extra, code=None):
+        return run_server("flickr_originals.py", "--server", server, "--originals", disk, "--stage", stage, *extra,
+                          code=code)
 
     def lists(self, server):
         return (server / "photos-flickr.jsonl").read_bytes(), (server / "source-roster.json").read_bytes()
@@ -396,10 +397,10 @@ class OriginalsTests(unittest.TestCase):
             disk, stage = self.originals(directory), Path(directory, "stage")
             before = (server / "photos-flickr.jsonl").read_bytes().splitlines(keepends=True)
             frozen = self.lists(server)
-            self.assertEqual(self.run_tool(server, disk, stage, "--check").returncode, 0)
+            self.run_tool(server, disk, stage, "--check", code=0)
             self.assertEqual(self.lists(server), frozen)
             self.assertFalse(stage.exists())
-            self.assertEqual(self.run_tool(server, disk, stage).returncode, 0)
+            self.run_tool(server, disk, stage, code=0)
             after = (server / "photos-flickr.jsonl").read_bytes().splitlines(keepends=True)
             self.assertEqual([after[n] == before[n] for n in range(8)], [False, False, True, True, False, True, True, True])
             for n, source in ((0, disk / "a/10.jpg"), (1, disk / "b/11.jpg"), (4, disk / "a/14.jpg")):
@@ -415,7 +416,7 @@ class OriginalsTests(unittest.TestCase):
                               (3, "different-files-for-one-id"), (6, "undecodable"), (7, "not-the-original"))])
             self.check_roster(server, frozen[0])
             pinned = self.lists(server)
-            self.assertEqual(self.run_tool(server, disk, stage).returncode, 0)
+            self.run_tool(server, disk, stage, code=0)
             self.assertEqual(self.lists(server), pinned)
             self.assertEqual(sorted(str(p.relative_to(stage)) for p in stage.rglob("*") if p.is_file()),
                              ["flickr-originals-report.json"] + [f"flickr/Model/{n}.jpg" for n in (10, 11, 14)])
@@ -448,7 +449,7 @@ class OriginalsTests(unittest.TestCase):
             frozen = self.lists(server)
             empty = Path(directory, "empty")
             empty.mkdir()
-            self.assertEqual(self.run_tool(server, empty, stage).returncode, 0)
+            self.run_tool(server, empty, stage, code=0)
             self.assertEqual(self.lists(server), frozen)  # nothing pinned: no note, no new digest
             edited = frozen[0].replace(b'"train_ok": true', b'"train_ok": false', 1)
             (server / "photos-flickr.jsonl").write_bytes(edited)
@@ -463,7 +464,7 @@ class OriginalsTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             server, rows = self.server(directory)
             disk, stage = self.originals(directory), Path(directory, "stage")
-            self.assertEqual(self.run_tool(server, disk, stage).returncode, 0)
+            self.run_tool(server, disk, stage, code=0)
             pinned = self.lists(server)
             lines = pinned[0].splitlines(keepends=True)
             first = json.loads(lines[0])
@@ -491,7 +492,7 @@ class OriginalsTests(unittest.TestCase):
             self.assertNotEqual(self.run_tool(server, disk, stage).returncode, 0)
             self.assertEqual(self.lists(server), pinned)
             original.write_bytes(kept)
-            self.assertEqual(self.run_tool(server, disk, stage).returncode, 0)
+            self.run_tool(server, disk, stage, code=0)
             self.assertEqual(self.lists(server), pinned)
 
     def test_only_pins_may_change_a_row(self):
@@ -518,7 +519,7 @@ class OriginalsTests(unittest.TestCase):
             server, rows = self.server(directory)
             disk, stage = self.originals(directory), Path(directory, "stage")
             frozen = self.lists(server)
-            self.assertEqual(self.run_tool(server, disk, stage).returncode, 0)
+            self.run_tool(server, disk, stage, code=0)
             pinned = self.lists(server)
             for name, content in zip(("photos-flickr.jsonl", "source-roster.json"), frozen):
                 (server / name).write_bytes(content)
@@ -550,7 +551,7 @@ class OriginalsTests(unittest.TestCase):
             self.assertNotEqual(self.run_tool(server, disk, stage).returncode, 0)
             self.assertEqual(self.lists(server), (edited, stopped[1]))
             (server / "photos-flickr.jsonl").write_bytes(stopped[0])
-            self.assertEqual(self.run_tool(server, disk, stage).returncode, 0)
+            self.run_tool(server, disk, stage, code=0)
             self.assertEqual(self.lists(server), pinned)
             verified_manifest(server)
             # Stopped after announcing the list and before writing it: the roster still verifies.
@@ -570,7 +571,7 @@ class OriginalsTests(unittest.TestCase):
                     flickr_originals.write_lists(server, frozen[0].splitlines(keepends=True), out)
             self.assertEqual((server / "photos-flickr.jsonl").read_bytes(), frozen[0])
             verified_manifest(server)
-            self.assertEqual(self.run_tool(server, disk, stage).returncode, 0)
+            self.run_tool(server, disk, stage, code=0)
             self.assertEqual(self.lists(server), pinned)
 
     def test_a_copy_on_another_file_system_must_match(self):

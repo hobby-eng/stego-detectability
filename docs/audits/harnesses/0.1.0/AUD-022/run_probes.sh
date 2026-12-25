@@ -6,7 +6,8 @@
 # Run from the repository root with PYTHON, the study's environment. The probes run on a copy of HEAD's
 # studies/jpeg extracted into a temporary folder, from a copy of the probes folder, so nothing is written in
 # the repository. Each line says whether a defect still reproduces; the exit code is 1 while any does, 0 when
-# none does, 2 when the copy cannot be made. GUARD_PROBE=1 adds the heat guard's cgroup probe (AUD-022-FUN002),
+# none does, 2 when the copy cannot be made, 3 when a probe did not run to its end, which says nothing of its
+# defect (AUD-023-ARC002). GUARD_PROBE=1 adds the heat guard's cgroup probe (AUD-022-FUN002),
 # which needs a systemd user session and deliberately has the kernel kill a 300 MiB allocation inside a
 # 150 MiB service (the desktop may report that an application was stopped for memory). CARGO_PROBE=1 adds the
 # corners-line probe (AUD-022-API001), which builds sca_dctr with `cargo +1.99.1` offline. Takes about three
@@ -23,21 +24,47 @@ git archive HEAD studies/jpeg TODO.md README.md | tar -x -C "$tmp/tree" || exit 
 git archive 2ee3832 studies/jpeg/server/guard.sh | tar -x -C "$tmp/old" || exit 2
 cp -r "$here/probes" "$tmp/probes"
 T=$tmp/tree S=$tmp/tree/studies/jpeg/server P=$tmp/probes
-found=0
+found=0 broken=0
 
-# check ID TEXT PATTERN COMMAND...: runs COMMAND, then reports the defect as reproduced when its output
-# matches the extended regular expression PATTERN.
+# did_not_run ID TEXT CODE OUTPUT: a probe that says nothing of its defect, with the end of what it said.
+did_not_run() {
+  printf 'DID NOT RUN     %-15s %s (exit %s)\n' "$1" "$2" "$3"
+  tail -n 3 <<< "$4" | cut -c1-200 | sed 's/^/                  /'
+  broken=1
+}
+# check [-c CODES] ID TEXT PATTERN COMMAND...: runs COMMAND, which must end with one of CODES (0), then reports
+# the defect as reproduced when its output matches the extended regular expression PATTERN.
 check() {
-  local id=$1 text=$2 pattern=$3 out
+  local codes=0 id text pattern out code=0 match=0
+  if [ "$1" = -c ]; then codes=$2; shift 2; fi
+  id=$1 text=$2 pattern=$3
   shift 3
-  out=$("$@" 2>&1) || true
-  if grep -E -q -- "$pattern" <<< "$out"; then
-    printf 'reproduced      %-15s %s\n' "$id" "$text"; found=1
-  else
-    printf 'not reproduced  %-15s %s\n' "$id" "$text"
+  out=$("$@" 2>&1) || code=$?
+  if [[ " $codes " != *" $code "* ]]; then
+    did_not_run "$id" "$text" "$code" "$out"
+    return 0
   fi
+  grep -E -q -- "$pattern" <<< "$out" || match=$?
+  case $match in
+    0) printf 'reproduced      %-15s %s\n' "$id" "$text"; found=1 ;;
+    1) printf 'not reproduced  %-15s %s\n' "$id" "$text" ;;
+    *) did_not_run "$id" "$text" "grep $match" "$out" ;;
+  esac
+}
+# check_text ID TEXT PATTERN FILE...: the defect is a text in FILES, all of which must be there.
+check_text() {
+  local id=$1 text=$2 pattern=$3
+  shift 3
+  check -c "0 1" "$id" "$text" "$pattern" grep -h -E -- "$pattern" "$@"
 }
 in_dir() { (cd "$1" && shift && "$@"); }
+# The probe stops at the first reply fetch_results.sh refuses, with its exit code 1: that is an answer too.
+pod_replies() {
+  local code=0
+  bash "$P/pod-replies/run.sh" "$T" > "$tmp/pod-replies.log" 2>&1 || code=$?
+  cat "$tmp/pod-replies.log"
+  [ "$code" = 0 ] || { [ "$code" = 1 ] && grep -q 'download not acknowledged' "$tmp/pod-replies.log"; }
+}
 
 check AUD-022-FUN001 "a Mode 2 null row without an outcome blocks every declaration" \
   'standard\): exit 1' in_dir "$P/null-row" "$py" -IB run_probe.py "$S"
@@ -48,7 +75,7 @@ check AUD-022-FUN004 "the seal leaves a curve run's partition unchecked" \
 check AUD-022-FUN005 "a test-only device's exclusion counts under training" \
   "'parts': \{'train': 1\}" in_dir "$P/eligibility-part" "$py" -IB probe.py "$S"
 check AUD-022-FUN006 "a stale digest-less photo stops the receipt step" \
-  'stops the stage' in_dir "$P/stale-photo" "$py" -IB probe_stale_imagine.py "$T"
+  'old file still there: True' in_dir "$P/stale-photo" "$py" -IB probe_stale_imagine.py "$T"
 check AUD-022-BLD001 "a case that ended within its limit is recorded as overdue" \
   'end_overdue -> \[7\]' "$py" -IB "$P/overdue/overdue_probe.py" "$T/studies/jpeg/tools/stego-next/validation"
 check AUD-020-FUN015 "an unclassified evidence error exits with the failed-test code" \
@@ -63,11 +90,14 @@ check AUD-020-BLD001 "train.py imports a jpeglib.py planted beside it" \
   'PLANTED jpeglib\.py RAN' bash "$P/train-shadow/probe_train_shadow.sh" "$py" "$S" "$tmp/train-shadow"
 check AUD-020-BLD002 "a timeout's process group outlives a stopped attempt and holds the runner lock" \
   'runner lock: HELD' bash "$P/timeout-group/probe_timeout_group.sh" "$S" "$tmp/timeout-group"
-"$py" -IB "$P/jpeg-walker/probe_jpeg_walker.py" "$T" "$tmp/jpeg" > "$tmp/jpeg.log" 2>&1 || true
-check AUD-020-SEC002 "a stuffed zero hides a 20,000 x 20,000 frame from the frame check" \
-  '15-stuffed-zero-hides-a-20000x20000.*"frame_problem": null' cat "$tmp/jpeg.log"
-check AUD-021-SEC001 "a stuffed zero hides a lossless SOF3 frame from the frame check" \
-  '15-stuffed-zero-hides-a-lossless-sof3.*"frame_problem": null' cat "$tmp/jpeg.log"
+if "$py" -IB "$P/jpeg-walker/probe_jpeg_walker.py" "$T" "$tmp/jpeg" > "$tmp/jpeg.log" 2>&1; then
+  check AUD-020-SEC002 "a stuffed zero hides a 20,000 x 20,000 frame from the frame check" \
+    '15-stuffed-zero-hides-a-20000x20000.*"frame_problem": null' cat "$tmp/jpeg.log"
+  check AUD-021-SEC001 "a stuffed zero hides a lossless SOF3 frame from the frame check" \
+    '15-stuffed-zero-hides-a-lossless-sof3.*"frame_problem": null' cat "$tmp/jpeg.log"
+else
+  did_not_run "AUD-020-SEC002, AUD-021-SEC001" "a stuffed zero hides a frame from the frame check" "$?" "$(cat "$tmp/jpeg.log")"
+fi
 check AUD-020-SEC009 "a control archive member is inflated past its declared size before it is refused" \
   'zip: BadZipFile' bash -c "'$py' -IB '$P/control-archives/make_sources.py' '$tmp/control' 400 && '$py' -IB '$P/control-archives/read_sources.py' '$T' '$tmp/control' zip"
 check AUD-021-FUN009 "the census takes an RGB-coded JPEG that carries a JFIF APP0" \
@@ -75,19 +105,19 @@ check AUD-021-FUN009 "the census takes an RGB-coded JPEG that carries a JFIF APP
 check AUD-021-SEC002 "a line the pod writes to standard error appears as a fetch_loop line" \
   '^2026-12-20T09:00:00Z fetch_loop gpu/full: downloaded' bash "$P/pod-stderr/run.sh" "$T"
 check AUD-021-SEC003 "the pod's manifest reply is kept and copied without a size bound" \
-  '^10485[0-9]{4} records/42\.info' bash "$P/pod-replies/run.sh" "$T"
-check AUD-020-DOC001 "TODO.md names an agent and CHANGES.md the owner as sources" \
-  'Codex|owner.s computer or decision' grep -n -E 'Codex|owner.s computer or decision' "$T/TODO.md" "$T/studies/jpeg/CHANGES.md"
-check AUD-020-DOC002 "two texts still say the change lists may be deleted" \
-  'change lists are not|deleted after feature' grep -n -E 'change lists are not|deleted after feature' "$S/cpu_stage.sh" "$S/RUNPOD.md"
-check AUD-020-ARC003 "report.py still copies the calibration-sufficiency rule" \
-  '^[0-9]+:MIN_B_PHOTOS, MIN_B_DEVICES = 1000, 30' grep -n 'MIN_B_PHOTOS, MIN_B_DEVICES' "$S/report.py"
-check AUD-021-DOC003 "the amendment states the zero-width coverage rule wrongly" \
-  'zero width counts as a ratio of 10;' grep -o 'zero width counts as a ratio of 10;' "$T/studies/jpeg/PROTOCOL.md"
-check AUD-022-DOC002 "StcError::Infeasible promises that no assignment exists" \
-  'No assignment of the changeable elements produces the message' grep -n 'No assignment of the changeable elements produces the message' "$T/studies/jpeg/tools/stego-next/src/stc.rs"
-check AUD-022-DOC003 "the repository README calls AUD-017 the latest prelaunch audit" \
-  'latest prelaunch audit' grep -n 'latest prelaunch audit' "$T/README.md"
+  '^10485[0-9]{4} records/42\.info' pod_replies
+check_text AUD-020-DOC001 "TODO.md names an agent and CHANGES.md the owner as sources" \
+  'Codex|owner.s computer or decision' "$T/TODO.md" "$T/studies/jpeg/CHANGES.md"
+check_text AUD-020-DOC002 "two texts still say the change lists may be deleted" \
+  'change lists are not|deleted after feature' "$S/cpu_stage.sh" "$S/RUNPOD.md"
+check_text AUD-020-ARC003 "report.py still copies the calibration-sufficiency rule" \
+  '^MIN_B_PHOTOS, MIN_B_DEVICES = 1000, 30' "$S/report.py"
+check_text AUD-021-DOC003 "the amendment states the zero-width coverage rule wrongly" \
+  'zero width counts as a ratio of 10;' "$T/studies/jpeg/PROTOCOL.md"
+check_text AUD-022-DOC002 "StcError::Infeasible promises that no assignment exists" \
+  'No assignment of the changeable elements produces the message' "$T/studies/jpeg/tools/stego-next/src/stc.rs"
+check_text AUD-022-DOC003 "the repository README calls AUD-017 the latest prelaunch audit" \
+  'latest prelaunch audit' "$T/README.md"
 if [ "${GUARD_PROBE:-0}" = 1 ]; then
   check AUD-022-FUN002 "a guarded command escapes its caller's 150 MiB memory limit" \
     'allocated and touched 300 MiB' bash "$P/guard-limits/probe_caller_limits.sh" "$py" "$S/guard.sh" "$tmp/old/studies/jpeg/server/guard.sh" "$tmp/guard"
@@ -103,4 +133,5 @@ if [ "${CARGO_PROBE:-0}" = 1 ]; then
 else
   echo "skipped         AUD-022-API001  (set CARGO_PROBE=1)"
 fi
+[ "$broken" = 0 ] || exit 3
 exit "$found"
