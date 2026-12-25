@@ -1,15 +1,227 @@
-"""Regressions for the small programs after AUD-023: a program that fails in a test is named with what it said."""
+"""Regressions for the list and photo programs after AUD-023: one acceptance rule for every photo, the frozen
+list's roles and answers of the Commons API that are errors. Synthetic inputs; no network."""
+import hashlib
+import io
+import json
+import os
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
+import urllib.error
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from suite import collect as tearDownModule, refuse_overrides as setUpModule, run_server, said  # noqa: E402,F401
+from suite import SERVER, collect as tearDownModule, refuse_overrides as setUpModule, run_server, said  # noqa: E402,F401
+import test_photo_sources as photos  # noqa: E402
+
+
+class AcceptanceTests(unittest.TestCase):
+    """AUD-023-FUN002 and FUN003: a photo already there, a new download and an upload pass one check."""
+
+    def setUp(self):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dest = Path(folder.name)
+
+    def photo(self, name, warned=False):
+        path = photos.jpeg(self.dest / f"flickr/Model/{name}.jpg", (64, 48))
+        if warned:  # extraneous bytes before the end marker: the decoder completes with a warning
+            path.write_bytes(path.read_bytes()[:-2] + b"\x00\x00\xff\xd9")
+        return path
+
+    def get(self, row, data=None):
+        """fetch_photos.get with a download that brings `data`; (outcome or error, downloads, waits)."""
+        import fetch_photos
+
+        def download(row_, target, resolve, dest):
+            Path(target).parent.mkdir(parents=True, exist_ok=True)
+            Path(target + ".part").write_bytes(data)
+            return target + ".part"
+        with patch.object(fetch_photos, "fetch_http", side_effect=download) as fetch, \
+                patch.object(fetch_photos, "time") as clock:
+            try:
+                outcome = fetch_photos.get(row, str(self.dest), [])
+            except Exception as error:  # noqa: BLE001 - the test looks at what was raised
+                outcome = error
+        return outcome, fetch.call_count, clock.sleep.call_count
+
+    def test_a_decoder_warning_refuses_the_photo_however_it_came(self):
+        import source_roster
+
+        for way in ("kept", "new", "upload"):
+            with self.subTest(way=way):
+                path = self.photo(way, warned=True)
+                data = path.read_bytes()
+                row = photos.flickr_row(way, sha256=photos.digest(path), bytes=len(data),
+                                        kind="upload" if way == "upload" else "http")
+                self.assertRaisesRegex(ValueError, "not accepted", source_roster.checked_photo, row, path, {"flickr"})
+                if way == "new":
+                    path.unlink()
+                outcome, downloads, _ = self.get(row, data)
+                self.assertEqual(getattr(outcome, "reason", outcome), "damaged-jpeg")
+                self.assertEqual(downloads, 1 if way == "new" else 0)
+                # The listed bytes stay, so that the next pass names the same reason.
+                self.assertEqual(path.exists(), way != "new")
+                self.assertEqual(getattr(self.get(row, data)[0], "reason", None), "damaged-jpeg")
+
+    def test_a_silent_decoder_keeps_the_photo_and_its_receipt_for_another_try(self):
+        import fetch_photos
+
+        path = self.photo("silent")
+        row = photos.flickr_row("silent")
+        receipt = Path(f"{path}.download.json")
+        receipt.write_text(json.dumps(dict(url=row["url"], sha256=photos.digest(path))))
+        with patch.object(fetch_photos, "decode_check", return_value=(False, ["timed out after 180 s"], None)) as check:
+            outcome, downloads, waits = self.get(row)
+        self.assertIsInstance(outcome, fetch_photos.DecoderSilent)
+        self.assertEqual((downloads, check.call_count, waits), (0, 3, 2))
+        self.assertTrue(path.exists() and receipt.exists())
+        self.assertEqual([p.name for p in path.parent.iterdir() if "not-" in p.name], [])
+        self.assertEqual(self.get(row)[:2], ("kept", 0))  # the decoder is back
+
+    def test_the_receipt_leaves_out_what_the_fetch_reported_as_failed(self):
+        import fetch_photos
+        import source_roster
+
+        rows = []
+        for name in ("whole", "silent"):
+            path = self.photo(name)
+            if name == "silent":  # other bytes than the first, with a comment
+                path.write_bytes(b"\xff\xd8\xff\xfe\x00\x03x" + path.read_bytes()[2:])
+            rows.append(photos.flickr_row(name, sha256=photos.digest(path), bytes=path.stat().st_size))
+        payload = b"".join(json.dumps(row).encode() + b"\n" for row in rows)
+        real = fetch_photos.decode_check
+
+        def silent(path):
+            return (False, ["timed out after 180 s"], None) if "silent" in os.fspath(path) else real(path)
+        with patch.object(fetch_photos, "decode_check", side_effect=silent), patch.object(fetch_photos, "time"), \
+                patch("sys.stderr", io.StringIO()) as told, TemporaryDirectory() as directory:
+            work = Path(directory)
+            self.assertRaisesRegex(ValueError, "gave no answer", source_roster.check_photos, work, self.dest, payload, True)
+            report = dict(roster_sha256="0" * 64, failures=[dict(path=rows[1]["path"], reason="error")])
+            (self.dest / "fetch-report.json").write_text(json.dumps(report))  # of another list: it says nothing here
+            self.assertRaisesRegex(ValueError, "gave no answer", source_roster.check_photos, work, self.dest, payload, True)
+            report["roster_sha256"] = hashlib.sha256(payload).hexdigest()
+            (self.dest / "fetch-report.json").write_text(json.dumps(report))
+            source_roster.check_photos(work, self.dest, payload, True)
+            self.assertEqual(list(json.loads((work / "photo-digests.json").read_text())), [rows[0]["path"]])
+            self.assertEqual((work / "photos-used.jsonl").read_bytes(), payload.splitlines(keepends=True)[0])
+            source_roster.check_photos(work, self.dest, payload, True)  # a rerun keeps the receipt
+        self.assertIn(rows[1]["path"], told.getvalue())
+
+    def test_a_clean_decode_is_recorded_for_these_bytes_and_this_decoder_only(self):
+        import fetch_photos
+
+        path = self.photo("once")
+        row = photos.flickr_row("once", sha256=photos.digest(path), bytes=path.stat().st_size)
+        self.assertEqual(self.get(row)[0], "kept")
+        known = fetch_photos.checks_of(str(self.dest))
+        self.assertEqual(known, {(row["sha256"], fetch_photos.decoder_version())})
+        with patch.object(fetch_photos, "decode_check", side_effect=AssertionError("decoded again")):
+            self.assertEqual(self.get(row)[0], "kept")
+        with patch.object(fetch_photos, "decoder_version", return_value="another decoder"), \
+                patch.object(fetch_photos, "decode_check", wraps=fetch_photos.decode_check) as check:
+            self.assertEqual(self.get(row)[0], "kept")
+        self.assertEqual(check.call_count, 1)
+        with open(self.dest / "decode-checks.jsonl", "a") as stream:  # a stop cut the last line short
+            stream.write('{"sha256": "')
+        self.assertIn((row["sha256"], fetch_photos.decoder_version()), fetch_photos.checks_of(str(self.dest)))
+
+
+class FrozenListTests(unittest.TestCase):
+    def test_a_rebuilt_list_keeps_every_frozen_photo_in_its_role(self):
+        """AUD-023-FUN004."""
+        import build_photo_list as build
+
+        frozen = [json.loads(line) for line in (SERVER / "photos.jsonl").read_text().splitlines()]
+        with patch("sys.stderr", io.StringIO()) as told:
+            build.require_frozen_photos(frozen + [dict(path="new/1.jpg", train_ok=True)])
+            for name, change, words in (
+                    ("alaska/", dict(group="primary"), "change their role"), ("alaska/", dict(train_ok=True), "change their role"),
+                    ("camera-originals-500/", dict(train_ok=True), "change their role"), ("jpeg-expanded-2000/", None, "left out")):
+                rows = [dict(r) for r in frozen]
+                at = next(i for i, r in enumerate(rows) if r["path"].startswith(name))
+                path = rows[at]["path"]
+                if change is None:
+                    del rows[at]
+                else:
+                    rows[at].update(change)
+                with self.subTest(name=name, change=change):
+                    self.assertRaisesRegex(SystemExit, f"^1 photos .*{words}", build.require_frozen_photos, rows)
+                    self.assertIn(path, told.getvalue())
+        # The builder's rules give the frozen roles: its diagnostic sets, and no other set.
+        self.assertEqual({r["path"].split("/")[0] for r in frozen if r.get("group") == "diagnostic"}, build.DIAGNOSTIC)
+        self.assertFalse([r["path"] for r in frozen
+                          if (r["path"].split("/")[0] in build.DIAGNOSTIC) != (r.get("group") == "diagnostic")])
+
+
+class CommonsTests(unittest.TestCase):
+    """AUD-023-API001: an error in an answer with status 200 is no empty category."""
+    PARAMS = dict(action="query", gcmtitle="Category:Taken with X")
+    LAG, PAGE, EMPTY = dict(error=dict(code="maxlag")), dict(query=dict(pages=[1])), dict(batchcomplete=True)
+
+    def ask(self, cache, *answers):
+        """The result or error of a request the server answers with `answers` in turn, and the calls made."""
+        import wikimedia_list as wikimedia
+
+        def replies():
+            for answer in answers:
+                if isinstance(answer, Exception):
+                    yield answer
+                else:
+                    reply = io.BytesIO(json.dumps(answer).encode())
+                    reply.headers = {"Retry-After": "3"}
+                    yield reply
+        with patch.object(wikimedia, "time"), patch("urllib.request.urlopen", side_effect=replies()) as opened:
+            try:
+                return wikimedia.request(self.PARAMS, cache), opened.call_count
+            except RuntimeError as error:
+                return str(error), opened.call_count
+
+    def test_an_error_is_tried_again_or_ends_the_run_and_is_never_cached(self):
+        busy = urllib.error.HTTPError("u", 429, "busy", {"Retry-After": "x"}, io.BytesIO())
+        self.addCleanup(busy.close)
+        for answers, expected, calls, cached in (
+                ([self.PAGE], self.PAGE, 1, 1), ([self.EMPTY], self.EMPTY, 1, 1), ([self.LAG, busy, self.PAGE], self.PAGE, 3, 1),
+                ([[], self.PAGE], self.PAGE, 2, 1), ([dict(error=dict(code="badvalue"))], "refuses .*badvalue", 1, 0),
+                ([self.LAG] * 8, "8 tries: maxlag", 8, 0)):
+            with self.subTest(answers=len(answers), expected=expected), TemporaryDirectory() as cache:
+                result, made = self.ask(cache, *answers)
+                if isinstance(expected, str):
+                    self.assertRegex(result, expected)
+                else:
+                    self.assertEqual(result, expected)
+                self.assertEqual((made, len(os.listdir(cache))), (calls, cached))
+
+    def test_a_resumed_run_asks_again_where_an_error_was_cached(self):
+        with TemporaryDirectory() as cache:
+            self.assertEqual(self.ask(cache, self.PAGE), (self.PAGE, 1))
+            self.assertEqual(self.ask(cache), (self.PAGE, 0))
+            (stored,) = Path(cache).iterdir()
+            stored.write_text(json.dumps(self.LAG))  # as an earlier version cached it
+            self.assertEqual(self.ask(cache, self.EMPTY), (self.EMPTY, 1))
+            self.assertEqual(json.loads(stored.read_text()), self.EMPTY)
+
+    def test_a_failed_run_leaves_the_earlier_list(self):
+        import wikimedia_list as wikimedia
+
+        with TemporaryDirectory() as directory:
+            out = Path(directory, "list.jsonl")
+            out.write_text("earlier\n")
+            with patch.object(wikimedia, "request", side_effect=RuntimeError("maxlag")), \
+                    patch.object(sys, "argv", ["wikimedia_list.py", str(out), str(Path(directory, "cache"))]):
+                self.assertRaises(RuntimeError, wikimedia.main)
+            self.assertEqual(out.read_text(), "earlier\n")
 
 
 class CommandLineTests(unittest.TestCase):
+    def test_wrong_arguments_end_with_code_2_before_any_work(self):
+        """AUD-023-API003."""
+        self.assertIn("--stage-recipe requires --work", run_server("source_roster.py", "--stage-recipe", "x.sh", code=2).stderr)
+
     def test_a_failed_program_is_named_with_what_it_said(self):
         """AUD-023-ARC005: the message has the program, both codes and the end of its error as visible text."""
         with self.assertRaisesRegex(AssertionError, r"(?s)^merge_shards\.py: expected exit 0, got exit 2, .*usage:"):

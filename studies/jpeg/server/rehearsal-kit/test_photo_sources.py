@@ -287,7 +287,7 @@ class FlickrOriginalTests(unittest.TestCase):
                 return str(jpeg(target + ".part", (64, 48)))
 
             with patch("fetch_photos.fetch_http", side_effect=downloaded), \
-                    patch("fetch_photos.decodes", side_effect=AssertionError("full decode reached")), \
+                    patch("fetch_photos.decode_check", side_effect=AssertionError("full decode reached")), \
                     patch("fetch_photos.time"):
                 with self.assertRaises(Permanent) as caught:
                     get(flickr_row("1", width=32, height=24), directory, [])
@@ -419,7 +419,8 @@ class OriginalsTests(unittest.TestCase):
             self.run_tool(server, disk, stage, code=0)
             self.assertEqual(self.lists(server), pinned)
             self.assertEqual(sorted(str(p.relative_to(stage)) for p in stage.rglob("*") if p.is_file()),
-                             ["flickr-originals-report.json"] + [f"flickr/Model/{n}.jpg" for n in (10, 11, 14)])
+                             ["decode-checks.jsonl", "flickr-originals-report.json"]
+                             + [f"flickr/Model/{n}.jpg" for n in (10, 11, 14)])
             policy = json.loads(pinned[1])  # a roster whose combined digest no longer matches
             broken = (json.dumps(dict(policy, combined_sha256="0" * 64), indent=1, sort_keys=True) + "\n").encode()
             (server / "source-roster.json").write_bytes(broken)
@@ -688,7 +689,7 @@ class FrameAndDecoderTests(unittest.TestCase):
             outcomes = []
             for path_value in (os.environ["PATH"], f"{folder / 'bin'}:{os.environ['PATH']}"):
                 with patch.dict(os.environ, PATH=path_value):
-                    outcomes.append((fetch_photos.decodes(str(clean)), fetch_photos.decode_check(str(damaged))[:2]))
+                    outcomes.append((fetch_photos.decode_check(str(clean))[0], fetch_photos.decode_check(str(damaged))[:2]))
             self.assertEqual(outcomes[0], outcomes[1])
             self.assertTrue(outcomes[0][0])
             ok, messages = outcomes[0][1]

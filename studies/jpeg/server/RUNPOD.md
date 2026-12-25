@@ -396,7 +396,9 @@ pods may be running scripts from that directory.
   has the photo, `http-4xx` that it refused the request, `not-original` that
   it sent a file that is not the listed original (another size, or no EXIF
   camera tags; Flickr), `too-large` that the response exceeded the listed
-  size, the requested ZIP range or 256 MiB for a row without a size, and
+  size, the requested ZIP range or 256 MiB for a row without a size,
+  `damaged-jpeg` that bytes with the listed digest do not decode cleanly,
+  `unsupported-frame` that the study does not decode this kind of JPEG, and
   `not-uploaded` that a pinned Flickr original is missing from
   `/workspace/photos` or differs from its SHA-256 (step 5).
   Retrying does not change these; when every failure is one of them, the

@@ -93,7 +93,9 @@ def first_download_sets():
     return set(json.loads((ROOT / "source-roster.json").read_bytes()).get("first_download_sets", []))
 
 
-def checked_photo(row, path, first_download=frozenset(), decode=True):
+def checked_photo(row, path, first_download=frozenset(), decode=True, dest=None, checks=None):
+    """The SHA-256 of a listed photo whose bytes are the row's; with `decode`, a photo that passes the
+    fetcher's acceptance too (accept_photo), whatever its source (AUD-023-FUN002)."""
     sha = hashlib.sha256()
     sha1 = hashlib.sha1() if row.get("sha1") else None
     crc = 0
@@ -115,13 +117,30 @@ def checked_photo(row, path, first_download=frozenset(), decode=True):
             or (row.get("crc") is not None and row["crc"] != crc)):
         raise ValueError(f"photo differs from the source inventory: {path}")
     if row.get("set") in first_download and not (row.get("sha1") or row.get("sha256") or row.get("crc") is not None):
-        from fetch_photos import decodes, download_receipt_holds, is_complete_jpeg
+        from fetch_photos import download_receipt_holds
 
         if not download_receipt_holds(row, path, digest):
             raise ValueError(f"first-download provenance missing or changed: {path}")
-        if decode and (not is_complete_jpeg(path) or not decodes(path)):
-            raise ValueError(f"invalid JPEG in the first-download set: {path}")
+    if decode:
+        from fetch_photos import accept_photo
+
+        try:
+            accept_photo(row, path, dest, set() if checks is None else checks, digest)
+        except RuntimeError as error:
+            raise ValueError(f"the photo is not accepted: {path}: {error}") from error
     return digest
+
+
+def reported_failures(photos, payload):
+    """The photos of this list that the last fetch could not provide (fetch-report.json): their files, where they
+    have one, are no input, as with a decoder that gave no answer (AUD-023-FUN003). Empty without a report."""
+    try:
+        report = json.loads((photos / "fetch-report.json").read_bytes())
+    except FileNotFoundError:
+        return set()
+    if report["roster_sha256"] != hashlib.sha256(payload).hexdigest():
+        return set()
+    return {failure["path"] for failure in report["failures"]}
 
 
 def check_photos(work, photos, payload, create):
@@ -134,6 +153,12 @@ def check_photos(work, photos, payload, create):
     used = []
     current = {}
     first_download = first_download_sets()
+    if previous is None:
+        from fetch_photos import checks_of
+
+        checks, failed = checks_of(photos), reported_failures(photos, payload)
+    else:
+        checks, failed = set(), set()
     for raw in payload.splitlines(keepends=True):
         row = json.loads(raw)
         name = row["path"]
@@ -142,7 +167,10 @@ def check_photos(work, photos, payload, create):
         path = photos / name
         if previous is None and not path.exists():
             continue
-        current[name] = checked_photo(row, path, first_download, decode=previous is None)
+        if name in failed:
+            print(f"left out, as the fetch reported it failed: {name}", file=sys.stderr)
+            continue
+        current[name] = checked_photo(row, path, first_download, decode=previous is None, dest=photos, checks=checks)
         used.append(raw)
     if not current:
         raise ValueError("no listed photo is present: nothing to take a receipt of")
@@ -301,6 +329,8 @@ def main():
         return
     if (a.photos and not a.work) or (a.create_receipt and not a.photos):
         ap.error("--photos requires --work; --create-receipt requires --photos")
+    if a.stage_recipe and not a.work:
+        ap.error("--stage-recipe requires --work")
     if a.external_control:
         require_external_control()
     signature, payload = verified_manifest()

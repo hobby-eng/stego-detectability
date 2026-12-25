@@ -4,8 +4,10 @@ with size, SHA-1, uploader and EXIF; keeps a JPEG of >= 1,000,000 bytes whose EX
 the category's camera and whose Software is empty or camera firmware (editors such as Lightroom or
 darktable are left out), at most PER_USER files per uploader so that a few people's holidays do not
 fill the set. Polite: one request every 7 s without a contact (Wikimedia's 10 per minute tier),
-responses cached for a resumed run. Writes photos-wikimedia.jsonl rows for fetch_photos.py (checked
-there by the SHA-1 Commons reports).
+responses cached for a resumed run. An error the API reports in its answer is never cached nor taken for
+an empty category: a temporary one (maxlag, a rate limit) is tried again, and any other, or one that stays,
+ends the run with the earlier OUT.jsonl unchanged (AUD-023-API001). Writes photos-wikimedia.jsonl rows for
+fetch_photos.py (checked there by the SHA-1 Commons reports).
 
   python3 -I wikimedia_list.py OUT.jsonl CACHE_DIR [--per-category 120] [--pages 10]
 """
@@ -44,25 +46,54 @@ EDITORS = re.compile(r"adobe|lightroom|photoshop|camera raw|darktable|gimp|rawth
 FIRMWARE = re.compile(r"(?i)(ver\.?\s*\d|^v?\d+(\.\d+)+\s*$|firmware|\bv\d+\.\d+)")
 
 
+TRIES = 8
+# The API's own words for an error that passes: a lagging database, a rate limit, a read-only moment.
+TEMPORARY = re.compile(r"maxlag|ratelimited|readonly|internal_api_error\w*")
+
+
+def problem(data):
+    """What makes an answer no page of the category: the API's error code, or "malformed"; None for a page
+    (an empty category's page says batchcomplete)."""
+    if not isinstance(data, dict):
+        return "malformed"
+    if "error" in data:
+        error = data["error"]
+        return str(error.get("code") or "unnamed") if isinstance(error, dict) else "unnamed"
+    return None if data.keys() & {"query", "continue", "batchcomplete"} else "malformed"
+
+
+def seconds(headers):
+    """The answer's Retry-After in seconds, 30 without one."""
+    value = headers.get("Retry-After") or ""
+    return int(value) if value.isdigit() else 30
+
+
 def request(params, cache):
     key = hashlib.sha256(json.dumps(params, sort_keys=True).encode()).hexdigest()[:24]
     path = os.path.join(cache, key + ".json")
     if os.path.exists(path):
-        return read_json(path)
+        data = read_json(path)
+        if problem(data) is None:
+            return data
     url = API + "?" + urllib.parse.urlencode(params)
-    for attempt in range(8):
+    for attempt in range(1, TRIES + 1):
         time.sleep(7)
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=60) as r:
-                data = json.load(r)
-            break
+                data, wait = json.load(r), seconds(r.headers)
+            failure = problem(data)
+            if failure is None:
+                break
+            if failure != "malformed" and not TEMPORARY.fullmatch(failure):
+                raise RuntimeError(f"the API refuses {params.get('gcmtitle')}: {failure}")
         except urllib.error.HTTPError as e:
-            wait = int(e.headers.get("Retry-After", "30") or 30) if e.code in (429, 503) else 30
-            time.sleep(min(600, wait * (attempt + 1)))
-        except OSError:
-            time.sleep(30 * (attempt + 1))
+            failure, wait = f"HTTP {e.code}", seconds(e.headers) if e.code in (429, 503) else 30
+        except (OSError, ValueError) as e:  # no connection, or an answer that is no JSON
+            failure, wait = type(e).__name__, 30
+        if attempt < TRIES:
+            time.sleep(min(600, wait * attempt))
     else:
-        raise RuntimeError(f"API failed for {params.get('gcmtitle')}")
+        raise RuntimeError(f"the API failed for {params.get('gcmtitle')} in {TRIES} tries: {failure}")
     write_json(path + ".part", data)
     os.replace(path + ".part", path)
     return data

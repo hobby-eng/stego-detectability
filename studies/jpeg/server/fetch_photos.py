@@ -10,9 +10,14 @@ names the original's width and height (Flickr) accepts only a JPEG of that size,
 orientation, whose EXIF names a camera make or model (original_problem), so that a reduced copy
 served in place of the original is refused; a file of an earlier download that fails this is
 moved aside (`.not-original`) and its receipt removed before the photo is fetched again, as is any
-other earlier file of a source without a published digest that this fetcher does not keep, such as one
-that fails the strict decode check or has no receipt (`.not-kept`), so that a photo it cannot acquire is
-a reported failure and never stops the receipt step.
+other earlier file without a published digest that this fetcher does not keep, such as one that fails
+the strict decode check or has no receipt (`.not-kept`). A file already there, a new download and an
+upload pass the same checks (accept_photo); a decode check that passed is recorded under --dest
+(decode-checks.jsonl) by the file's SHA-256 and the decoder's version, and is not repeated for those
+bytes. A refused file with a published digest stays where it is, since a new one would be the same, and
+so does a file, with its receipt, when the decoder gives no answer (it did not start, or ran out of
+time), a failure to try again. The receipt step (source_roster.py) leaves out every photo that
+fetch-report.json names as a failure.
 Rerunning skips verified files, so an interrupted download continues where it stopped. Each host
 gets a few parallel connections at most. Network errors, HTTP 408, 429 and 5xx, and a file that
 fails its check (size, digest, a truncated or undecodable JPEG) are tried again; a 404 or 410 or
@@ -20,13 +25,15 @@ Flickr's "photo unavailable" image (the source removed the photo), another 4xx, 
 than the row allows, a file that is not the original and a missing upload are not, and
 fetch-report.json names the reason of every failure. No response is read past its limit: the
 listed size, the requested ZIP range, or MAX_PHOTO_BYTES for a row without a size; a ZIP member
-is inflated no further than its listed size. Needs Python 3.8+ and curl.
+is inflated no further than its listed size. Runs on Linux (/proc/self/statm) with Python 3.8+, jpeglib
+and curl, and openssl for a host whose certificate chain is completed from a packed file.
 
   python3 -I fetch_photos.py photos.jsonl --dest /workspace/photos
   options: --sets SET,... --limit N (per set, for a test) --resolve HOST:443:IP (as curl's)
 Exit code 0 only when every selected photo is present and verified.
 """
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -43,7 +50,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from workdone import tick  # noqa: E402
-from logs import read_lines, read_text  # noqa: E402
+from logs import open_append, read_lines, read_text  # noqa: E402
 
 UA = "MnemoCodeResearchFetcher/1.0 (steganalysis research; public photo datasets)"
 PER_HOST = {"lesc.dinfo.unifi.it": 4, "ndownloader.figshare.com": 8, "upload.wikimedia.org": 2,
@@ -462,21 +469,92 @@ def decode_check(path):
         return False, [f"decoder exit {run.returncode}: {run.stderr[-300:].decode(errors='replace')}"], None
 
 
-def decodes(path):
-    ok, messages, _ = decode_check(path)
-    if not ok:
-        print(f"JPEG verification failed for {path}: {'; '.join(messages)[-300:] or 'not decodable'}, "
-              f"SHA-256 {sha256_of(path)}", file=sys.stderr, flush=True)
-    return ok
+class DecoderSilent(RuntimeError):
+    """The decoder gave no answer about a file (decode_check, decoder None): nothing is known about it."""
+
+
+@functools.lru_cache(maxsize=1)
+def decoder_version():
+    """The decoder's name as decode_check reports it, or None when jpeglib does not load here."""
+    try:
+        run = subprocess.run([sys.executable, "-I", "-c", "import jpeglib; print(f'jpeglib {jpeglib.__version__} "
+                              "(libjpeg {jpeglib.version.get()})')"], capture_output=True, text=True, timeout=180,
+                             env={k: os.environ[k] for k in DECODE_ENVIRONMENT if k in os.environ},
+                             stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return run.stdout.strip() or None if run.returncode == 0 else None
+
+
+CHECKS_LOCK = threading.Lock()
+
+
+def checks_of(dest):
+    """The recorded clean decodes under `dest`: pairs of a file's SHA-256 and the decoder's name. A line
+    that a stop cut short records nothing."""
+    known = set()
+    try:
+        lines = read_lines(os.path.join(dest, "decode-checks.jsonl"))
+    except OSError:
+        return known
+    for line in lines:
+        try:
+            entry = json.loads(line)
+            known.add((entry["sha256"], entry["decoder"]))
+        except (ValueError, KeyError, TypeError):
+            continue
+    return known
+
+
+def require_clean_decode(path, digest, dest, checks, tries):
+    """The one decode rule for every photo, new, kept or uploaded: libjpeg completes without a message.
+    Returns the decoder's name; raises DecoderSilent when it gave no answer in `tries` tries, and ValueError
+    with its messages when it refused the file. `checks` (checks_of) spares bytes this decoder passed before;
+    a pass is recorded under `dest`, when one is given."""
+    if checks and (digest, decoder_version()) in checks:
+        return decoder_version()
+    for attempt in range(tries):
+        ok, messages, decoder = decode_check(path)
+        if ok:
+            if dest is not None:
+                with CHECKS_LOCK, open_append(os.path.join(dest, "decode-checks.jsonl")) as stream:
+                    stream.write(json.dumps(dict(sha256=digest, decoder=decoder)) + "\n")
+            checks.add((digest, decoder))
+            return decoder
+        problem = "; ".join(messages)[-300:] or "no decoder report"
+        if decoder is not None:
+            raise ValueError(problem)
+        if attempt + 1 < tries:
+            time.sleep(5 * (attempt + 1))
+    raise DecoderSilent(f"the decoder gave no answer: {problem}")
+
+
+def accept_photo(row, path, dest, checks, digest=None, tries=3):
+    """Raise unless the bytes at `path`, which already have the row's size and digest, are a photo the study
+    takes: a complete JPEG, the listed original, a frame the study decodes and a clean decode. The frame size
+    and EXIF are read from the header, so what they refuse never reaches the decoder. Returns the file's
+    SHA-256 and the decoder's name. Bytes that match a published digest come back the same from another
+    download, so their damage is permanent; without a digest another download may bring whole ones."""
+    def damaged(problem):
+        return RuntimeError(problem) if needs_download_receipt(row) else Permanent("damaged-jpeg", problem)
+
+    if not is_complete_jpeg(path):
+        raise damaged("not a complete JPEG")
+    if problem := original_problem(row, path):
+        raise Permanent("not-original", problem)
+    if problem := frame_problem(path):
+        raise Permanent("unsupported-frame", problem)
+    digest = digest or sha256_of(path)
+    try:
+        return digest, require_clean_decode(path, digest, dest, checks, tries)
+    except ValueError as error:
+        raise damaged(f"not a cleanly decodable JPEG: {error}") from error
 
 
 def verified(row, path):
-    """Size and hash when the list has them; a list without either (IMAGINE) lets in only complete
-    JPEGs (is_complete_jpeg); an incomplete file, or one that is not the listed original (its width
-    and height, EXIF camera tags: original_problem), is downloaded again."""
+    """Whether the file at `path` has the row's size and published digest; without a digest its receipt
+    (download_receipt_holds) binds the bytes. What the photo must be is accept_photo's to say."""
     if not os.path.exists(path) or (row.get("bytes") and os.path.getsize(path) != row["bytes"]):
-        return False
-    if original_problem(row, path):
         return False
     if row.get("sha256"):
         return sha256_of(path) == row["sha256"]
@@ -488,7 +566,7 @@ def verified(row, path):
             for chunk in iter(lambda: f.read(1 << 20), b""):
                 crc = zlib.crc32(chunk, crc)
         return crc == row["crc"]
-    return is_complete_jpeg(path) and not frame_problem(path) and decodes(path)
+    return True
 
 
 def needs_download_receipt(row):
@@ -546,24 +624,37 @@ def fetch_zip(row, target, resolve, dest):
     return part
 
 
-def get(row, dest, resolve):
+def set_aside(row, target):
+    """Move a file this fetcher does not keep out of every list path and drop its receipt, which would let
+    the photo check accept whatever a new download brings (AUD-022-FUN006)."""
+    os.replace(target, target + (".not-original" if original_problem(row, target) else ".not-kept"))
+    if os.path.exists(target + ".download.json"):
+        os.remove(target + ".download.json")
+
+
+def get(row, dest, resolve, checks=None):
+    checks = checks_of(dest) if checks is None else checks
     target = os.path.join(dest, row["path"])
     unbound = needs_download_receipt(row)
     if verified(row, target) and (not unbound or download_receipt_holds(row, target)):
-        return "kept"
+        # A file already there passes what a new download passes (AUD-023-FUN002). Without an answer of the
+        # decoder it stays with its receipt, and the photo is tried again later (AUD-023-FUN003).
+        try:
+            accept_photo(row, target, dest, checks)
+            return "kept"
+        except DecoderSilent:
+            raise
+        except (Permanent, RuntimeError):
+            if not unbound:  # the bytes are the listed ones: another copy would be the same
+                raise
+            set_aside(row, target)
     if row["kind"] == "upload":
         raise Permanent("not-uploaded", "the pinned original is missing or differs from its SHA-256: "
                         "upload it as RUNPOD.md describes (flickr_originals.py)")
     if unbound and os.path.exists(target):
-        # An earlier download this fetcher does not keep: not the original (an older fetcher kept reduced
-        # copies), bytes that fail the strict decode check of an earlier, lenient acquisition, or a file
-        # without its receipt. Its
-        # receipt would let the photo check accept it whatever this download brings, and the receipt step
-        # would stop on it, so it is kept aside, out of every list path, with its receipt removed; if no
-        # download succeeds, the photo is a reported failure (AUD-022-FUN006).
-        os.replace(target, target + (".not-original" if original_problem(row, target) else ".not-kept"))
-        if os.path.exists(target + ".download.json"):
-            os.remove(target + ".download.json")
+        # A file without its receipt: the receipt step would stop on it, so it is kept aside; if no download
+        # succeeds, the photo is a reported failure.
+        set_aside(row, target)
     os.makedirs(os.path.dirname(target), exist_ok=True)
     last = None
     for attempt in range(3):
@@ -575,24 +666,11 @@ def get(row, dest, resolve):
                 raise RuntimeError("SHA-256 mismatch")
             if row.get("sha1") and sha1_of(part) != row["sha1"]:
                 raise RuntimeError("SHA-1 mismatch")
-            if not is_complete_jpeg(part):
-                raise RuntimeError("not a complete JPEG")
-            # The frame size and EXIF are read from the header; a file that is not the original, or
-            # whose frame the study does not decode, is refused before the full decode.
-            if problem := original_problem(row, part):
-                raise Permanent("not-original", problem)
-            if problem := frame_problem(part):
-                raise Permanent("unsupported-frame", problem)
-            ok, messages, decoder = decode_check(part)
-            if not ok:
-                problem = f"not a cleanly decodable JPEG: {'; '.join(messages)[-300:] or 'no decoder report'}"
-                # Bytes that match a published digest come back the same from another download; a decoder
-                # that did not run or report (decoder None) says nothing about them, and is tried again.
-                raise (RuntimeError(problem) if unbound or decoder is None else Permanent("damaged-jpeg", problem))
+            digest, decoder = accept_photo(row, part, dest, checks, tries=1)  # this loop is what tries again
             if unbound:
                 receipt = target + ".download.json"
                 with open(receipt + ".part", "w") as stream:
-                    json.dump(dict(url=row["url"], sha256=sha256_of(part), decoder=decoder), stream)
+                    json.dump(dict(url=row["url"], sha256=digest, decoder=decoder), stream)
                 os.replace(receipt + ".part", receipt)
             os.replace(part, target)
             return "new"
@@ -632,12 +710,13 @@ def main():
     lock = threading.Lock()
     status = Counter()
     failures = []
-    done_bytes = [0]
+    done_bytes, fetched_bytes = [0], [0]  # of the rows gone through, and of the photos downloaded now
+    checks = checks_of(a.dest)
     started = time.time()
 
     def work(host_rows, host):
         with ThreadPoolExecutor(PER_HOST.get(host, 2)) as pool:
-            futures = {pool.submit(get, r, a.dest, a.resolve): r for r in host_rows}
+            futures = {pool.submit(get, r, a.dest, a.resolve, checks): r for r in host_rows}
             for future in as_completed(futures):
                 r = futures[future]
                 try:
@@ -650,12 +729,15 @@ def main():
                 with lock:
                     status[outcome] += 1
                     done_bytes[0] += r.get("bytes") or 0
+                    if outcome == "new":
+                        fetched_bytes[0] += os.path.getsize(os.path.join(a.dest, r["path"]))
                     n = sum(status.values())
                     tick(n, len(rows), "photos fetched")
                     if n % 200 == 0 or n == len(rows):
-                        rate = done_bytes[0] / 1e6 / max(1.0, time.time() - started)
-                        print(f"{n} of {len(rows)}: {dict(status)}, {done_bytes[0] / 1e9:.1f} of"
-                              f" {total / 1e9:.1f} GB, {rate:.0f} MB/s", flush=True)
+                        rate = fetched_bytes[0] / 1e6 / max(1.0, time.time() - started)
+                        print(f"{n} of {len(rows)}: {dict(status)}, rows of {done_bytes[0] / 1e9:.1f} of"
+                              f" {total / 1e9:.1f} listed GB done; downloaded {fetched_bytes[0] / 1e9:.1f} GB,"
+                              f" {rate:.0f} MB/s on average", flush=True)
 
     threads = [threading.Thread(target=work, args=(rs, h)) for h, rs in by_host.items()]
     for t in threads:
@@ -664,7 +746,7 @@ def main():
         t.join()
     reasons = dict(Counter(item["reason"] for item in failures))
     report = dict(roster_sha256=sha256_of(a.list), photos=len(rows), status=dict(status), failures=failures,
-                  failure_reasons=reasons,
+                  failure_reasons=reasons, downloaded_bytes=fetched_bytes[0],
                   minutes=round((time.time() - started) / 60, 1))
     target = os.path.join(a.dest, "fetch-report.json")
     with open(target + ".part", "w") as f:

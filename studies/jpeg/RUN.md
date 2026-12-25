@@ -128,7 +128,8 @@ goes under `$PHOTOS/csafe-2026-11-09/` with the remaining path preserved.
 Keep each original JPEG in its downloaded form. For files without a published content digest, the
 [fetcher](server/fetch_photos.py) records the source URL and downloaded bytes
 together. This receipt is required even if a matching filename already exists
-locally. Place an unrelated photo collection in a separate volume and give it
+locally. A file already in place passes the same checks as a new download, and
+`$PHOTOS/decode-checks.jsonl` records which bytes the decoder has accepted. Place an unrelated photo collection in a separate volume and give it
 a prospective roster, device grouping and exposure assessment.
 
 Flickr no longer serves originals to a script, so the Flickr originals held

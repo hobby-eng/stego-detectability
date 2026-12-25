@@ -23,7 +23,8 @@ original. A row pinned by an earlier run must find the same bytes, or the run st
 anything, and every staged file must have its pinned SHA-256 before the list names it; when no row
 changes, the lists and the roster are not written. --check reports without
 writing. The counts and every file left out go to STAGE/flickr-originals-report.json. Copy STAGE to
-the photo volume before the CPU stage (RUNPOD.md, step 5). Needs jpeglib (or djpeg) for decoding.
+the photo volume before the CPU stage (RUNPOD.md, step 5). Runs on Linux and needs jpeglib, the fetcher's
+decoder; curl, which the fetcher needs, is not used here.
 """
 import argparse
 from collections import Counter
@@ -37,7 +38,7 @@ import shutil
 import sys
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
-from fetch_photos import decodes, is_complete_jpeg, original_problem, sha256_of  # noqa: E402
+from fetch_photos import decode_check, is_complete_jpeg, original_problem, sha256_of  # noqa: E402
 from source_roster import MANIFESTS, check_paths, verified_manifest  # noqa: E402
 
 LIST = "photos-flickr.jsonl"
@@ -75,8 +76,9 @@ def original_of(row, paths):
         return None, "incomplete-jpeg", ""
     if problem := original_problem(row, path):
         return None, "not-the-original", problem
-    if not decodes(path):
-        return None, "undecodable", ""
+    ok, messages, decoder = decode_check(path)
+    if not ok:  # without a decoder's answer nothing is known about the file: the run can be repeated
+        return None, "undecodable" if decoder else "decoder-silent", "; ".join(messages)[-300:]
     return (path, digest, os.path.getsize(path)), None, ""
 
 
@@ -179,6 +181,8 @@ def survey(lines, originals, jobs):
     out, counts, left_out, files = [], Counter(), [], []
     for line, row, (original, reason, detail) in zip(lines, rows, results):
         if row["kind"] == "upload":
+            if reason == "decoder-silent":
+                raise SystemExit(f"{row['path']}: the decoder gave no answer about the pinned original ({detail}); run this again")
             if original is None or (original[1], original[2]) != (row["sha256"], row["bytes"]):
                 raise SystemExit(f"{row['path']} was pinned to other bytes than those found now ({reason or 'differ'})")
             counts["pinned before"] += 1

@@ -21,7 +21,9 @@ SKIP_DIRS = {"duplicates", "failures", "candidates", "partial", "records", "page
 SETS = ["alaska", "camera-originals-500", "csafe-2026-11-09", "floreview-nat-2026-11-09",
         "jpeg-expanded-2000", "jpeg-extra-training-1000", "progressive-published-100", "vision",
         "vision-nat-rest-2026-11-09", "vision-nat-replacements-2026-11-15"]
-# The list this rebuilds: a regenerated list must keep every one of its photos.
+# The diagnostic sets: test only, outside the primary cohort (protocol, section 5.2).
+DIAGNOSTIC = {"alaska", "progressive-published-100"}
+# The list this rebuilds: a regenerated list must keep every one of its photos, in its role.
 FROZEN = Path(__file__).resolve().parent / "photos.jsonl"
 
 
@@ -75,6 +77,28 @@ def csafe():
         return archives, json.load(stream)
 
 
+def role(row):
+    """What a row may be used for: its group, and whether it may train."""
+    return row.get("group") or "primary", row.get("train_ok", True)
+
+
+def require_frozen_photos(rows):
+    """Stop unless the rebuilt list keeps every photo of the frozen one, each in its role (AUD-023-FUN004)."""
+    with open(FROZEN) as stream:
+        frozen = {row["path"]: role(row) for row in map(json.loads, filter(str.strip, stream))}
+    built = {row["path"]: role(row) for row in rows}
+    dropped = sorted(frozen.keys() - built.keys())
+    if dropped:
+        for rel in dropped[:20]:
+            print("dropped:", rel, file=sys.stderr)
+        sys.exit(f"{len(dropped)} photos of the frozen {FROZEN.name} would be left out; roster was not written")
+    changed = sorted(rel for rel in frozen if built[rel] != frozen[rel])
+    if changed:
+        for rel in changed[:20]:
+            print(f"role changed: {rel}: (group, train_ok) {frozen[rel]} becomes {built[rel]}", file=sys.stderr)
+        sys.exit(f"{len(changed)} photos of the frozen {FROZEN.name} would change their role; roster was not written")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
@@ -90,7 +114,7 @@ def main():
     for top, rel in local_photos():
         path = os.path.join(ROOT, rel)
         row = dict(set=top, path=rel, bytes=os.path.getsize(path), sha256=sha256(path))
-        if top == "alaska":
+        if top in DIAGNOSTIC:
             row.update(group="diagnostic", train_ok=False)
         if rel in csafe_members:
             name, m = csafe_members[rel]
@@ -134,13 +158,7 @@ def main():
         for rel in missing[:20]:
             print("no source:", rel, file=sys.stderr)
         sys.exit(f"{len(missing)} photos have no source; roster was not written")
-    with open(FROZEN) as stream:
-        frozen = {json.loads(line)["path"] for line in stream if line.strip()}
-    dropped = sorted(frozen - {row["path"] for row in rows + new})
-    if dropped:
-        for rel in dropped[:20]:
-            print("dropped:", rel, file=sys.stderr)
-        sys.exit(f"{len(dropped)} photos of the frozen {FROZEN.name} would be left out; roster was not written")
+    require_frozen_photos(rows + new)
     with open(a.out, "w") as f:
         for row in rows + new:
             f.write(json.dumps(row, sort_keys=True) + "\n")
