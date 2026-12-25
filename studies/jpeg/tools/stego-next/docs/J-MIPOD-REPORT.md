@@ -67,7 +67,9 @@ sums are accumulated in increasing position order.
 
 ## Validation evidence
 
-- The current crate has 31 J-MiPOD tests covering conseal values
+- The first published revision (`3c90e19`, 11 December 2026) has 31 J-MiPOD
+  tests; later ones may have more, and the test command below with `--list`
+  in place of `--test-threads=1` names those of a checkout. They cover conseal values
   on a 3×2 plane, agreement with the reference over six plane shapes
   including a tile boundary, the `1e-10` variance floor, payloads from
   1e-6 bits to near capacity, and permutation invariance.
@@ -137,6 +139,6 @@ cargo +1.99.1 clippy --locked --offline --all-targets -- -D warnings
 cargo +1.99.1 test --locked --offline --lib jmipod -- --test-threads=1
 ```
 
-The [verification record](../../../TESTS.md#current-component-checks) lists the current test and lint outcomes.
+These commands check the checkout they run in. The [verification record](../../../TESTS.md) holds dated results, each for the revision it names.
 
 Run the external comparison on Linux with procfs available. Install [the hash-pinned reference dependencies](../validation/requirements-jmipod.txt) in a separate environment. Build the probe at `target/release/examples/jmipod_probe` and use [`jmipod_compare.py`](../validation/jmipod_compare.py) with a local manifest and a fresh output directory. Pass `--public-root` with your dataset location and retain the case paths and hashes from [the public fixture manifest](../validation/public-cases.json).

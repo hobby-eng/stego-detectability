@@ -1,5 +1,6 @@
 """Recovery and process-cleanup checks using synthetic data only."""
 
+import io
 import json
 import os
 import signal
@@ -8,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 
@@ -129,6 +131,85 @@ class LimitTests(unittest.TestCase):
                 self.assertEqual([item[0] for item in active], [7])
             finally:
                 comparison.stop_jobs(active)
+
+
+class SupervisorTests(unittest.TestCase):
+    """What the supervisor records about cases that end or are stopped (AUD-023-FUN010, FUN011)."""
+
+    def setUp(self):
+        scratch = comparison.ROOT / "target/jmipod-checkpoint-tests"
+        scratch.mkdir(parents=True, exist_ok=True)
+        temporary = tempfile.TemporaryDirectory(dir=scratch)
+        self.addCleanup(temporary.cleanup)
+        self.folder = Path(temporary.name)
+
+    def supervise(self, worker, samples, cancelled, cases=(0, 1), ends=False):
+        """supervise() over `cases` with `worker` as every case's program and the memory samples of
+        `samples` in turn (one before the first pass, then one a pass, the last one repeated); with
+        `ends`, each pass waits for the case it started. Its status and the progress it leaves."""
+        args = SimpleNamespace(cases=list(cases), output=self.folder, jobs=1, attempts=1,
+                               case_seconds=60, resume=False, manifest=self.folder / "m.json",
+                               manifest_sha256="0", probe=self.folder / "probe")
+        manifest = {"cases": [{"width": 8, "height": 8}] * 2, "public_root": "."}
+        popen, left, jobs = subprocess.Popen, list(samples), []
+
+        def start(_command, **options):
+            jobs.append(popen([sys.executable, "-c", worker], **options))
+            return jobs[-1]
+
+        def sleep(_seconds):
+            if ends and jobs:
+                jobs[-1].wait(timeout=60)
+            time.sleep(0.05)
+
+        def memory():
+            return dict(MemTotal=10**12, MemAvailable=left.pop(0) if len(left) > 1 else left[0],
+                        SwapBytes=0, MemoryFullAvg10=0.0)
+        clock = SimpleNamespace(monotonic=time.monotonic, time=time.time, sleep=sleep)
+        with mock.patch.object(comparison, "prepare_campaign", return_value={}), \
+                mock.patch.object(comparison, "source_identity", return_value={}), \
+                mock.patch.object(comparison, "check_probe"), \
+                mock.patch.object(comparison, "memory", memory), \
+                mock.patch.object(comparison, "time", clock), \
+                mock.patch.object(comparison, "RATES", ()), \
+                mock.patch.object(comparison.subprocess, "Popen", start), \
+                mock.patch("sys.stdout", io.StringIO()):
+            status = comparison.supervise(args, manifest, cancelled)
+        return status, json.loads((self.folder / "progress.json").read_text())
+
+    def test_a_case_that_ended_before_a_low_memory_sample_keeps_its_result(self):
+        for code, field in ((0, "completed"), (3, "failed")):
+            with self.subTest(code=code):
+                _, progress = self.supervise(f"raise SystemExit({code})", [10**12, 10**12, 1, 10**12],
+                                             [None], cases=[0], ends=True)
+                self.assertEqual(progress[field], [0])
+                self.assertEqual(progress["failure_reasons"], {} if code == 0 else {"0": "exit 3"})
+                self.assertEqual((progress["active"], progress["pending"]), ([], []))
+
+    def test_a_running_case_is_stopped_for_memory_and_named(self):
+        _, progress = self.supervise("import time; time.sleep(60)", [10**12, 10**12, 1, 10**12],
+                                     [None], cases=[0])
+        self.assertEqual(progress["failed"], [0])
+        self.assertIn("stopped for memory", progress["failure_reasons"]["0"])
+
+    def test_the_last_progress_of_a_cancelled_run_names_no_running_case(self):
+        class Cancelled(list):
+            """[None] that becomes SIGTERM after so many looks: a pass that starts a case takes three."""
+            def __init__(self, looks):
+                super().__init__([None])
+                self.left = looks
+
+            def __getitem__(self, index):
+                self.left -= 1
+                return signal.SIGTERM if self.left < 0 else None
+        for worker, looks, ends, completed, pending in (
+                ("import time; time.sleep(60)", 4, False, [], [0, 1]),
+                ("pass", 3, True, [0], [1])):  # it ended after the last pass that looked
+            with self.subTest(completed=completed):
+                status, progress = self.supervise(worker, [10**12], Cancelled(looks), ends=ends)
+                self.assertEqual(status, 128 + signal.SIGTERM)
+                self.assertEqual((progress["active"], progress["pending"], progress["completed"], progress["failed"]),
+                                 ([], pending, completed, []))
 
 
 class CheckpointTests(unittest.TestCase):

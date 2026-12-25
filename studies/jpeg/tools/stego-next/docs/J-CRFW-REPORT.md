@@ -146,4 +146,4 @@ cargo +1.99.1 test --locked --offline --lib jcrfw -- --test-threads=1
 python -I validation/jcrfw_reference.py
 ```
 
-The current crate has 15 J-CRFW tests. The [verification record](../../../TESTS.md#current-component-checks) includes the current library suite and crate-wide lint status.
+The first published revision (`3c90e19`, 11 December 2026) has 15 J-CRFW tests. These commands check the checkout they run in; the [verification record](../../../TESTS.md) holds dated results, each for the revision it names.

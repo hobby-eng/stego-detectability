@@ -575,6 +575,22 @@ def end_overdue(active, started, now, limit):
     return [item[0] for item in overdue]
 
 
+def collect_exits(active, completed, failed, reasons):
+    """Records every job of `active` that has ended by its exit status and
+    takes it out of `active`."""
+    for item in active[:]:
+        index, job, _peak, _log = item
+        code = job.poll()
+        if code is None:
+            continue
+        stop_jobs([item])
+        (completed if code == 0 else failed).append(index)
+        if code != 0:
+            reasons[index] = f"exit {code}"
+        active.remove(item)
+        print(f"case {index}: exit {code}", flush=True)
+
+
 @contextmanager
 def supervisor_signals():
     # Defer cancellation until ownership of any newly spawned job is recorded.
@@ -614,6 +630,15 @@ def supervise(args, manifest, cancelled):
         "OMP_NUM_THREADS": "1", "TMPDIR": str(args.output),
         "NUMBA_CACHE_DIR": str(args.output / "numba-cache"),
     })
+    observed = memory()
+
+    def write_progress(running, waiting):
+        write_json(args.output / "progress.json", {
+            "completed": completed, "failed": failed,
+            "failure_reasons": {str(k): v for k, v in reasons.items()},
+            "active": running, "pending": waiting, **observed,
+        })
+
     previous_swap = None
     previous_sample = time.monotonic()
     swap_intervals = 0
@@ -632,12 +657,11 @@ def supervise(args, manifest, cancelled):
                 swap_intervals = swap_intervals + 1 if sustained else 0
             previous_swap = observed["SwapBytes"]
             previous_sample = now
-            write_json(args.output / "progress.json", {
-                "completed": completed, "failed": failed,
-                "failure_reasons": {str(k): v for k, v in reasons.items()},
-                "active": [item[0] for item in active],
-                "pending": pending, **observed,
-            })
+            # Exits first: a job that ended is recorded by its exit status,
+            # however late this pass comes and whatever the memory says, and
+            # only a job still running is stopped for memory or time.
+            collect_exits(active, completed, failed, reasons)
+            write_progress([item[0] for item in active], pending)
             with (args.output / "resources.jsonl").open("a") as log:
                 sample = {"unix_seconds": time.time(), **observed}
                 log.write(json.dumps(sample) + "\n")
@@ -648,6 +672,8 @@ def supervise(args, manifest, cancelled):
             low_reserve = (observed["MemAvailable"]
                            < observed["MemTotal"] * 0.05)
             if pressure or low_reserve:
+                # Once more, for a job that ended while the records were written.
+                collect_exits(active, completed, failed, reasons)
                 if active:
                     print("resource recovery: ending workers", flush=True)
                     stop_jobs(active)
@@ -662,18 +688,6 @@ def supervise(args, manifest, cancelled):
                     active.clear()
                 time.sleep(5)
                 continue
-            # Exits first: a job that ended within its limit is recorded by its
-            # exit status, however late this pass comes.
-            for item in active[:]:
-                index, job, peak, log = item
-                code = job.poll()
-                if code is not None:
-                    stop_jobs([item])
-                    (completed if code == 0 else failed).append(index)
-                    if code != 0:
-                        reasons[index] = f"exit {code}"
-                    active.remove(item)
-                    print(f"case {index}: exit {code}", flush=True)
             for index in end_overdue(active, started, time.monotonic(),
                                      args.case_seconds):
                 failed.append(index)
@@ -723,7 +737,13 @@ def supervise(args, manifest, cancelled):
             if active:
                 time.sleep(5)
     finally:
+        # The last word on the progress: nothing runs any more, a case that
+        # has ended is recorded and one stopped here is still to be done
+        # (AUD-023-FUN011).
+        collect_exits(active, completed, failed, reasons)
+        interrupted = [item[0] for item in active]
         stop_jobs(active)
+        write_progress([], interrupted + pending)
     if cancelled[0] is not None:
         return 128 + cancelled[0]
     check_probe(args.probe)
