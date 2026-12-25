@@ -535,6 +535,80 @@ The rehearsal kit now has a test module per subject; `pack.sh` packs all of them
 
 The advisories AUD-021 listed for Pillow 12.1.1 are fixed in 13.0.0. No dependency pin has changed since. Advisories published after 20 December 2026 are not covered.
 
+<a id="aud-023-remediation"></a>
+
+## AUD-023 remediation
+
+Work on the 0.1.0 JPEG study following the [AUD-023 audit](audits/0.1.0.md#aud-023) of `8a65590`: its forty findings.
+
+### Changes by finding
+
+| Finding | Change |
+| --- | --- |
+| AUD-023-FUN001 | `figures.py` removes only its own files by their exact names; another CSV in the folder stays. |
+| AUD-023-FUN002 | One acceptance check (`accept_photo` in `fetch_photos.py`) decides on a new download, a kept file and an upload, for rows with SHA-256, SHA-1 or CRC too, and `source_roster.py` uses it. A clean decode is recorded in `decode-checks.jsonl` by the bytes' SHA-256 and the decoder's version and is not repeated for them. Listed bytes that are refused stay where they are, so that every pass names the same reason. PROTOCOL.md states the rule (section 5.1 of the pending amendments). |
+| AUD-023-FUN003 | A decoder that does not start or runs out of time refuses nothing: the photo keeps its place and its receipt, is reported as a failure and is tried again. The receipt step leaves out every photo the last fetch reported as failed, so that a decoder that stays silent on one photo does not stop the stage. |
+| AUD-023-FUN004 | `progressive-published-100` is a diagnostic set by name, and a rebuilt list that changes the group or `train_ok` of a frozen photo is refused, with the photos named. |
+| AUD-023-FUN005 | The guard watches to the end every sensor that reads at the start. One that stops reading pauses the command until it reads again, whatever the others show. Readings are compared in millidegrees. |
+| AUD-023-FUN006 | The guard's state changes only when the kernel took the request to pause or resume; a refused one is reported once and tried again every 2 s while the command lives. |
+| AUD-023-FUN007 | `watched` and `supervised` look at the process again before the time limit: a command that has ended keeps its own status. |
+| AUD-023-FUN008 | `watched` counts idle time from the start of the current run when the log is older. |
+| AUD-023-FUN009 | `fetch_loop.sh` gives every poll, transfer and pause the time left before `MAX_HOURS` and no more. |
+| AUD-023-FUN010 | `jmipod_compare.py` counts the jobs that have ended before it stops any, for memory or on cancellation. |
+| AUD-023-FUN011 | `jmipod_compare.py` writes `progress.json` again after the exits are handled and when it stops, so that it agrees with `summary.json`. |
+| AUD-023-API001 | `wikimedia_list.py` takes an API error for a failure, in a fresh reply and in a cached page: a temporary one is repeated a limited number of times, a final one stops the run and leaves the earlier list. An empty category stays a valid answer. |
+| AUD-023-API002 | `watch_pods.sh` reads a last line without a line break; with `ONCE=1` it exits 2 when the list cannot be read, names no pod or has a refused line. |
+| AUD-023-API003 | `source_roster.py --stage-recipe` without `--work` is a usage error (exit 2). |
+| AUD-023-API004 | `run_stage.sh`, `fetch_loop.sh` and `watch_judge.py` take the same stage names, of at most 64 characters. |
+| AUD-023-API005 | `import_share.py` and `merge_shards.py` compare records by one table of rules, the old capacity log's included; the help of `make_stego.py` no longer names a capacity log it does not write. |
+| AUD-023-API006 | `import_share.py` documents its codes: 1 for a log that does not read, a conflict or a file that does not match its receipt, 2 for an `owner.json` that is missing, unreadable, no object or another start's, 4 for records left behind. |
+| AUD-023-API007 | `parts.py` takes exactly one path; any other call is a usage error (exit 2) and writes nothing. |
+| AUD-023-BLD001 | `locked_python` makes and checks the environment under `setup`, within `SETUP_MINUTES`, with its output in `python-env.log`. |
+| AUD-023-BLD002 | The CPU stage's markers, the GPU stage's records of a failed run and the fingerprints of the code are written by `write_marker`, which checks the write, the rename and the content and lets several pods write the same text at once; a stage that cannot write its marker ends with an error before it reports success. |
+| AUD-023-BLD003 | The Markdown of the admission analysis and the reference comparison is written before their JSON, a rerun removes the earlier JSON first, and the GPU stage needs both. |
+| AUD-023-BLD004 | `figures.py` withdraws the stage's index first and writes the new one last, whole; the flow figures carry the stage's name, so that the two stages share no file. |
+| AUD-023-BLD005 | A census that cannot be summed up for the check stops the CPU stage with exit 2, the paths and the reason. |
+| AUD-023-BLD006 | An export with `CHANGES=1` removes the list of changes an earlier export left. |
+| AUD-023-DOC001 | The census's last line counts all exclusions and, apart from them, the photos an editor touched and how many of those are left out. |
+| AUD-023-DOC002 | Every wide scene group is written to `wide-scenes.csv`, which the log and RUN.md name; the log still shows the largest twenty. |
+| AUD-023-DOC003 | The fetcher's progress line gives the volume of the rows gone through and, apart from it, the volume and speed of the downloads; `fetch-report.json` has `downloaded_bytes`. |
+| AUD-023-DOC004 | The texts of `fetch_photos.py` and `flickr_originals.py` name what they need: Linux, jpeglib, curl and openssl. |
+| AUD-023-DOC005 | RUNPOD.md names `FETCH_IDLE_MINUTES` and the three grounds for going on, and the stage's message says which one holds. |
+| AUD-023-DOC006 | `watch_pods.sh` and both guides describe all six fields; a line in which a field cannot be told is not polled and raises an alert. |
+| AUD-023-DOC007 | Messages name the logs that the commands write, and the comments on the Rust builds match them. |
+| AUD-023-DOC008 | RUN.md hashes `sca_dctr` only in the variant that builds it. |
+| AUD-023-DOC009 | README.md and DESIGN.md name `SCREEN_JMIPOD` among the inputs of the package and link the full example. |
+| AUD-023-DOC010 | README.md says that the smoke checks the SRNet weights only when they are given, and `local_smoke.py` lists the steps done and skipped. |
+| AUD-023-DOC011 | The J-MiPOD and J-CRFW reports bind their numbers of tests to the runs they come from and link the commands for the current checkout. |
+| AUD-023-ARC001 | The figure index hashes each source once, in blocks. |
+| AUD-023-ARC002 | The AUD-022 harness names the exit codes each probe may have and prints `DID NOT RUN` for any other and for the checks that read its output. |
+| AUD-023-ARC003 | The AUD-022 harness runs the unchanged tests first and counts a mutation as caught only when a test ran and failed. |
+| AUD-023-ARC004 | `server/requirements/` holds a lock with hashes for the CPU stage (CPython 3.14) and one for the CUDA stages (CPython 3.12, CUDA 13.2); README.md, RUNPOD.md and VAST.md say how to make the wheelhouse from them. |
+| AUD-023-ARC005 | `run_server(..., code=N)` in `suite.py` checks a child program's status before anything reads its files and shows the program, the code and a bounded part of its standard error. |
+
+Found on the way: the image that VAST.md pins has pip but no `ensurepip` (its package list, read without starting it), so `python3 -m venv` would fail there and no stage could start. `locked_python` now makes the environment without pip on such an image and installs with the system's pip.
+
+### Structure
+
+The rehearsal kit has two new modules: `test_operation_limits.py` for the guard, the watchdog, the setup time, the markers and the download loop, and `test_source_tools.py` for the photo sources, the shard records, the command-line contracts, the figures' files and the pod list. `pack.sh` packs both.
+
+### Still open
+
+- AUD-020-FUN014: the camera-identity review.
+- The external control's thresholds are provisional until fixed before the control is activated (`TODO.md`).
+- Pillow 13.0.0, which both locks pin, has an advisory of 22 December 2026 without a fixed version: CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9), a crash in ImageMath on one integer division. The study does not use ImageMath. The other packages of the two locks (44 and 57) have no entry in OSV on 25 December 2026.
+
+### Local verification
+
+- On the working tree, with Python 3.14.4 and the study's dependencies, on a CPU and synthetic data: `test_regressions.py` 41 tests, `test_laptop_tools.py` 10, `test_decision_records.py` 21, `test_study_rules.py` 50 (with the 28 of `test_decision_rules.py`), `test_decision_answers.py` 14, `test_census_rules.py` 7, `test_declarations.py` 14, `test_photo_sources.py` 29, `test_report_groups.py` 6, `test_operations.py` 14, `test_operation_limits.py` 16, `test_source_tools.py` 18 and `test_jmipod_compare.py` 19 pass.
+- The new tests fail on the code of `8a65590`, but for one of `test_source_tools.py` that pins behaviour the audit did not question.
+- The synthetic smoke (`local_smoke.py`, with a `stego-lab` built from stego-core on 10 December and `sca_dctr` of this crate) passed with both optional steps done: SRNet and judges D and E.
+- The CPU lock: its wheels, downloaded with `--require-hashes`, installed into a clean environment through `locked_python`; `pip check` is clean, and the census and decision-rule tests pass there. The CUDA lock was only resolved.
+- The AUD-022 harness on this tree: `each_mutation.sh` runs its unchanged tests and catches all 26 mutations; `run_probes.sh`, run on this tree's files, reads `not reproduced` for every defect, its two optional probes left out.
+- CORE-15, counted as the AUD-022 harness counts it: no function over 150 lines of code and no file over 800 but `admit.py`, whose exception is written on its first line.
+- An independent review of the changes (CORE-53) found nine defects in them, all fixed above. Tests cover the main ones: a photo whose decoder stayed silent stopped the receipt step, two pods that wrote one marker at once refused each other, a refused upload was called missing on the next pass, the guard ended when the ACPI zone was lost before its first measurement, and a case that ended just before a cancellation was recorded as unfinished.
+- No Rust source changed. Not covered: the CUDA lock's installation, CUDA training, a provider run, real photos and the change of a real sensor.
+
 ## Documentation structure
 
 The prelaunch audits and the December 10 follow-up share one report and one JSON companion. The repository README links directly to the Python pipeline and Rust research helpers. The JPEG third-party notice is now beside the protocol and run guide.

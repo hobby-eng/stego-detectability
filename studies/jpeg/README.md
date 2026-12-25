@@ -15,6 +15,7 @@ The latest audits and what waits:
 
 - [AUD-020](audits/0.1.0.md#aud-020) and [AUD-021](audits/0.1.0.md#aud-021) were fixed in the [AUD-020 and AUD-021 remediation](CHANGES.md#aud-020-and-aud-021-remediation); [AUD-022](audits/0.1.0.md#aud-022) verified 77 of those 96 fixes and reopened 18.
 - The fourteen findings of AUD-022 and the eighteen it reopened are fixed in the [AUD-022 remediation](CHANGES.md#aud-022-remediation) and wait for an independent re-audit.
+- [AUD-023](audits/0.1.0.md#aud-023), a functional review of the pipeline and its guides, records forty findings, fixed in the [AUD-023 remediation](CHANGES.md#aud-023-remediation); they wait for an independent re-audit too.
 - Still open: AUD-020-FUN014, the camera-identity review, and the external control's thresholds, provisional until they are fixed (`TODO.md`). The register in the [consolidated audit report](audits/0.1.0.md) lists every finding's status.
 - The Flickr photos need their [separate fix](CHANGES.md#flickr-originals-and-download-retries): Flickr serves reduced copies in place of originals, so the fetcher refuses them and locally held originals are pinned and uploaded instead.
 

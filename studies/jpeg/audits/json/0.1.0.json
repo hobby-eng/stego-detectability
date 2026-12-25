@@ -50384,520 +50384,600 @@
     {
       "id": "AUD-023-FUN001",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "The figures program can delete another program's CSV",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "5047635170f138f768438d5da8d35f686ec1fa61"
+      ],
       "verificationCommit": null,
       "evidence": "Local `output-probes.log` and a reading of the calling code"
     },
     {
       "id": "AUD-023-FUN002",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "A kept photo and a fresh download of the same bytes are judged differently",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "8b75071597877ae47db1b22a46888f92e046d400"
+      ],
       "verificationCommit": null,
       "evidence": "Local `probes.log` and a reading of the calling code"
     },
     {
       "id": "AUD-023-FUN003",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "A decoder timeout takes an accepted photo's receipt away",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "8b75071597877ae47db1b22a46888f92e046d400"
+      ],
       "verificationCommit": null,
       "evidence": "Local `probes.log` and a reading of the calling code"
     },
     {
       "id": "AUD-023-FUN005",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "A lost temperature sensor is no longer counted",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "452177df04de361e392e48d9112059b6138b6e24"
+      ],
       "verificationCommit": null,
       "evidence": "Local `ops-extra.log` and a reading of the calling code"
     },
     {
       "id": "AUD-023-FUN006",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "The guard's pause state changes although the request failed",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "452177df04de361e392e48d9112059b6138b6e24"
+      ],
       "verificationCommit": null,
       "evidence": "Local `branches.log` and a reading of the calling code"
     },
     {
       "id": "AUD-023-BLD003",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "An archive can join a new JSON record with an old Markdown text",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "5047635170f138f768438d5da8d35f686ec1fa61"
+      ],
       "verificationCommit": null,
       "evidence": "Static trace of the lines named; the failure was not run"
     },
     {
       "id": "AUD-023-FUN004",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "A rebuilt photo list changes the role of ten Unsplash photos",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "8b75071597877ae47db1b22a46888f92e046d400"
+      ],
       "verificationCommit": null,
       "evidence": "Local `probes.log` and a reading of the calling code"
     },
     {
       "id": "AUD-023-API001",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "A Wikimedia error is kept as an empty selection",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "8b75071597877ae47db1b22a46888f92e046d400"
+      ],
       "verificationCommit": null,
       "evidence": "Local `probes.log` and a reading of the calling code"
     },
     {
       "id": "AUD-023-FUN007",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "A finished job gets the timeout's exit code",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "452177df04de361e392e48d9112059b6138b6e24"
+      ],
       "verificationCommit": null,
       "evidence": "Local `ops-extra.log` and a reading of the calling code"
     },
     {
       "id": "AUD-023-FUN008",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "A rerun inherits the idle time of the earlier attempt",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "452177df04de361e392e48d9112059b6138b6e24"
+      ],
       "verificationCommit": null,
       "evidence": "Local `ops-extra.log` and a reading of the calling code"
     },
     {
       "id": "AUD-023-BLD001",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "The setup limit does not cover the Python environment",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "b9456dd41c03f5a353a181025c259fd1c22d2066"
+      ],
       "verificationCommit": null,
       "evidence": "Static trace of the lines named; the failure was not run"
     },
     {
       "id": "AUD-023-BLD002",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "A helper reports completion without its marker",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "452177df04de361e392e48d9112059b6138b6e24"
+      ],
       "verificationCommit": null,
       "evidence": "Local `branches.log` and a reading of the calling code"
     },
     {
       "id": "AUD-023-BLD004",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "An interrupted figures run leaves the earlier index",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "5047635170f138f768438d5da8d35f686ec1fa61"
+      ],
       "verificationCommit": null,
       "evidence": "Local `output-probes.log` and a reading of the calling code"
     },
     {
       "id": "AUD-023-API002",
       "severity": "medium",
-      "status": "open",
+      "status": "fixed",
       "title": "The observer can end successfully without a poll",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "452177df04de361e392e48d9112059b6138b6e24"
+      ],
       "verificationCommit": null,
       "evidence": "Local `ops-extra.log` and a reading of the calling code"
     },
     {
       "id": "AUD-023-BLD005",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "A failed census report does not affect the successful status",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "452177df04de361e392e48d9112059b6138b6e24"
+      ],
       "verificationCommit": null,
       "evidence": "Local `branches.log` and a reading of the calling code"
     },
     {
       "id": "AUD-023-API003",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "A missing `--work` ends in an unhandled TypeError",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "8b75071597877ae47db1b22a46888f92e046d400"
+      ],
       "verificationCommit": null,
       "evidence": "Local `recipe-no-work.log` and a reading of the calling code"
     },
     {
       "id": "AUD-023-API004",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "Stage names have incompatible length limits",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "452177df04de361e392e48d9112059b6138b6e24"
+      ],
       "verificationCommit": null,
       "evidence": "Local `ops-extra.log` and a reading of the calling code"
     },
     {
       "id": "AUD-023-API005",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "Conflicts of old capacity records are lost on import",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "5047635170f138f768438d5da8d35f686ec1fa61"
+      ],
       "verificationCommit": null,
       "evidence": "Local `output-probes.log` and a reading of the calling code"
     },
     {
       "id": "AUD-023-API006",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The import's refusal codes are documented incompletely",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "5047635170f138f768438d5da8d35f686ec1fa61"
+      ],
       "verificationCommit": null,
       "evidence": "Local `output-probes.log` and a reading of the calling code"
     },
     {
       "id": "AUD-023-FUN009",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "A repeated download can pass MAX_HOURS",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "452177df04de361e392e48d9112059b6138b6e24"
+      ],
       "verificationCommit": null,
       "evidence": "Static trace of the lines named; the failure was not run"
     },
     {
       "id": "AUD-023-BLD006",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "A second packing keeps an old list of changes",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "5047635170f138f768438d5da8d35f686ec1fa61"
+      ],
       "verificationCommit": null,
       "evidence": "Static trace of the lines named; the failure was not run"
     },
     {
       "id": "AUD-023-FUN010",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The comparison supervisor discards finished work when memory is short",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "0454a2498e3039be3d6fa96f2d040dc5943c253b"
+      ],
       "verificationCommit": null,
       "evidence": "Local `probes.log` and a reading of the calling code"
     },
     {
       "id": "AUD-023-FUN011",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The last `progress.json` leaves a case active",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "0454a2498e3039be3d6fa96f2d040dc5943c253b"
+      ],
       "verificationCommit": null,
       "evidence": "Local `probes.log` and a reading of the calling code"
     },
     {
       "id": "AUD-023-ARC001",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The figures' digest cache reads large files again",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "5047635170f138f768438d5da8d35f686ec1fa61"
+      ],
       "verificationCommit": null,
       "evidence": "Static trace of the lines named; the failure was not run"
     },
     {
       "id": "AUD-023-ARC002",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The AUD-022 harness takes a failed command for an absent defect",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "cf56e6dcebb36de78ceabb4d7716548a4853e62c"
+      ],
       "verificationCommit": null,
       "evidence": "Static trace of the lines named; the failure was not run"
     },
     {
       "id": "AUD-023-ARC003",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The AUD-022 harness counts tests that never ran",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "cf56e6dcebb36de78ceabb4d7716548a4853e62c"
+      ],
       "verificationCommit": null,
       "evidence": "Static trace of the lines named; the failure was not run"
     },
     {
       "id": "AUD-023-ARC004",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The server's Python environment has no fixed composition in the repository",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "b9456dd41c03f5a353a181025c259fd1c22d2066"
+      ],
       "verificationCommit": null,
       "evidence": "Local `quality.log` and a reading of the calling code"
     },
     {
       "id": "AUD-023-DOC001",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The census line on edited photos counts every exclusion",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "452177df04de361e392e48d9112059b6138b6e24"
+      ],
       "verificationCommit": null,
       "evidence": "Static trace of the lines named; the failure was not run"
     },
     {
       "id": "AUD-023-DOC002",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The log shows only the first twenty wide scene groups",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "452177df04de361e392e48d9112059b6138b6e24"
+      ],
       "verificationCommit": null,
       "evidence": "Static trace of the lines named; the failure was not run"
     },
     {
       "id": "AUD-023-DOC003",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The download speed counts local and failed rows",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "8b75071597877ae47db1b22a46888f92e046d400"
+      ],
       "verificationCommit": null,
       "evidence": "Local `probes.log` and a reading of the calling code"
     },
     {
       "id": "AUD-023-DOC004",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The requirements of the decode check are listed wrongly",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "8b75071597877ae47db1b22a46888f92e046d400"
+      ],
       "verificationCommit": null,
       "evidence": "Static trace of the lines named; the failure was not run"
     },
     {
       "id": "AUD-023-DOC005",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The guide's conditions for repeated downloads are outdated",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "452177df04de361e392e48d9112059b6138b6e24"
+      ],
       "verificationCommit": null,
       "evidence": "Static trace of the lines named; the failure was not run"
     },
     {
       "id": "AUD-023-DOC006",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The observer reads a deadline from the sixth field only",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "452177df04de361e392e48d9112059b6138b6e24"
+      ],
       "verificationCommit": null,
       "evidence": "Static trace of the lines named; the failure was not run"
     },
     {
       "id": "AUD-023-DOC007",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "Messages point to logs that do not exist",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "452177df04de361e392e48d9112059b6138b6e24"
+      ],
       "verificationCommit": null,
       "evidence": "Static trace of the lines named; the failure was not run"
     },
     {
       "id": "AUD-023-DOC008",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "An optional tool stays mandatory in the hashing step",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "cf56e6dcebb36de78ceabb4d7716548a4853e62c"
+      ],
       "verificationCommit": null,
       "evidence": "Static trace of the lines named; the failure was not run"
     },
     {
       "id": "AUD-023-DOC009",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The short packing instructions leave out a mandatory input",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "b9456dd41c03f5a353a181025c259fd1c22d2066"
+      ],
       "verificationCommit": null,
       "evidence": "Static trace of the lines named; the failure was not run"
     },
     {
       "id": "AUD-023-DOC010",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "A conditional check of the weights is described as mandatory",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "cf56e6dcebb36de78ceabb4d7716548a4853e62c"
+      ],
       "verificationCommit": null,
       "evidence": "Static trace of the lines named; the failure was not run"
     },
     {
       "id": "AUD-023-DOC011",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The number of tests and the reference to current results are outdated",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "0454a2498e3039be3d6fa96f2d040dc5943c253b"
+      ],
       "verificationCommit": null,
       "evidence": "Static trace of the lines named; the failure was not run"
     },
     {
       "id": "AUD-023-ARC005",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "The tests hide why a child process failed",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "cf56e6dcebb36de78ceabb4d7716548a4853e62c"
+      ],
       "verificationCommit": null,
       "evidence": "Local `diag.log` and a reading of the calling code"
     },
     {
       "id": "AUD-023-API007",
       "severity": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "`parts.py` does not check the number of its arguments",
       "foundIn": {
         "auditId": "AUD-023",
         "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
       },
-      "fixCommits": [],
+      "fixCommits": [
+        "5047635170f138f768438d5da8d35f686ec1fa61"
+      ],
       "verificationCommit": null,
       "evidence": "Local `parts-cli.log` and a reading of the calling code"
     }
