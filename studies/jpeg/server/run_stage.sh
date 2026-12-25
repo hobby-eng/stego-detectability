@@ -18,7 +18,9 @@ cd "$(dirname "$0")"
 source ./provider.sh || { echo "run_stage.sh: provider.sh is missing beside it" >&2; exit 2; }  # RunPod or Vast.ai: the ID and the stop
 require_local_stage || exit 2
 NAME=${1:?usage: run_stage.sh NAME ARCHIVE SCRIPT} ARCHIVE=${2:?} SCRIPT=${3:?}
-[[ $NAME =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || { echo "invalid stage name" >&2; exit 2; }
+# The same names watch_judge.py reads (AUD-023-API004).
+[[ $NAME =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$ ]] ||
+  { echo "invalid stage name: letters, digits, dots, hyphens and underscores, at most 64 characters" >&2; exit 2; }
 case "$ARCHIVE" in screen|full|confirm|confirm-diagnostics|-) ;; *) echo "invalid archive name" >&2; exit 2 ;; esac
 export VOLUME=${VOLUME:-/workspace}
 export WORK=${WORK:-"$VOLUME/real-stego"}

@@ -156,11 +156,12 @@ census in that order. Watch `$WORK/fetch.log`, `$PHOTOS/fetch-report.json`,
 `$WORK/scenes.log` and `$WORK/census.log`. Make the census with a first
 start of the screening CPU stage (section 5) with `STOP_AFTER_CENSUS=1`. It
 stops after the census and the parts check, before any stego. Its log lists
-the exclusions by reason in `census.csv`, the scene groups wider than the hash
-distance (`"wide"` in `scenes.json`, each with its size and diameter) and the
-part sizes from `parts.log`. Check the photo digests, `photos-used.jsonl`,
+the exclusions by reason in `census.csv`, the twenty largest scene groups wider
+than the hash distance and the part sizes from `parts.log`.
+`$WORK/wide-scenes.csv` lists every wide group, one row per photo with the
+group's number, size and diameter. Check the photo digests, `photos-used.jsonl`,
 `scenes.json` and `census.csv`. Check a sample of the scene groups and every
-wide group. Review missing sources, exclusions, device counts, quality bands
+group in `wide-scenes.csv`. Review missing sources, exclusions, device counts, quality bands
 and A/B support. Keep the registered eligibility and calibration requirements.
 Then start the stage again without `STOP_AFTER_CENSUS`; it keeps this census.
 `STOP_AFTER_CENSUS` is part of the stage recipe, so the runner records the

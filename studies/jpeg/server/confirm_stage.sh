@@ -273,7 +273,7 @@ fi
 if ! "$publishing" && [ "$PART" != gpu ]; then
   "$LAB" --version | grep -q '^stego-lab ' && runs "$SCA" ||
     { say "the CPU stage's stego-lab and sca_dctr are not here or do not run on this pod: run PART=cpu on a CPU pod (the image cpu_stage.sh built them on)"; exit 2; }
-  python3 -I -c "import torch, timm, jpeglib, sealwatch" || { say "Python packages missing, see /workspace/pip-confirm.log"; exit 2; }
+  python3 -I -c "import torch, timm, jpeglib, sealwatch" || { say "Python packages missing, see $WORK/python-env.log"; exit 2; }
   export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
   for line in $(echo "$plan" | sed -n 's/^cpu|//p'); do
     IFS='|' read -r f loads <<< "$line"

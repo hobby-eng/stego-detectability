@@ -3,9 +3,9 @@
 # address it found in a cache file and returns it after a restart, so the address is read here from the
 # instance's current record, with the rule of ssh-url itself: the host port mapped to 22 on its public
 # address, else Vast's ssh proxy.
-# vast_address ID: prints "HOST PORT" of a running instance, or fails.
+# vast_address ID [SECONDS]: prints "HOST PORT" of a running instance, or fails, within SECONDS (60).
 vast_address() {
-  timeout 60 vastai show instance "$1" --raw < /dev/null 2> /dev/null | python3 -I -c '
+  timeout "${2:-60}" vastai show instance "$1" --raw < /dev/null 2> /dev/null | python3 -I -c '
 import json, sys
 d = json.load(sys.stdin)
 d = d.get("instances", d) if isinstance(d, dict) else d  # the envelope is not documented

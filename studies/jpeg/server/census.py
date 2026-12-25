@@ -251,6 +251,16 @@ def exposure_exclusions(a, rows, found, groups, by_path):
     return len(out)
 
 
+def exclusions(found):
+    """The census's last line: every exclusion, and apart from them the photos an editor touched
+    (AUD-023-DOC001)."""
+    left_out = [x for x in found if x["split"] == "excluded"]
+    edited = sum(1 for x in found if x["editor"])
+    gone = sum(1 for x in left_out if x["editor"])
+    return (f"{len(left_out)} left out for all reasons; {edited} touched by an editor, {gone} of them left out"
+            + (", the rest test only" if edited > gone else ""))
+
+
 def main():
     a, ap = arguments()
     rows = [json.loads(line) for line in read_lines(a.list) if line.strip()]
@@ -412,9 +422,7 @@ def main():
               "(AUD-021-FUN010)", file=sys.stderr)
     if a.exposed:
         print(f"seen by a detector before: {exposed} test photos left out with their scene groups", file=sys.stderr)
-    edited = sum(1 for x in found if x["editor"])
-    print(f"{done} photos, {len(unreadable)} unreadable or of an unsupported frame, {edited} touched by an editor "
-          f"({sum(1 for x in found if x['split'] == 'excluded')} left out, the rest test only)", file=sys.stderr)
+    print(f"{done} photos, {len(unreadable)} unreadable or of an unsupported frame, {exclusions(found)}", file=sys.stderr)
 
 
 if __name__ == "__main__":

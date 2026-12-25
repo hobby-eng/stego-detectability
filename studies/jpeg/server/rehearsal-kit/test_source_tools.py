@@ -1,6 +1,6 @@
 """Regressions for the list and photo programs after AUD-023: one acceptance rule for every photo, the frozen
-list's roles and answers of the Commons API that are errors; and the locks of the Python packages.
-Synthetic inputs; no network."""
+list's roles and answers of the Commons API that are errors; the locks of the Python packages,
+the census's count of exclusions and the observer's list of pods. Synthetic inputs and stub commands; no network."""
 import hashlib
 import io
 import json
@@ -17,6 +17,7 @@ import urllib.error
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from suite import SERVER, collect as tearDownModule, refuse_overrides as setUpModule, run_server, said  # noqa: E402,F401
+import test_operations as operations  # noqa: E402  (helpers only: as modules, so that their tests are not run again)
 import test_photo_sources as photos  # noqa: E402
 
 
@@ -245,6 +246,67 @@ class CommandLineTests(unittest.TestCase):
         self.assertTrue(said(done).endswith("\\x1b[2J\nlast line"))
         self.assertLess(len(said(done)), 1600)
         self.assertIn("standard error: empty", said(subprocess.CompletedProcess([], 1, stderr=b"")))
+
+    def test_the_census_counts_exclusions_and_edited_photos_apart(self):
+        """AUD-023-DOC001."""
+        from census import exclusions
+
+        def row(split, editor=""):
+            return dict(split=split, editor=editor)
+        self.assertEqual(exclusions([row("train"), row("excluded")]),
+                         "1 left out for all reasons; 0 touched by an editor, 0 of them left out")
+        self.assertEqual(exclusions([row("test", "GIMP"), row("excluded", "GIMP"), row("excluded")]),
+                         "2 left out for all reasons; 2 touched by an editor, 1 of them left out, the rest test only")
+
+
+class PodListTests(unittest.TestCase):
+    """AUD-023-API002 and DOC006: every line of the list is watched or refused aloud."""
+
+    def watch(self, text, now=None):
+        """watch_pods.sh over a list with this text, once, with ssh and vastai stubs that note their calls."""
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "bin").mkdir()
+            for name, answer in (("ssh", "exit 255"), ("vastai", """[ "$1" = stop ] || echo '{"actual_status": "running"}'""")):
+                (root / "bin" / name).write_text(f'#!/bin/bash\necho "{name} $*" >> "{root}/calls"\n{answer}\n')
+                (root / "bin" / name).chmod(0o755)
+            if text is not None:
+                (root / "pods").write_text(text)
+            done = subprocess.run(["bash", str(SERVER / "watch_pods.sh"), str(root / "pods")], capture_output=True, text=True,
+                                  timeout=60, env=operations.stage_env(directory, ONCE="1", KEY="none", SSH_POLL_SECONDS="5",
+                                                                       PATH=f"{root / 'bin'}:{operations.PATH}"))
+            calls = (root / "calls").read_text() if (root / "calls").exists() else ""
+            return done, calls
+
+    def test_the_last_line_counts_and_an_empty_or_missing_list_is_refused(self):
+        for text in ("a 10.0.0.1 22\n", "a 10.0.0.1 22", "# pods\n\na 10.0.0.1 22 gpu run-1"):
+            with self.subTest(text=text):
+                done, calls = self.watch(text)
+                self.assertEqual((done.returncode, calls.count("root@10.0.0.1")), (0, 1), done.stdout + done.stderr)
+        done, calls = self.watch("a 10.0.0.1 22\nb 10.0.0.2 23")
+        self.assertEqual((done.returncode, calls.count("root@")), (0, 2), done.stdout + done.stderr)
+        for text, words in ((None, "cannot be read"), ("", "names no pod"), ("# a 10.0.0.1 22\n", "names no pod")):
+            with self.subTest(text=text):
+                done, calls = self.watch(text)
+                self.assertEqual((done.returncode, calls), (2, ""), done.stdout)
+                self.assertIn(words, done.stderr)
+
+    def test_a_deadline_is_read_from_the_sixth_field_only(self):
+        past = "1700000000"
+        for line, words in ((f"a vast:7 - {past}", "sixth field"), (f"a vast:7 - gpu {past}", "sixth field"),
+                            ("a vast:7 - gpu run soon", "UTC epoch"), (f"a 10.0.0.1 22 gpu run {past}", "Vast instance only"),
+                            ("a vast:7", "at least"), ("a vast:7 22", "hyphen"), ("a 10.0.0.1 ssh", "port")):
+            with self.subTest(line=line):
+                done, calls = self.watch(f"{line}\nb 10.0.0.2 23\n")
+                self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                self.assertRegex(done.stdout, f"line 1 of the pods list is not watched: .*{words}")
+                self.assertNotIn("vastai", calls)
+                self.assertIn("root@10.0.0.2", calls)
+        for line, stops in ((f"a vast:7 - - - {past}", 1), (f"a vast:7 - gpu run {past}", 1), ("a vast:7 - gpu run 9999999999", 0),
+                            ("a vast:7 -", 0), ("a vast:7 - gpu 20261225", 0)):
+            with self.subTest(line=line):
+                done, calls = self.watch(line)
+                self.assertEqual((done.returncode, calls.count("vastai stop instance 7")), (0, stops), done.stdout + done.stderr)
 
 
 if __name__ == "__main__":

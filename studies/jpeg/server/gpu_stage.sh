@@ -147,7 +147,7 @@ run() { # name gpu args...: one train.py run, skipped when finished; an unfinish
     rm -f "$WORK/runs/$name.failed"
   else
     [ "$status" != 0 ] || status=1
-    echo "exit $status $(date -u +%FT%TZ)" > "$WORK/runs/$name.failed"
+    write_marker "$WORK/runs/$name.failed" "exit $status $(date -u +%FT%TZ)" || say "$name: its failure could not be recorded in $WORK/runs"
   fi
   return $status
 }
@@ -160,7 +160,8 @@ invalidate() {
     rm -rf "$WORK/runs/$r"
     [ ! -f "$WORK/scores/$r.jsonl" ] || mv "$WORK/scores/$r.jsonl" "$WORK/scores/$r.jsonl.superseded"
     rm -f "$WORK/scores/$r.done"
-    echo "parent failed $(date -u +%FT%TZ)" > "$WORK/runs/$r.failed"
+    write_marker "$WORK/runs/$r.failed" "parent failed $(date -u +%FT%TZ)" ||
+      { say "$r: its parent's failure could not be recorded in $WORK/runs; rerun this script"; exit 3; }
   done
 }
 # The networks of judges B and C. A rehearsal on a machine with little memory may train smaller ones,

@@ -7,7 +7,9 @@
 # Sensors (AUD-021-FUN008): the CPU's thermal zones (types TCPU, TCPU_PCI and x86_pkg_temp) and the ACPI zone
 # (acpitz), named at the start. A machine without a readable CPU zone is refused (exit 2) unless CPU_SENSOR
 # names the files of its CPU sensor in millidegrees, such as a temp*_input of the hwmon coretemp or k10temp,
-# which the refusal lists. A CPU sensor that stops reading counts as hot.
+# which the refusal lists. A zone that does not read at the start is left out and named; every sensor that
+# does is watched to the end, and one of them that stops reading counts as hot until it reads again, whatever
+# the others say (AUD-023-FUN005). Readings are compared in millidegrees and shown in whole degrees.
 # Containment (AUD-020-FUN017, AUD-022-FUN002): the command runs in a cgroup of its own. By default that is a
 # child of the guard's own cgroup, wherever the guard may make one and move a process into it: the command then
 # stays under the limits of the cgroup it was started in (a memory limit, a freeze of the caller's unit) and
@@ -20,39 +22,40 @@
 set -uo pipefail
 CPU_HOT=${CPU_HOT:-90} CPU_COOL=${CPU_COOL:-85} ACPI_HOT=${ACPI_HOT:-90} ACPI_COOL=${ACPI_COOL:-85}
 cpu_files=() cpu_names=() acpi_files=() acpi_names=()
+# reading FILE...: the highest temperature the files hold, in millidegrees C; "unreadable" when one of them
+# does not read as a number, 0 without a file.
+reading() {
+  local f t best=
+  for f in "$@"; do
+    { read -r t < "$f"; } 2> /dev/null && [[ $t =~ ^-?[0-9]+$ ]] || { echo unreadable; return; }
+    if [ -z "$best" ] || [ "$t" -gt "$best" ]; then best=$t; fi
+  done
+  echo "${best:-0}"
+}
 for z in /sys/class/thermal/thermal_zone*; do
-  [ -r "$z/temp" ] || continue
+  [ -e "$z/temp" ] || continue
   type=$(cat "$z/type" 2> /dev/null)
+  case $type in TCPU | TCPU_PCI | x86_pkg_temp | acpitz) ;; *) continue ;; esac
+  if [ "$(reading "$z/temp")" = unreadable ]; then
+    echo "guard: the sensor $type (${z##*/}) does not read, so it is not watched" >&2
+    continue
+  fi
   case $type in
-    TCPU | TCPU_PCI | x86_pkg_temp) cpu_files+=("$z/temp"); cpu_names+=("$type (${z##*/})") ;;
     acpitz) acpi_files+=("$z/temp"); acpi_names+=("$type (${z##*/})") ;;
+    *) cpu_files+=("$z/temp"); cpu_names+=("$type (${z##*/})") ;;
   esac
 done
 if [ -n "${CPU_SENSOR:-}" ]; then
   read -r -a cpu_files <<< "$CPU_SENSOR"
   cpu_names=(${cpu_files[@]+"${cpu_files[@]}"})
 fi
-# reading FILE...: the highest temperature the files hold, in whole degrees C; nothing when none reads.
-reading() {
-  local f t best=
-  for f in "$@"; do
-    { read -r t < "$f"; } 2> /dev/null || continue
-    [[ $t =~ ^-?[0-9]+$ ]] || continue
-    t=$((t / 1000))
-    if [ -z "$best" ] || [ "$t" -gt "$best" ]; then best=$t; fi
-  done
-  echo "$best"
-}
-# sensors: "CPU ACPI" in degrees C; the CPU is "unreadable" when none of its sensors reads, the ACPI zone 0
-# when the machine has none.
+# sensors: "CPU ACPI" as reading gives them; the ACPI zone is 0 when the machine has none.
 sensors() {
-  local cpu acpi
-  cpu=$(reading ${cpu_files[@]+"${cpu_files[@]}"})
-  acpi=$(reading ${acpi_files[@]+"${acpi_files[@]}"})
-  echo "${cpu:-unreadable} ${acpi:-0}"
+  echo "$(reading ${cpu_files[@]+"${cpu_files[@]}"}) $(reading ${acpi_files[@]+"${acpi_files[@]}"})"
 }
-hot() { [ "$cpu" = unreadable ] || [ "$cpu" -ge "$CPU_HOT" ] || [ "$acpi" -ge "$ACPI_HOT" ]; }
-cool() { [ "$cpu" != unreadable ] && [ "$cpu" -le "$CPU_COOL" ] && [ "$acpi" -le "$ACPI_COOL" ]; }
+blind() { [ "$cpu" = unreadable ] || [ "$acpi" = unreadable ]; }
+hot() { blind || [ "$cpu" -ge $((CPU_HOT * 1000)) ] || [ "$acpi" -ge $((ACPI_HOT * 1000)) ]; }
+cool() { ! blind && [ "$cpu" -le $((CPU_COOL * 1000)) ] && [ "$acpi" -le $((ACPI_COOL * 1000)) ]; }
 if [ ${#cpu_files[@]} = 0 ]; then
   found=
   for h in /sys/class/hwmon/hwmon*; do
@@ -68,7 +71,8 @@ if [ "$cpu" = unreadable ]; then
   echo "guard: the CPU sensor ${cpu_names[*]} does not read as a temperature, so the command is not run" >&2
   exit 2
 fi
-echo "guard: CPU ${cpu_names[*]}: $cpu C; ACPI ${acpi_names[*]:-none}: $acpi C" >&2
+if [ "$acpi" = unreadable ]; then shown=unreadable; else shown="$((acpi / 1000)) C"; fi
+echo "guard: CPU ${cpu_names[*]}: $((cpu / 1000)) C; ACPI ${acpi_names[*]:-none}: $shown" >&2
 # The kernel kills this job first if memory runs out, never the session that started it.
 echo 1000 > /proc/$$/oom_score_adj 2> /dev/null
 cool || echo "guard: waiting until the CPU is at most $CPU_COOL C and the ACPI zone at most $ACPI_COOL C" >&2
@@ -118,8 +122,12 @@ enter='[ -z "$1" ] || echo "$$" > "$1/cgroup.procs" || exit 1
 own=$(sed -n "s/^0:://p" /proc/self/cgroup) && [ -n "$own" ] && printf "%s\n" "$own" > "$2" || exit 1
 shift 2
 exec "$@"'
+# pause and resume succeed only when the kernel took the request.
 pause() {
-  if [ -n "$cg" ]; then echo 1 > "$cg/cgroup.freeze"; else kill -STOP -- "-$pid"; fi 2> /dev/null
+  if [ -n "$cg" ]; then { echo 1 > "$cg/cgroup.freeze"; } 2> /dev/null; else kill -STOP -- "-$pid" 2> /dev/null; fi
+}
+resume() {
+  if [ -n "$cg" ]; then { echo 0 > "$cg/cgroup.freeze"; } 2> /dev/null; else kill -CONT -- "-$pid" 2> /dev/null; fi
 }
 # running: whether anything of the command is left.
 running() {
@@ -190,23 +198,32 @@ if [ "$mode" != group ]; then
   fi
   cg=/sys/fs/cgroup$path
 fi
+# step ACTION: pause or resume; the state changes only when the request was taken. While the command is alive a
+# refused request is said once and tried again at the next reading (AUD-023-FUN006).
+refused=0
+step() {
+  if "$1"; then refused=0; return 0; fi
+  if running && [ "$refused" = 0 ]; then
+    echo "guard: the command could not be ${1}d (CPU $cpu, ACPI $acpi millidegrees C): trying again every 2 s" >&2
+    refused=1
+  fi
+  return 1
+}
 paused=0 stops=0 peak=$cpu apeak=$acpi warned=0
 while kill -0 "$pid" 2> /dev/null; do
   read -r cpu acpi < <(sensors)
-  if [ "$cpu" = unreadable ]; then
-    [ "$warned" = 1 ] || echo "guard: the CPU sensor does not read: the command stays paused until it does" >&2
+  if blind; then
+    [ "$warned" = 1 ] || echo "guard: a temperature sensor does not read (CPU $cpu, ACPI $acpi): the command stays paused until it does" >&2
     warned=1
   else
     warned=0
-    [ "$cpu" -le "$peak" ] || peak=$cpu
   fi
-  [ "$acpi" -le "$apeak" ] || apeak=$acpi
+  [ "$cpu" = unreadable ] || [ "$cpu" -le "$peak" ] || peak=$cpu
+  [ "$acpi" = unreadable ] || [ "$acpi" -le "$apeak" ] || apeak=$acpi
   if [ "$paused" = 0 ] && hot; then
-    pause
-    paused=1 stops=$((stops + 1))
+    ! step pause || paused=1 stops=$((stops + 1))
   elif [ "$paused" = 1 ] && cool; then
-    if [ -n "$cg" ]; then echo 0 > "$cg/cgroup.freeze"; else kill -CONT -- "-$pid"; fi 2> /dev/null
-    paused=0
+    ! step resume || paused=0
   fi
   sleep 2
 done
@@ -214,5 +231,5 @@ wait "$pid"
 status=$?
 # Processes the command left, in its cgroup or its group, are stopped too, so that nothing keeps running unguarded.
 stop_all
-echo "guard: exit $status, peak CPU ${peak} C, acpitz ${apeak} C, $stops pauses" >&2
+echo "guard: exit $status, peak CPU $((peak / 1000)) C, acpitz $((apeak / 1000)) C, $stops pauses" >&2
 exit $status

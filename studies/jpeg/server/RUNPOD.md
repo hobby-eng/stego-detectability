@@ -297,14 +297,20 @@ Start the observer on the laptop while the pods run:
 bash studies/jpeg/server/watch_pods.sh pods.txt
 ```
 
-Enter one pod per line as `NAME IP PORT [STAGE_NAME [RUN_ID]]`. Every five
+Enter one pod per line as `NAME IP PORT [STAGE_NAME [RUN_ID [DEADLINE]]]`, with
+`-` for a field left out before another one. The observer reads the deadline, a
+UTC epoch of ten digits, from the sixth field only and only for a
+[Vast instance](VAST.md#observer), which it then stops at that time. A line that
+breaks this form raises an alert and is not polled. A list that cannot be read or
+names no pod ends the start with exit code 2, and `ONCE=1`, which polls once,
+also ends with 2 when it refused a line. Every five
 minutes the observer polls the pods. It alerts once per event in the terminal,
 in `alerts.log` beside `pods.txt`, and in a desktop notification. Events
 include failure, no progress for `STALL_ALERT_MINUTES` (30) outside declared
 waits, a missed wait deadline, and an unreachable pod for 15 minutes. If
 defined, `ALERT_CMD` receives the alert text.
 
-Specify the expected stage name, such as `gpu_stage`, in field four. This
+Specify the expected stage name, such as `gpu_stage` (at most 64 characters), in field four. This
 detects a failed launch when the disk still contains earlier results. For
 an intentional rerun under the same stage name, set a new `STAGE_RUN_ID`
 and put the same value in field five so old state cannot mask the missing
@@ -364,8 +370,10 @@ locking check.
   first pod takes over. `HELPER_SILENT_MINUTES` (30) is the limit on a
   silent helper's progress. `HELPER_WAIT_HOURS` (12) is how long helpers
   wait for tools, census and authorization from the first pod.
+- `FETCH_IDLE_MINUTES` (45) stops a download pass in which no photo has
+  finished for that long, and `FETCH_HOURS` (24) limits a whole pass.
 - `IDLE_MINUTES` (60) sets the completed-work timeout for long steps such
-  as training, scoring, features, windows, and downloads. The corresponding
+  as training, scoring, features and windows. The corresponding
   overrides are `DE_TRAIN_IDLE_MINUTES` (720) for D/E,
   `ENSEMBLE_IDLE_MINUTES` (240) for screening ensembles, and
   `CONTROL_IDLE_MINUTES` (120) for the control.
@@ -406,8 +414,9 @@ pods may be running scripts from that directory.
   `/workspace/photos` or differs from its SHA-256 (step 5).
   Retrying does not change these; when every failure is one of them, the
   stage makes no further pass. `ALLOW_PARTIAL=1` permits continuing under the protocol's
-  partial-data rule. A message `photos: N of M could not be downloaded, going on without them`
-  means the failed fraction is below the default limit.
+  partial-data rule. A message `photos: N of M could not be downloaded, going on without them: …`
+  ends with the reason: at most 1% is missing, the census exists already and
+  stays as it is, or `ALLOW_PARTIAL=1` accepted a larger share.
 - `SETUP TIME of N minutes is spent …`, `SETUP TIME SPENT …`, or an
   install/build failure: setup consumed `SETUP_MINUTES` (120 by default).
   The process tree stopped and the step remains incomplete. The pod can

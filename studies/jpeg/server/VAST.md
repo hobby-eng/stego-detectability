@@ -277,8 +277,12 @@ Retain the source instance and its disk during the current hold. Transfer and do
 
 ## Observer
 
-In `pods.txt`, enter each Vast instance as `NAME vast:ID -`. The optional
-fourth field identifies its expected stage as in the RunPod guide. The observer
+In `pods.txt`, enter each Vast instance as
+`NAME vast:ID - [STAGE_NAME [RUN_ID [DEADLINE]]]`. The third field is always the
+hyphen, and a stage or run ID left out before a deadline is a hyphen too. The
+stage and the run ID work as in the [RunPod guide](RUNPOD.md). `DEADLINE`, a UTC
+epoch of ten digits, authorizes the observer to stop the instance at that time,
+for example `gpu vast:1234567 - gpu_stage - 1798761600`. The observer
 checks the provider's current record on every poll because `vastai ssh-url`
 can return a cached address after restart. The default key is `~/.ssh/vast`.
 Provider-confirmed stopped instances are reported as `stopped`; a running

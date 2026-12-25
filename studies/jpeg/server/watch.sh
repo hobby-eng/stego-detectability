@@ -4,12 +4,14 @@
 #   watched LOG MAX_MINUTES STALL_MINUTES command...
 # runs the command in its own process group with its output appended to LOG, and stops the whole
 # group (data-loader workers included) when it runs longer than MAX_MINUTES or LOG has not grown for
-# STALL_MINUTES. Returns the command's status, 124 after the time limit, 125 after a stall. However the
+# STALL_MINUTES, counted from the start of this run when LOG is older (AUD-023-FUN008). Returns the
+# command's status, 124 after the time limit, 125 after a stall. A command that has ended by the time it is
+# looked at keeps its own status, however late that is (AUD-023-FUN007). However the
 # command ends, whatever is left of its group (a worker it started and did not reap) is stopped too
 # (AUD-002-BLD003); the command's own status is kept.
 watched() { _watched "$@"; local s=$?; unwatch_group; return "$s"; }
 _watched() {
-  local log=$1 max=$2 stall=$3 pid start now age status
+  local log=$1 max=$2 stall=$3 pid start now seen age status
   shift 3
   [ "$BASHPID" = "$$" ] || arm_cancel
   # A background job of a script is not a group leader, so setsid runs the command itself (no fork)
@@ -21,8 +23,10 @@ _watched() {
   status=
   while kill -0 "$pid" 2> /dev/null; do
     sleep "${WATCH_POLL:-30}"
+    kill -0 "$pid" 2> /dev/null || break
     now=$(date +%s)
-    age=$((now - $(stat -c %Y "$log" 2> /dev/null || echo "$now")))
+    seen=$(stat -c %Y "$log" 2> /dev/null || echo "$start")
+    age=$((now - (seen > start ? seen : start)))
     if [ $((now - start)) -gt $((max * 60)) ]; then
       echo "$(date -u +%FT%TZ) TIME LIMIT of $max minutes reached: stopping $1" | tee -a "$log"
       status=124
@@ -160,6 +164,7 @@ _supervised() {
   status=
   while kill -0 "$pid" 2> /dev/null; do
     sleep "${WATCH_POLL:-30}"
+    kill -0 "$pid" 2> /dev/null || break  # it ended by itself: its own status counts (AUD-023-FUN007)
     now=$(date +%s)
     seen=$(stat -c %Y "$file" 2> /dev/null || echo "$start")
     if [ $((now - start)) -gt $((max * unit)) ]; then
@@ -380,7 +385,7 @@ code_guard() {
     fi
     echo "$(date -u +%FT%TZ) code changed since this stage began; going on (ALLOW_CODE_CHANGE=1)"
   fi
-  echo "$now" > "$file"
+  write_marker "$file" "$now" || { echo "$(date -u +%FT%TZ) the scripts' fingerprint could not be recorded in $file"; return 1; }
 }
 
 
@@ -392,6 +397,15 @@ configure_cuda() {
   [ "${#CUDA_SLOTS[@]}" -gt 0 ] || return 2
   if [ "${CUDA_SLOTS[0]}" = cpu ]; then CUDA_SLOTS=(''); fi
   GPUS=${#CUDA_SLOTS[@]}
+}
+
+# write_marker FILE TEXT: FILE holds TEXT, written beside it and renamed into place. A marker that cannot be
+# written is a failure the caller reports before it reports any success (AUD-023-BLD002). Pods of one volume
+# may write the same marker at once: each writes a file of its own beside it, and none when it already holds TEXT.
+write_marker() {
+  local part=$1.${HOSTNAME:-pod}.$BASHPID.part
+  [ "$(cat "$1" 2> /dev/null)" != "$2" ] || return 0
+  { printf '%s\n' "$2" > "$part" && mv -fT "$part" "$1" && [ "$(cat "$1")" = "$2" ]; } || { rm -f "$part"; return 1; }
 }
 
 # Install the selected, fully hashed wheel set into an isolated environment on this runner. The environment
