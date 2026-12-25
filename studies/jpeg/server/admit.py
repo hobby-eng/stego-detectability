@@ -1256,7 +1256,11 @@ def main():
     with records_lock(a.work):
         if a.stage == "dev" and (frozen := development_frozen(a.work)):
             sys.exit(f"admit-dev.json is not replaced: {frozen}")
-        for suffix, body in ((".json", json.dumps(res, indent=1, default=float)), (".md", markdown(res))):
+        # The JSON goes first and comes last: the stages take the analysis by it, so it stands only beside its
+        # own Markdown (AUD-023-BLD003).
+        if os.path.exists(earlier := os.path.join(a.work, name + ".json")):
+            os.remove(earlier)
+        for suffix, body in ((".md", markdown(res)), (".json", json.dumps(res, indent=1, default=float))):
             write_text(os.path.join(a.work, name + suffix), body)
     print(markdown(res))
 

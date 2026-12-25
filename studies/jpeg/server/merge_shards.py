@@ -25,7 +25,19 @@ def writer_identity(row):
     return identity
 
 
-def merge(work, name, key, outcome):
+def capacity_outcome(row):
+    return row.get("capacity"), row.get("error")
+
+
+# What identifies a record of each log, and what two records of one key must agree on. import_share.py
+# compares by the same rules (AUD-023-API005). The current writer logs no capacity records: that log
+# comes from an earlier writer.
+LOGS = {"capacity": (lambda r: r.get("path"), capacity_outcome),
+        "stego": (lambda r: (r.get("path"), r.get("variant")), writer_identity)}
+
+
+def merge(work, name):
+    key, outcome = LOGS[name]
     joint = os.path.join(work, f"{name}.jsonl")
     pattern = re.compile(rf"{re.escape(name)}-shard-\d+[.]jsonl")
     shard_logs = glob.glob(os.path.join(work, f"{name}-shard-*.jsonl"))
@@ -62,8 +74,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--work", required=True)
     a = ap.parse_args()
-    merge(a.work, "capacity", lambda r: r.get("path"), lambda r: (r.get("capacity"), r.get("error")))
-    merge(a.work, "stego", lambda r: (r.get("path"), r.get("variant")), writer_identity)
+    for name in LOGS:
+        merge(a.work, name)
 
 
 if __name__ == "__main__":

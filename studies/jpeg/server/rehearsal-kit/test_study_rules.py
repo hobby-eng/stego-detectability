@@ -566,7 +566,7 @@ class StudyRuleTests(unittest.TestCase):
                 self.assertFalse(result["plateau_reached"])
 
     def test_a_retired_writer_result_stays_out_of_the_shard_merge(self):
-        from merge_shards import merge, writer_identity
+        from merge_shards import merge
         good = dict(path="a.jpg", variant="v", status="ok", jpeg_sha256="1" * 64, seconds=1)
         broken = dict(path="b.jpg", variant="v", status="ok", jpeg_sha256="2" * 64, seconds=2)
         with TemporaryDirectory() as directory:
@@ -575,13 +575,13 @@ class StudyRuleTests(unittest.TestCase):
             (work / "stego.jsonl.incomplete.jsonl").write_text(json.dumps(dict(broken, seconds=9)) + "\n")
             (work / "stego-shard-1.jsonl").write_text(json.dumps(good) + "\n" + json.dumps(broken) + "\n")
             with patch("sys.stdout"):
-                merge(str(work), "stego", lambda r: (r["path"], r["variant"]), writer_identity)
+                merge(str(work), "stego")
             merged = [json.loads(line) for line in (work / "stego.jsonl").read_text().splitlines()]
             self.assertEqual([r["path"] for r in merged], ["a.jpg"])
             # The same result written again into the joint log, by the first pod's run, stays.
             (work / "stego.jsonl").write_text(json.dumps(good) + "\n" + json.dumps(dict(broken, seconds=3)) + "\n")
             with patch("sys.stdout"):
-                merge(str(work), "stego", lambda r: (r["path"], r["variant"]), writer_identity)
+                merge(str(work), "stego")
             merged = [json.loads(line) for line in (work / "stego.jsonl").read_text().splitlines()]
             self.assertEqual(sorted(r["path"] for r in merged), ["a.jpg", "b.jpg"])
 

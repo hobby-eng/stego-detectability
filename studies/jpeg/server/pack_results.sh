@@ -117,8 +117,11 @@ fi
 # The staging names (above) are this run's only, so that two runs never write the same temporary file.
 changes=(-name changes -o)
 [ "${CHANGES:-0}" != 1 ] || changes=()
-# Identify change lists omitted from the archive in both stages.
-if [ "${CHANGES:-0}" != 1 ]; then
+# Identify change lists omitted from the archive in both stages. An export that holds the lists themselves names
+# them in its manifest and carries no list of an earlier export (AUD-023-BLD006).
+if [ "${CHANGES:-0}" = 1 ]; then
+  rm -f "$WORK/pod-logs/changes.sha256" || fail "the earlier list of the change lists could not be removed"
+else
   (cd "$WORK" && for directory in changes screening/changes; do
     if [ -d "$directory" ]; then find "$directory" -type f -name '*.npz' -print0 || exit 1; fi
   done | LC_ALL=C sort -z | xargs -0 -r sha256sum) > "$WORK/pod-logs/changes.sha256" ||

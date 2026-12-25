@@ -1,6 +1,7 @@
-"""Regressions for the list and photo programs after AUD-023: one acceptance rule for every photo, the frozen
-list's roles and answers of the Commons API that are errors; the locks of the Python packages,
-the census's count of exclusions and the observer's list of pods. Synthetic inputs and stub commands; no network."""
+"""Regressions for the list, photo, shard and publication programs after AUD-023: one acceptance rule for every
+photo, the frozen list's roles, answers of the Commons API that are errors, one comparison of shard records,
+records published after their text, the figures' index, and the observer's list of pods. Synthetic inputs and
+stub commands; no network."""
 import hashlib
 import io
 import json
@@ -11,7 +12,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import urllib.error
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -220,9 +221,67 @@ class CommonsTests(unittest.TestCase):
             self.assertEqual(out.read_text(), "earlier\n")
 
 
+class ShardTests(unittest.TestCase):
+    def test_import_and_merge_take_and_refuse_the_same_capacity_records(self):
+        """AUD-023-API005: a wall time is no conflict; another capacity or another error is one, in both programs."""
+        from import_share import take
+        from merge_shards import merge
+
+        first = dict(path="a.jpg", capacity=10, seconds=1)
+        for other, agrees in ((dict(first, seconds=9), True), (dict(first, capacity=11), False),
+                              (dict(path="a.jpg", error="no room"), False)):
+            for route in ("import", "merge"):
+                with self.subTest(other=other, route=route), TemporaryDirectory() as directory:
+                    stage, work = Path(directory, "stage"), Path(directory, "work")
+                    stage.mkdir()
+                    work.mkdir()
+                    (work / "capacity.jsonl").write_text(json.dumps(first) + "\n")
+                    log = (stage if route == "import" else work) / "capacity-shard-1.jsonl"
+                    log.write_text(json.dumps(other) + "\n")
+                    with patch("sys.stdout", io.StringIO()), patch("sys.stderr", io.StringIO()):
+                        if not agrees:
+                            self.assertRaises((ValueError, SystemExit), *(
+                                (take, str(stage), str(work), "capacity", "-shard-1", False) if route == "import"
+                                else (merge, str(work), "capacity")))
+                        elif route == "import":
+                            self.assertEqual(take(str(stage), str(work), "capacity", "-shard-1", False), (0, 0))
+                        else:
+                            merge(str(work), "capacity")
+                    self.assertEqual((work / "capacity.jsonl").read_text(), json.dumps(first) + "\n")
+
+    def test_a_tree_that_is_not_the_helpers_is_refused_with_code_2(self):
+        """AUD-023-API006: whatever is wrong with owner.json, nothing is taken."""
+        from make_stego import variants_digest
+
+        with TemporaryDirectory() as directory:
+            stage, work, variants = (Path(directory, name) for name in ("stage", "work", "variants.json"))
+            stage.mkdir()
+            work.mkdir()
+            variants.write_text("[]")
+            own = dict(token="t", shard="1/2", variants=variants_digest(str(variants)))
+            run = ("import_share.py", "--stage", stage, "--work", work, "--shard", "1/2", "--variants", variants, "--token", "t")
+            for owner, words in ((None, "no readable owner.json"), ("{", "no readable owner.json"), ("[]", "no JSON object"),
+                                 (json.dumps(dict(own, token="u", shard="0/2")), "another token, shard"),
+                                 (json.dumps(dict(own, variants="0")), "another variants")):
+                with self.subTest(owner=owner):
+                    if owner is not None:
+                        (stage / "owner.json").write_text(owner)
+                    self.assertIn(words, run_server(*run, code=2).stderr)
+                    self.assertEqual(list(work.iterdir()), [])
+            (stage / "owner.json").write_text(json.dumps(own))
+            run_server(*run, code=0)
+
+
 class CommandLineTests(unittest.TestCase):
     def test_wrong_arguments_end_with_code_2_before_any_work(self):
-        """AUD-023-API003."""
+        """AUD-023-API007 and API003."""
+        with TemporaryDirectory() as directory:
+            kept = Path(directory, "census-eligibility.json")
+            kept.write_text("earlier\n")
+            Path(directory, "census.csv").write_text("path,split,device\n")
+            for arguments in ((), (Path(directory, "census.csv"), "more")):
+                self.assertIn("usage:", run_server("parts.py", *arguments, code=2).stderr)
+            self.assertEqual(kept.read_text(), "earlier\n")
         self.assertIn("--stage-recipe requires --work", run_server("source_roster.py", "--stage-recipe", "x.sh", code=2).stderr)
 
     def test_the_python_locks_pin_and_hash_every_package(self):
@@ -257,6 +316,71 @@ class CommandLineTests(unittest.TestCase):
                          "1 left out for all reasons; 0 touched by an editor, 0 of them left out")
         self.assertEqual(exclusions([row("test", "GIMP"), row("excluded", "GIMP"), row("excluded")]),
                          "2 left out for all reasons; 2 touched by an editor, 1 of them left out, the rest test only")
+
+
+class PublicationTests(unittest.TestCase):
+    def test_a_record_stands_only_beside_its_own_text(self):
+        """AUD-023-BLD003: a run stopped between the two files leaves the Markdown and no JSON, which the stage
+        takes for not done; and the stage removes both before a new analysis."""
+        import admit
+        import reference
+
+        class Stopped(Exception):
+            pass
+
+        def no_json(path, data, **options):
+            if str(path).endswith(".json"):
+                raise Stopped
+            Path(path).write_text(data)
+        with TemporaryDirectory() as work, patch.dict(os.environ, VOLUME=work), patch("sys.stdout", io.StringIO()):
+            for name, text in (("census.csv", "path,split,device,group,part,band\n"), ("scenes.json", '{"groups": []}'),
+                               ("families.json", '[{"name": "r", "compare_reference": true}]'), ("stego.jsonl", "")):
+                Path(work, name).write_text(text)
+            with patch.object(admit, "development", return_value=dict(stage="dev", families={})), \
+                    patch.object(admit, "write_text", no_json), patch.object(admit, "markdown", return_value="# new\n"), \
+                    patch.object(sys, "argv", ["admit.py", "--work", work, "--stage", "dev"]):
+                self.assertRaises(Stopped, admit.main)
+            with patch.object(reference, "Scores"), patch.object(reference, "choose_pool", return_value=(None,)), \
+                    patch.object(reference, "write_json", no_json), \
+                    patch.object(sys, "argv", ["reference.py", "--work", work, "--stage", "dev"]):
+                self.assertRaises(Stopped, reference.main)
+            self.assertEqual(sorted(p.name for p in Path(work).glob("*-dev.*")), ["admit-dev.md", "reference-dev.md"])
+        removed = re.search(r'\n +rm -f "\$WORK/admit-dev\.json"(?:.*\\\n)*.*\n', (SERVER / "gpu_stage.sh").read_text()).group(0)
+        for name in ("admit-dev", "secondary-A", "reference-dev"):
+            self.assertTrue(f"/{name}.json" in removed and f"/{name}.md" in removed, name)
+
+    def test_the_figures_index_names_whole_files_of_its_run_only(self):
+        """AUD-023-FUN001, BLD004 and ARC001: a foreign table stays, a stopped run leaves no index, and each source
+        is read once."""
+        import figures
+
+        parts = [name for name in vars(figures) if name.endswith("_figures") or name in ("group_tables", "reference_figure", "curve_figure")]
+        self.assertGreater(len(parts), 6)
+
+        def drawn(run, stage, part, out):
+            for number in range(3):
+                out.save(f"roc-{number}", ["x"], [[number]], None, ["scores.csv", "absent.csv"])
+        with TemporaryDirectory() as work:
+            folder = Path(work, "figures")
+            folder.mkdir()
+            Path(work, "scores.csv").write_text("s\n")
+            for name in ("by-hand-dev.csv", "by-quality-dev.csv", "by-quality-confirm.csv", "index-dev.json"):
+                (folder / name).write_text("earlier\n")
+            run = Mock(dev={}, conf=None)
+
+            def go(roc):
+                stubs = {name: Mock() for name in parts} | {"roc_figures": roc}
+                with patch.multiple(figures, Run=Mock(return_value=run), tolerance_of=Mock(return_value=0.05), **stubs), \
+                        patch.object(figures, "sha256", wraps=figures.sha256) as read, patch("sys.stdout", io.StringIO()), \
+                        patch.object(sys, "argv", ["figures.py", "--work", work, "--stage", "dev", "--local-preview"]):
+                    figures.main()
+                return read.call_count
+            self.assertRaises(KeyboardInterrupt, go, Mock(side_effect=KeyboardInterrupt))
+            self.assertEqual(sorted(p.name for p in folder.iterdir()), ["by-hand-dev.csv", "by-quality-confirm.csv"])
+            self.assertEqual(go(drawn), 1)
+            index = json.loads((folder / "index-dev.json").read_text())
+            self.assertEqual([list(entry["sources"]) for entry in index["figures"]], [["scores.csv"]] * 3)
+            self.assertEqual((folder / "by-hand-dev.csv").read_text(), "earlier\n")
 
 
 class PodListTests(unittest.TestCase):

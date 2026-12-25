@@ -5,8 +5,9 @@ cohort's half B is too small to set the 1 % false-alarm threshold (fewer than 1,
 30 device groups), so that the main stage stops before any stego. Writes the census's eligibility and
 exclusions beside it (census-eligibility.json; eligibility()), which the results archive carries and
 final_report.py publishes (AUD-021-DOC001).
-  python3 -I parts.py census.csv
+  python3 -I parts.py census.csv        (exactly one path; anything else exits 2 and writes nothing)
 """
+import argparse
 import collections
 import json
 import os
@@ -73,7 +74,11 @@ def eligibility(rows):
 
 
 def main():
-    rows = read_rows(sys.argv[1])
+    ap = argparse.ArgumentParser(description="The sizes of the census parts; writes census-eligibility.json beside it.")
+    ap.add_argument("census", help="census.csv, with scenes.json beside it")
+    census = os.path.abspath(ap.parse_args().census)
+    folder = os.path.dirname(census)
+    rows = read_rows(census)
     photos, devices = collections.Counter(), collections.defaultdict(set)
     for r in rows:
         part = part_of(r["split"], r["device"])
@@ -87,13 +92,13 @@ def main():
     sizes["screening photos after it"] = dict(photos=len(screening_photos(rows)))
     # The admission's cohort: one photo per scene and part (base.representatives, scenes.json beside the
     # census). Its half B is what sets the threshold, so the rule is about it.
-    cohort = representatives(sys.argv[1], os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), "scenes.json"))
+    cohort = representatives(census, os.path.join(folder, "scenes.json"))
     for part in ("A", "B", "test"):
         chosen = cohort.get(part, {})
         sizes[f"{part} cohort (one photo per scene)"] = dict(photos=len(chosen),
                                                              device_groups=len({r["device"] for r in chosen.values()}))
     print(json.dumps(sizes))
-    write_json(os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), "census-eligibility.json"), eligibility(rows), indent=1)
+    write_json(os.path.join(folder, "census-eligibility.json"), eligibility(rows), indent=1)
     b = sizes["B cohort (one photo per scene)"]
     if b["photos"] < MIN_B_PHOTOS or b["device_groups"] < MIN_B_DEVICES:
         print(f"HALF B TOO SMALL for the 1 % threshold: {b['photos']} clean photos (one per scene) and {b['device_groups']} "

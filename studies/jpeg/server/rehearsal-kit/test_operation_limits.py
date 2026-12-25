@@ -1,7 +1,7 @@
 """Regressions for the operation scripts after AUD-023: the heat guard's sensors and its refused requests, the
 statuses and clocks of the watchdog, the setup time of the Python environment, the markers of a sharded stage,
-the reasons a stage goes on or stops with, the deadline of the laptop's download loop and the length of
-stage names. Synthetic inputs and stub commands: no network, no GPU, no photographs."""
+the reasons a stage goes on or stops with, the deadline of the laptop's download loop, the length of stage
+names and the list of change lists. Synthetic inputs and stub commands: no network, no GPU, no photographs."""
 import json
 import os
 from pathlib import Path
@@ -330,6 +330,23 @@ class DownloadLoopTests(unittest.TestCase):
                                   input=snapshot, capture_output=True, text=True, timeout=30)
         self.assertIn("gpu: running", judged(whole, "gpu").stdout)
         self.assertNotEqual(judged(long, "gpu").returncode, 0)
+
+
+class ChangeListTests(unittest.TestCase):
+    def test_an_export_carries_no_list_of_an_earlier_export(self):
+        """AUD-023-BLD006: CHANGES=0, other files, CHANGES=1, and back."""
+        block = 'WORK="$1/work"\nfail() { echo "$*"; exit 1; }\n' + piece(
+            "pack_results.sh", r'\n(if \[ "\$\{CHANGES:-0\}" = 1 \]; then\n.*?\nfi\n)')
+        with TemporaryDirectory() as directory:
+            changes, listed = Path(directory, "work/changes"), Path(directory, "work/pod-logs/changes.sha256")
+            changes.mkdir(parents=True)
+            listed.parent.mkdir()
+            for number, wanted in enumerate(("0", "1", "1", "0")):
+                (changes / f"{number}.npz").write_bytes(b"list %d" % number)
+                done = shell(block, directory, CHANGES=wanted)
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                names = [line.split("/")[-1] for line in listed.read_text().splitlines()] if listed.exists() else None
+                self.assertEqual(names, None if wanted == "1" else [f"{n}.npz" for n in range(number + 1)])
 
 
 if __name__ == "__main__":

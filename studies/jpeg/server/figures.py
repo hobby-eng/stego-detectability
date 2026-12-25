@@ -1,14 +1,15 @@
 """Figures for the paper from a downloaded result folder (protocol 3.9, section 0): each a PNG, the CSV
 of its plotted points and an index entry with the SHA-256 of its sources. ROC curves are exploratory;
-admission uses only the fixed threshold from half B.
+admission uses only the fixed threshold from half B. A run first withdraws the stage's index
+(index-STAGE.json) and writes the new one last, whole, so that an index is there only when every file it
+names is of its run (AUD-023-BLD004); it replaces its own files by name and touches no other file in the
+folder (AUD-023-FUN001).
 
   python3 -I figures.py --work RESULTS [--stage dev|confirm] [--out RESULTS/figures] \
       --expected-package PACK_IDENTITY [--expected-seal SEAL]
 """
 import argparse
 import csv
-import hashlib
-import json
 import os
 import sys
 
@@ -16,11 +17,13 @@ import numpy as np
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # after the libraries: -I leaves the folder out, and a file planted here never shadows one (AUD-020-BLD001)
 from final_report import Run, denominators, judge_scores  # noqa: E402
-from logs import read_bytes, read_json, read_rows  # noqa: E402
+from logs import read_json, read_rows, write_json  # noqa: E402
+from science_index import sha256  # noqa: E402
 
 # One definition each: the 1 % false-alarm level and the tolerances (AUD-020-DOC004, AUD-022-API002).
 from admit import FA, REGISTERED_TOLERANCE, REHEARSAL_TOLERANCE  # noqa: E402
 JUDGES = ("B", "C", "D", "E")
+GROUPS = ("quality", "device")  # the group tables, by-GROUP-STAGE.csv
 # Categorical slots in fixed order (the validated reference palette, light mode); text in ink, not hue.
 SLOTS = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948")
 INK, MUTED, GRID = "#0b0b0b", "#52514e", "#e4e3df"
@@ -31,6 +34,24 @@ class Out:
         self.folder = folder
         self.index = []
         os.makedirs(folder, exist_ok=True)
+
+    def withdraw(self, *names):
+        """Remove this program's own files of an earlier run, by their exact names."""
+        for name in names:
+            path = os.path.join(self.folder, name)
+            if os.path.exists(path):
+                os.remove(path)
+
+    def digests(self, work):
+        """Each entry's sources with their SHA-256, from the results or this folder; every file is read once,
+        in blocks (AUD-023-ARC001)."""
+        known = {}
+        for name in sorted({s for entry in self.index for s in entry["sources"]}):
+            path = next((p for p in (os.path.join(work, name), os.path.join(self.folder, name)) if os.path.exists(p)), None)
+            if path is not None:
+                known[name] = sha256(path)
+        for entry in self.index:
+            entry["sources"] = {s: known[s] for s in entry["sources"] if s in known}
 
     def save(self, name, header, rows, fig, sources, note=""):
         """name.csv (the drawn points), name.png and its index entry."""
@@ -283,7 +304,7 @@ def null_figures(run, out):
                  [name, f"scores/B1-{n['family']}-null.jsonl"], "the tested distinction; formal deniability is a separate question")
 
 
-def flow_figures(run, out):
+def flow_figures(run, stage, out):
     table, _ = denominators(run)
     kinds = (("passed", "passed the checks"), ("invalid", "written, a check failed"), ("refused_capacity", "refused: capacity"),
              ("refused_format", "refused: format"), ("refused_coding", "refused: coding"),
@@ -304,7 +325,7 @@ def flow_figures(run, out):
         ax.invert_yaxis()
         ax.grid(axis="y", visible=False)
         legend(ax, loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=3)
-        out.save(f"flow-{part}", ["variant", "part", "assigned"] + [k for k, _ in kinds], rows, fig,
+        out.save(f"flow-{part}-{stage}", ["variant", "part", "assigned"] + [k for k, _ in kinds], rows, fig,
                  ["census.csv", "variants.json", "stego.jsonl"], "assigned from the census and variants.json")
 
 
@@ -350,11 +371,11 @@ def group_tables(run, stage, part, out):
                 continue
             sources.add(f"scores/{model}.jsonl")
             clean, stego = judge_scores(run, model, variant, pool, part, None if scope == "all" else scope)
-            for key, name in (("quality", "quality"), ("device", "device")):
+            for name in GROUPS:
                 groups = {}
                 for (score, device, path), flag in [(c, 0) for c in clean] + [(s, 1) for s in stego]:
                     c = run.census[path]
-                    g = (c["quality"] if c.get("exact") == "True" else "~" + c["quality"]) if key == "quality" else device
+                    g = (c["quality"] if c.get("exact") == "True" else "~" + c["quality"]) if name == "quality" else device
                     groups.setdefault(g, ([], []))[flag].append(score > rec["threshold"])
                 rows = [[scope, family, j, load, model, g, len(c), len(s), np.mean(s) if s else None, np.mean(c) if c else None,
                          (np.mean(s) - np.mean(c)) if c and s else None] for g, (c, s) in sorted(groups.items())]
@@ -365,7 +386,7 @@ def group_tables(run, stage, part, out):
                     if new:
                         w.writerow(["scope", "family", "judge", "load", "model", name, "clean", "stego", "tpr", "fpr", "excess"])
                     w.writerows(rows)
-    for name in ("quality", "device"):
+    for name in GROUPS:
         path = os.path.join(out.folder, f"by-{name}-{stage}.csv")
         if os.path.exists(path):
             out.index.append(dict(name=f"by-{name}-{stage}", csv=os.path.basename(path), png=None,
@@ -417,9 +438,8 @@ def main():
         sys.exit("no admit-confirm.json for the current seal here")
     run.side_curve = read_json(os.path.join(a.work, "curve.json")) if os.path.exists(os.path.join(a.work, "curve.json")) else None
     out = Out(a.out or os.path.join(a.work, "figures"))
-    for f in os.listdir(out.folder):  # the group tables are appended to: start from none
-        if f.startswith("by-") and f.endswith(f"-{a.stage}.csv"):
-            os.remove(os.path.join(out.folder, f))
+    # The index goes first; the group tables are appended to, so they start from none.
+    out.withdraw(f"index-{a.stage}.json", *(f"by-{name}-{a.stage}.csv" for name in GROUPS))
     part = "A" if a.stage == "dev" else "test"
     roc_figures(run, a.stage, part, out)
     excess_figures(run, a.stage, out)
@@ -429,16 +449,12 @@ def main():
         training_figures(run, out)
         curve_figure(run, out)
         null_figures(run, out)
-    flow_figures(run, out)
-    digests = {}
-    for entry in out.index:
-        entry["sources"] = {s: digests.setdefault(s, hashlib.sha256(read_bytes(os.path.join(a.work, s) if os.path.exists(os.path.join(a.work, s))
-                                                                      else os.path.join(out.folder, s))).hexdigest())
-                            for s in entry["sources"] if os.path.exists(os.path.join(a.work, s)) or os.path.exists(os.path.join(out.folder, s))}
-    with open(os.path.join(out.folder, f"index-{a.stage}.json"), "w") as f:
-        json.dump(dict(stage=a.stage, part=part, false_alarm=FA, tolerance=tolerance_of(run),
-                       learning_margin=((run.dev or {}).get("margin") or {}).get("margin"), local_preview=a.local_preview,
-                       rehearsal_relaxed=bool((run.dev or {}).get("rehearsal_relaxed")), figures=out.index), f, indent=1)
+    flow_figures(run, a.stage, out)
+    out.digests(a.work)
+    write_json(os.path.join(out.folder, f"index-{a.stage}.json"),
+               dict(stage=a.stage, part=part, false_alarm=FA, tolerance=tolerance_of(run),
+                    learning_margin=((run.dev or {}).get("margin") or {}).get("margin"), local_preview=a.local_preview,
+                    rehearsal_relaxed=bool((run.dev or {}).get("rehearsal_relaxed")), figures=out.index), indent=1)
     print(f"figures: {len(out.index)} in {out.folder}")
 
 

@@ -797,7 +797,7 @@ def main():
     ap.add_argument("--progress", default="", help="a file this run rewrites every half minute while it is "
                     "healthy; the stage script stops a run whose file goes stale")
     ap.add_argument("--shard", default="", help="I/N: this pod takes the photos whose SHA-256 is I mod N "
-                    "and writes stego-shard-I.jsonl and capacity-shard-I.jsonl (several CPU pods on one volume; "
+                    "and writes stego-shard-I.jsonl (several CPU pods on one volume; "
                     "merge_shards.py joins them)")
     a = ap.parse_args()
     shard_index = shard_count = None

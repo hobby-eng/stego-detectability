@@ -117,8 +117,11 @@ def main():
     if missing:
         lines += ["", "Missing scores: " + ", ".join(sorted(set(missing)))]
     name = f"reference-{a.stage}"
-    write_json(os.path.join(a.work, name + ".json"), out, indent=1, default=float)
+    # The JSON goes first and comes last: the stage takes the comparison by it (AUD-023-BLD003).
+    if os.path.exists(earlier := os.path.join(a.work, name + ".json")):
+        os.remove(earlier)
     write_text(os.path.join(a.work, name + ".md"), "\n".join(lines) + "\n")
+    write_json(os.path.join(a.work, name + ".json"), out, indent=1, default=float)
     print("\n".join(lines), flush=True)
     sys.exit(0 if rows and not missing else 3)
 

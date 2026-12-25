@@ -407,8 +407,10 @@ dctr_missing=$(for f in ${FAMILIES//,/ }; do
 done)
 # The earlier development analysis goes only while development is open, checked under the records lock
 # that the opening of the test takes (seal.py): a rerun after the opening deletes nothing (AUD-020-FUN018).
+# Each record goes with its Markdown, so that no new record stands beside an earlier text (AUD-023-BLD003).
 ( flock 5 && development_open "the development analysis" &&
-    rm -f "$WORK/admit-dev.json" "$WORK/dev-seal.json" "$WORK/secondary-A.json" "$WORK/secondary-A.md" "$WORK/reference-dev.json"
+    rm -f "$WORK/admit-dev.json" "$WORK/admit-dev.md" "$WORK/dev-seal.json" "$WORK/secondary-A.json" "$WORK/secondary-A.md" \
+      "$WORK/reference-dev.json" "$WORK/reference-dev.md"
 ) 5>> "$WORK/.records.lock" || exit 2
 # No analysis and no seal while a run is recorded as failed: they would stand on another generation's models.
 failed_runs=$(cd "$WORK/runs" && for f in *.failed; do [ -e "$f" ] && echo -n "${f%.failed} "; done)
@@ -467,9 +469,9 @@ fi
 for f in "$WORK"/runs/*.failed; do
   [ -e "$f" ] && missing="$missing failed:$(basename "$f" .failed)"
 done
-[ -f "$WORK/admit-dev.json" ] || missing="$missing admit-dev $dctr_missing"
+[ -s "$WORK/admit-dev.json" ] && [ -s "$WORK/admit-dev.md" ] || missing="$missing admit-dev $dctr_missing"
 [ -s "$WORK/secondary-A.json" ] && [ -s "$WORK/secondary-A.md" ] || missing="$missing secondary-A"
-[ -z "$REFERENCE" ] || python3 -I -c "import json,sys;d=json.load(open(sys.argv[1]));sys.exit(0 if d['comparisons'] and not d['missing'] else 1)" "$WORK/reference-dev.json" 2> /dev/null ||
+[ -z "$REFERENCE" ] || { [ -s "$WORK/reference-dev.md" ] && python3 -I -c "import json,sys;d=json.load(open(sys.argv[1]));sys.exit(0 if d['comparisons'] and not d['missing'] else 1)" "$WORK/reference-dev.json" 2> /dev/null; } ||
   missing="$missing reference-dev"
 [ "${CONTROL:-0}" = 1 ] && ! python3 -I -c "import json,sys;sys.exit(0 if json.load(open(sys.argv[1])).get('complete') else 1)" "$WORK/runs/control.json" 2> /dev/null &&
   missing="$missing control-experiment"
