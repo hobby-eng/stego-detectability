@@ -41234,6 +41234,1753 @@
           "reasoningEffort": null
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "auditId": "AUD-023",
+      "auditNumber": 23,
+      "date": "2026-12-25",
+      "title": "JPEG study functional review: reproducibility of the pipeline, its reports and guides",
+      "reviewer": {
+        "name": "not recorded",
+        "model": "not recorded",
+        "reasoningEffort": "not recorded"
+      },
+      "snapshot": {
+        "auditId": "AUD-023",
+        "branch": "main",
+        "capturedUtc": "2026-12-25T20:36:18Z",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a",
+        "tree": "e098f23064385876e2d9d2e1ac19513d1567023c",
+        "originMain": "8a655902493707990fc3e7167efe3f2874f4be9a",
+        "remote": "github.com:hobby-eng/stego-detectability.git",
+        "trackedFiles": 264,
+        "sourceFingerprint": "2c9c2903b344942bb9ad260e9a911bf867c836ac779a788659ed114f52fbdc96",
+        "fingerprintMethod": "SHA-256 of the review's inventory of the working files with their hashes",
+        "workingTree": "HEAD with changed photos-flickr.jsonl and source-roster.json",
+        "changedFiles": {
+          "studies/jpeg/server/photos-flickr.jsonl": {
+            "HEAD": "8686e04af15a57e612b0ca16c0a58a78df54f8bf63106355f61c4cc753d77880",
+            "working": "9125fac640584c8902dd16bfc96cd5ffae92f9b7254eea5cd4c565a0adc53a9c"
+          },
+          "studies/jpeg/server/source-roster.json": {
+            "HEAD": "3700c66f425f6c7c0bc4af3debc8ea7dd3c31607f5263862933959267cd82269",
+            "working": "bc7036dc9d1f492d9b4a1cc664069ddc00e3d618f7f4d39c31e04d3cd91a25e9"
+          }
+        },
+        "diffSha256": "feb29077f9b146e9ea1c4716add7b5f42999f46b8fd40b8fd3d90d7aec4b60aa",
+        "commitComplete": false
+      },
+      "scope": [
+        "Ordinary partial audit of functional correctness and reproducibility, not a release audit.",
+        "Security, hiding and detection methods, scientific criteria and results are out of scope."
+      ],
+      "auditKind": "ordinary",
+      "releasePhase": null,
+      "verdict": "FAIL",
+      "procedureHashes": {
+        "AUDIT_STANDARD.md": "0606a61d09f4470cf7d0b1f013ce9d201c40023e3e744aa77f5a59a2fc9aef62",
+        "AUDIT_TEMPLATE.md": "138f95882e06a90355186a5e96b737d66f6639030232ce0df16cf9e3620d3fe0",
+        "FULL_AUDIT_GUIDE_V2.md": "5b91daaecf1ff57904fa4660b7a92a0284ee582e638f6e54f815ebd3f8bf876c",
+        "FULL_AUDIT_GUIDE_V3.md": "e55bec564572c5b754ee628e345ebdafc321c422fcafd465ba54b91a84412862",
+        "audit-report-major.schema.json": "c78eba7c4c871d3e9cfbd6a03846ca1d5dde157829c0370b3e4ae1988d457b2b",
+        "audit-report-rust.schema.json": "9a3c9114d1d4a2aa0eedb874b73186e583de898d712dcdb009b328287f7c3600",
+        "audit-report.schema.json": "49360df3a7e8e39657e10270f76f47bee5a1801f8e76941536415f35c0376fe5",
+        "audit-version.schema.json": "da21b88a7fba5e9fb51343eda61b2c33c42a123166d4a72f857f07cfe5212290",
+        "audits.instructions.md": "e071de9ae875f5e800e2d77ad5faeeb23856158c1c38b0f9e1eee543a97bb8c3",
+        "code-core.instructions.md": "f8bbac7611bc715ee5c1611b8c150c99c767b03f756f305404d527a9f622078d",
+        "TARGETS.md": "5e3dbd0998be142b2fef15e25b6dc685f2db741039485b3b6b1bf19bb64efab3",
+        "code-rust.instructions.md": "11668e760d02353bf4b31211cdaefc210e0954602826f67a23dba3514d23fe74",
+        "code-tooling.instructions.md": "abefa3feb6f521165fe7d50935824724a6edb08696937788cac59389e7b1fc41",
+        "docs.instructions.md": "ade56c01ff91beaf129e7a1ae3433d317f7c78fc806718d1fcefe4861efa1f27"
+      },
+      "targetMatrix": [
+        {
+          "package": "stego-next",
+          "target": "x86_64-unknown-linux-gnu",
+          "profile": "debug",
+          "features": "default",
+          "environment": "Linux x86_64, Rust 1.99.1",
+          "required": true,
+          "clippy": "passed",
+          "link": "passed",
+          "run": "not-run",
+          "runner": "native",
+          "checks": "The shared tests of 11 examples (40 passes, 10 distinct) and one library test; a part of the profile only",
+          "evidence": "Local `rust-debug.log`, `rust-release.log`, `clippy-*.log`",
+          "revision": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "package": "stego-next",
+          "target": "x86_64-unknown-linux-gnu",
+          "profile": "release",
+          "features": "default",
+          "environment": "Linux x86_64, Rust 1.99.1",
+          "required": true,
+          "clippy": "passed",
+          "link": "passed",
+          "run": "not-run",
+          "runner": "native",
+          "checks": "The shared tests of 11 examples (40 passes, 10 distinct) and one library test; a part of the profile only",
+          "evidence": "Local `rust-debug.log`, `rust-release.log`, `clippy-*.log`",
+          "revision": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "package": "stego-next",
+          "target": "x86_64-unknown-linux-gnu",
+          "profile": "fuzz",
+          "features": "default",
+          "environment": "not run",
+          "required": true,
+          "clippy": "not-run",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": null,
+          "checks": "No run in this review",
+          "evidence": "See the limits",
+          "revision": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "package": "stego-next",
+          "target": "i686-unknown-linux-gnu",
+          "profile": "Miri",
+          "features": "default",
+          "environment": "not run",
+          "required": false,
+          "clippy": "not-run",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": null,
+          "checks": "No run in this review",
+          "evidence": "See the limits",
+          "revision": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        }
+      ],
+      "coverageLedger": [
+        {
+          "checkId": "CHECK-SEC-001",
+          "outcome": "skipped",
+          "evidence": "Security checks are outside the scope of this review.",
+          "task": "Threat model and secret ownership"
+        },
+        {
+          "checkId": "CHECK-SEC-002",
+          "outcome": "skipped",
+          "evidence": "Security checks are outside the scope of this review.",
+          "task": "Secret Vault, CSP, sandbox, and transport"
+        },
+        {
+          "checkId": "CHECK-SEC-003",
+          "outcome": "skipped",
+          "evidence": "Security checks are outside the scope of this review.",
+          "task": "Network egress and secret guards"
+        },
+        {
+          "checkId": "CHECK-SEC-004",
+          "outcome": "skipped",
+          "evidence": "Security checks are outside the scope of this review.",
+          "task": "Randomness, encryption, and authentication"
+        },
+        {
+          "checkId": "CHECK-SEC-005",
+          "outcome": "skipped",
+          "evidence": "Security checks are outside the scope of this review.",
+          "task": "Secret lifecycle and exceptional paths"
+        },
+        {
+          "checkId": "CHECK-SEC-006",
+          "outcome": "skipped",
+          "evidence": "Security checks are outside the scope of this review.",
+          "task": "Browser injection, persistence, and sensitive APIs"
+        },
+        {
+          "checkId": "CHECK-SEC-007",
+          "outcome": "skipped",
+          "evidence": "Security checks are outside the scope of this review.",
+          "task": "Read-only guarantees and availability bounds"
+        },
+        {
+          "checkId": "CHECK-SEC-008",
+          "outcome": "skipped",
+          "evidence": "Security checks are outside the scope of this review.",
+          "task": "Grants and mechanisms"
+        },
+        {
+          "checkId": "CHECK-FUN-001",
+          "outcome": "not-applicable",
+          "evidence": "The program has no such wallet operation.",
+          "task": "BIP39, entropy, and seed interpretation"
+        },
+        {
+          "checkId": "CHECK-FUN-002",
+          "outcome": "not-applicable",
+          "evidence": "The program has no such wallet operation.",
+          "task": "HD derivation and every coin/profile"
+        },
+        {
+          "checkId": "CHECK-FUN-003",
+          "outcome": "not-applicable",
+          "evidence": "The program has no such wallet operation.",
+          "task": "BIP85, BIP38, messages, and Silent Payments"
+        },
+        {
+          "checkId": "CHECK-FUN-004",
+          "outcome": "not-applicable",
+          "evidence": "The program has no such wallet operation.",
+          "task": "Scripts, descriptors, Miniscript, and multisig"
+        },
+        {
+          "checkId": "CHECK-FUN-005",
+          "outcome": "not-applicable",
+          "evidence": "The program has no such wallet operation.",
+          "task": "Transactions, PSBT version context, and commitments"
+        },
+        {
+          "checkId": "CHECK-FUN-006",
+          "outcome": "not-applicable",
+          "evidence": "The program has no such wallet operation.",
+          "task": "Recovery and backup formats"
+        },
+        {
+          "checkId": "CHECK-FUN-007",
+          "outcome": "failed",
+          "evidence": "Accounting of rows on download and rebuild: FUN002 to FUN004, API001.",
+          "task": "Discovery, providers, proofs, and accounting"
+        },
+        {
+          "checkId": "CHECK-API-001",
+          "outcome": "failed",
+          "evidence": "The contracts of Wikimedia and the decoder: API001, FUN002, FUN003.",
+          "task": "Actual dependency call contracts"
+        },
+        {
+          "checkId": "CHECK-API-002",
+          "outcome": "failed",
+          "evidence": "Retries, statuses and completion: FUN005 to FUN011, BLD002.",
+          "task": "Async state, cancellation, and revisions"
+        },
+        {
+          "checkId": "CHECK-API-003",
+          "outcome": "failed",
+          "evidence": "Consistency of exports: BLD003, BLD004, BLD006.",
+          "task": "Public export schema and monetary fidelity"
+        },
+        {
+          "checkId": "CHECK-API-004",
+          "outcome": "failed",
+          "evidence": "Import of logs and receipts: API005, API006.",
+          "task": "Encoding and import/export interoperability"
+        },
+        {
+          "checkId": "CHECK-BLD-001",
+          "outcome": "failed",
+          "evidence": "Build and the external Python packages: ARC004, DOC009.",
+          "task": "Manifest, flags, and feature composition"
+        },
+        {
+          "checkId": "CHECK-BLD-002",
+          "outcome": "not-run",
+          "evidence": "Examples and test targets built in debug and release, with command-line checks in debug; the full matrix was not run.",
+          "task": "Matrix depth and runtime sampling"
+        },
+        {
+          "checkId": "CHECK-BLD-003",
+          "outcome": "not-run",
+          "evidence": "Inventory of lock files and licences, without the provenance of external packages.",
+          "task": "Lockfiles, source provenance, and licenses"
+        },
+        {
+          "checkId": "CHECK-BLD-004",
+          "outcome": "not-applicable",
+          "evidence": "No canonical WASM or Docker artifact of this library.",
+          "task": "Canonical WASM and Docker bytes"
+        },
+        {
+          "checkId": "CHECK-BLD-005",
+          "outcome": "failed",
+          "evidence": "Publication of reports and markers: BLD002 to BLD004. There is no CI.",
+          "task": "Artifacts, CI, and release workflows"
+        },
+        {
+          "checkId": "CHECK-UI-001",
+          "outcome": "not-applicable",
+          "evidence": "The project has no browser interface.",
+          "task": "Real files and representative viewports"
+        },
+        {
+          "checkId": "CHECK-UI-002",
+          "outcome": "not-applicable",
+          "evidence": "The project has no browser interface.",
+          "task": "Navigation, inputs, and state preservation"
+        },
+        {
+          "checkId": "CHECK-UI-003",
+          "outcome": "not-applicable",
+          "evidence": "The project has no browser interface.",
+          "task": "Secret visibility, help, QR, and accessibility"
+        },
+        {
+          "checkId": "CHECK-ARC-001",
+          "outcome": "failed",
+          "evidence": "Borders of import, observation and setup: API004, API005, BLD001.",
+          "task": "Ownership, imports, and composition seams"
+        },
+        {
+          "checkId": "CHECK-ARC-002",
+          "outcome": "failed",
+          "evidence": "Repeated reads and routes left for old data: ARC001, API005.",
+          "task": "Dead code, duplication, and false positives"
+        },
+        {
+          "checkId": "CHECK-ARC-003",
+          "outcome": "failed",
+          "evidence": "Fidelity of the harnesses and their messages: ARC002, ARC003, ARC005.",
+          "task": "Comments, tests, and production-path fidelity"
+        },
+        {
+          "checkId": "CHECK-ARC-004",
+          "outcome": "failed",
+          "evidence": "TOOL-02, TOOL-03, CORE-22, CORE-28, CORE-50 and CORE-56; a partial check of the rules.",
+          "task": "Workspace coding rules on the whole snapshot"
+        },
+        {
+          "checkId": "CHECK-DOC-001",
+          "outcome": "failed",
+          "evidence": "What the commands and statuses promise: DOC001 to DOC010.",
+          "task": "User-facing capability and safety descriptions"
+        },
+        {
+          "checkId": "CHECK-DOC-002",
+          "outcome": "failed",
+          "evidence": "Commands and versions: DOC004 to DOC011. That relative paths exist was checked apart.",
+          "task": "Commands, metadata, links, and legal materials"
+        },
+        {
+          "checkId": "CHECK-DOC-003",
+          "outcome": "failed",
+          "evidence": "The record passes its schema; the harnesses can be rerun with limits only: ARC002, ARC003.",
+          "task": "Audit records and evidence consistency"
+        },
+        {
+          "checkId": "CHECK-DOC-004",
+          "outcome": "failed",
+          "evidence": "Requirements on the platform and packages: DOC004.",
+          "task": "Claims per target"
+        },
+        {
+          "checkId": "CHECK-SEC-009",
+          "outcome": "skipped",
+          "evidence": "Security checks are outside the scope of this review.",
+          "task": "Rust soundness on every target"
+        },
+        {
+          "checkId": "CHECK-SEC-010",
+          "outcome": "skipped",
+          "evidence": "Security checks are outside the scope of this review.",
+          "task": "Processes, IPC and the same-user attacker"
+        },
+        {
+          "checkId": "CHECK-API-005",
+          "outcome": "failed",
+          "evidence": "Sensors and thresholds, commands and fallbacks: FUN005, FUN006, API003, API007.",
+          "task": "Platform fallbacks and boundary inputs"
+        },
+        {
+          "checkId": "CHECK-BLD-006",
+          "outcome": "not-run",
+          "evidence": "The examples' shared tests and one library test in both profiles; the full profile was not run.",
+          "task": "Every target linked and run"
+        },
+        {
+          "checkId": "CHECK-BLD-007",
+          "outcome": "not-run",
+          "evidence": "No dynamic analysis beyond the chosen functional run.",
+          "task": "Dynamic analysis minimum"
+        },
+        {
+          "checkId": "CHECK-SEC-011",
+          "outcome": "skipped",
+          "evidence": "Security checks are outside the scope of this review.",
+          "task": "Secret residue in the compiled code"
+        },
+        {
+          "checkId": "CHECK-SEC-012",
+          "outcome": "skipped",
+          "evidence": "Security checks are outside the scope of this review.",
+          "task": "Constant time in the compiled code"
+        },
+        {
+          "checkId": "CHECK-SEC-013",
+          "outcome": "skipped",
+          "evidence": "Security checks are outside the scope of this review.",
+          "task": "Measured time and secret-dependent paths"
+        },
+        {
+          "checkId": "CHECK-FUN-008",
+          "outcome": "not-run",
+          "evidence": "Two manifests compared; no independent implementation and no differential fuzzing.",
+          "task": "Independent references and differential fuzzing"
+        },
+        {
+          "checkId": "CHECK-FUN-009",
+          "outcome": "failed",
+          "evidence": "Roles of rows, statuses and published contracts of input and output: FUN002 to FUN004, DOC001 to DOC011.",
+          "task": "The specification and the code, both ways"
+        },
+        {
+          "checkId": "CHECK-FUN-010",
+          "outcome": "skipped",
+          "evidence": "Outside a functional review.",
+          "task": "Injective encodings and domain separation"
+        },
+        {
+          "checkId": "CHECK-API-006",
+          "outcome": "not-run",
+          "evidence": "No release binaries were given.",
+          "task": "Panics and aborts in the released artifacts"
+        },
+        {
+          "checkId": "CHECK-API-007",
+          "outcome": "not-run",
+          "evidence": "The stack was not measured.",
+          "task": "Stack need on every target"
+        },
+        {
+          "checkId": "CHECK-API-008",
+          "outcome": "not-run",
+          "evidence": "A signal of low memory was imitated; real memory was not exhausted and the allocator not replaced.",
+          "task": "Allocation failure on every public path"
+        },
+        {
+          "checkId": "CHECK-API-009",
+          "outcome": "failed",
+          "evidence": "Combinations of arguments and data: API003 to API007.",
+          "task": "Misuse resistance of the public API"
+        },
+        {
+          "checkId": "CHECK-ARC-005",
+          "outcome": "not-run",
+          "evidence": "A static reading of the recorded harnesses; no new mutations.",
+          "task": "Mutation testing"
+        },
+        {
+          "checkId": "CHECK-ARC-006",
+          "outcome": "failed",
+          "evidence": "Time, units and command statuses between modules: FUN005 to FUN009.",
+          "task": "Preconditions and units between modules"
+        },
+        {
+          "checkId": "CHECK-BLD-008",
+          "outcome": "skipped",
+          "evidence": "Coverage measurements are outside the scope.",
+          "task": "What the fuzz targets reach"
+        },
+        {
+          "checkId": "CHECK-BLD-009",
+          "outcome": "not-run",
+          "evidence": "No formal proof was run.",
+          "task": "Bounded proofs"
+        },
+        {
+          "checkId": "CHECK-BLD-010",
+          "outcome": "not-run",
+          "evidence": "Formats and the contents of the checkout; the sources of the external dependencies were not studied.",
+          "task": "Dependency graphs and sources"
+        }
+      ],
+      "executedChecks": [
+        {
+          "check": "Repository state",
+          "method": "Remote heads and tags, tracked files against HEAD, hashes of the working tree",
+          "outcome": "passed",
+          "result": "Only `main`; HEAD equals `origin/main`. Two files differ from HEAD, `photos-flickr.jsonl` and `source-roster.json`: 5,540 of 8,152 Flickr rows have a size, a SHA-256 and the kind upload; undoing only those fields gives HEAD's bytes.",
+          "localEvidence": "Local logs of the review"
+        },
+        {
+          "check": "Photo rosters",
+          "method": "`source_roster.py` on both versions of the four lists",
+          "outcome": "passed",
+          "result": "Every hash, the common hash and the sets agree in both; each has 29,271 distinct paths.",
+          "localEvidence": "Local logs of the review"
+        },
+        {
+          "check": "Python tests",
+          "method": "135 of the 222 test methods, some with their temporary folder redirected or a short stub",
+          "outcome": "passed",
+          "result": "135 pass and 87 were not run; 13 failures and 9 errors of first attempts came from the review's sandbox and passed when repeated.",
+          "localEvidence": "Local logs of the review"
+        },
+        {
+          "check": "Python and shell syntax",
+          "method": "Parse and compile of 89 Python files, `bash -n` of 26 shell files, 8 JSON, 4 JSONL, 15 TOML and 8 lock files",
+          "outcome": "passed",
+          "result": "No error; none of 282 relative Markdown paths is missing.",
+          "localEvidence": "Local logs of the review"
+        },
+        {
+          "check": "Rust crate",
+          "method": "rustfmt, Clippy with `-D warnings` on all targets and the examples' tests, debug and release, Rust 1.99.1",
+          "outcome": "passed",
+          "result": "82 passes of 11 distinct tests; 110 of the 111 library tests were not run.",
+          "localEvidence": "Local logs of the review"
+        },
+        {
+          "check": "Command line",
+          "method": "53 calls: 35 help texts, 10 round trips of synthetic files, 8 Rust programs without arguments",
+          "outcome": "passed",
+          "result": "Each gives the expected exit code.",
+          "localEvidence": "Local logs of the review"
+        },
+        {
+          "check": "Reproductions",
+          "method": "Synthetic data, stubs and extracted shell branches",
+          "outcome": "failed",
+          "result": "They reproduce the findings that name a log.",
+          "localEvidence": "Local logs of the review"
+        }
+      ],
+      "checks": [
+        {
+          "check": "Repository state",
+          "method": "Remote heads and tags, tracked files against HEAD, hashes of the working tree",
+          "outcome": "passed",
+          "result": "Only `main`; HEAD equals `origin/main`. Two files differ from HEAD, `photos-flickr.jsonl` and `source-roster.json`: 5,540 of 8,152 Flickr rows have a size, a SHA-256 and the kind upload; undoing only those fields gives HEAD's bytes.",
+          "localEvidence": "Local logs of the review"
+        },
+        {
+          "check": "Photo rosters",
+          "method": "`source_roster.py` on both versions of the four lists",
+          "outcome": "passed",
+          "result": "Every hash, the common hash and the sets agree in both; each has 29,271 distinct paths.",
+          "localEvidence": "Local logs of the review"
+        },
+        {
+          "check": "Python tests",
+          "method": "135 of the 222 test methods, some with their temporary folder redirected or a short stub",
+          "outcome": "passed",
+          "result": "135 pass and 87 were not run; 13 failures and 9 errors of first attempts came from the review's sandbox and passed when repeated.",
+          "localEvidence": "Local logs of the review"
+        },
+        {
+          "check": "Python and shell syntax",
+          "method": "Parse and compile of 89 Python files, `bash -n` of 26 shell files, 8 JSON, 4 JSONL, 15 TOML and 8 lock files",
+          "outcome": "passed",
+          "result": "No error; none of 282 relative Markdown paths is missing.",
+          "localEvidence": "Local logs of the review"
+        },
+        {
+          "check": "Rust crate",
+          "method": "rustfmt, Clippy with `-D warnings` on all targets and the examples' tests, debug and release, Rust 1.99.1",
+          "outcome": "passed",
+          "result": "82 passes of 11 distinct tests; 110 of the 111 library tests were not run.",
+          "localEvidence": "Local logs of the review"
+        },
+        {
+          "check": "Command line",
+          "method": "53 calls: 35 help texts, 10 round trips of synthetic files, 8 Rust programs without arguments",
+          "outcome": "passed",
+          "result": "Each gives the expected exit code.",
+          "localEvidence": "Local logs of the review"
+        },
+        {
+          "check": "Reproductions",
+          "method": "Synthetic data, stubs and extracted shell branches",
+          "outcome": "failed",
+          "result": "They reproduce the findings that name a log.",
+          "localEvidence": "Local logs of the review"
+        }
+      ],
+      "findings": [
+        {
+          "id": "AUD-023-FUN001",
+          "category": "FUN",
+          "kind": "finding",
+          "title": "The figures program can delete another program's CSV",
+          "severity": "medium",
+          "status": "open",
+          "releaseBlocking": true,
+          "blockingReason": "a rerun of the figures can delete a file of the user's",
+          "affectedFilesAndBuilds": "studies/jpeg/server/figures.py:35-47,359-372,419-422",
+          "reproduction": "The folder given as `--out` holds `by-budget-dev.csv`. A second `dev` run removes that file, although the program writes only `by-quality-dev.csv` and `by-device-dev.csv` (the removal was intercepted; only a synthetic name was touched).",
+          "expected": "A rerun removes the program's own outputs only.",
+          "observed": "The folder given as `--out` holds `by-budget-dev.csv`. A second `dev` run removes that file, although the program writes only `by-quality-dev.csv` and `by-device-dev.csv` (the removal was intercepted; only a synthetic name was touched).",
+          "impact": "A user's file is lost before the new figure is even drawn. A folder without other CSV files lowers the risk.",
+          "recommendedFix": "Remove the two own files by their exact names, or publish each generation apart.",
+          "requiredVerification": "Repeat `dev` and `confirm` beside foreign CSV files and compare their hashes before and after.",
+          "evidence": "Local `output-probes.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-FUN002",
+          "category": "FUN",
+          "kind": "finding",
+          "title": "A kept photo and a fresh download of the same bytes are judged differently",
+          "severity": "medium",
+          "status": "open",
+          "releaseBlocking": true,
+          "blockingReason": "two volumes can hold different sets of accepted photos",
+          "affectedFilesAndBuilds": "studies/jpeg/server/fetch_photos.py:473-491,549-553,571-591; studies/jpeg/server/source_roster.py:109-124,139-150; studies/jpeg/server/cpu_stage.sh:363-369,398; studies/jpeg/PROTOCOL.md:906",
+          "reproduction": "For one synthetic file with the right SHA-256 and a decoder that warns, a new download gives `damaged-jpeg`, while the kept file gives `kept` with no decoder call; `checked_photo` with `decode=True` passes it too. SHA-1 and CRC rows return as early.",
+          "expected": "Whether the same bytes are fit does not depend on where they were found.",
+          "observed": "For one synthetic file with the right SHA-256 and a decoder that warns, a new download gives `damaged-jpeg`, while the kept file gives `kept` with no decoder call; `checked_photo` with `decode=True` passes it too. SHA-1 and CRC rows return as early.",
+          "impact": "A new volume and one with earlier files may hold different sets of photos. A later read of the photo does not repeat this check of warnings. No real photo is shown to be affected.",
+          "recommendedFix": "Apply one rule everywhere, or record the check of these bytes by this decoder version.",
+          "requiredVerification": "The same result for a new, a kept and a hand-uploaded file, with and without a warning.",
+          "evidence": "Local `probes.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-FUN003",
+          "category": "FUN",
+          "kind": "finding",
+          "title": "A decoder timeout takes an accepted photo's receipt away",
+          "severity": "medium",
+          "status": "open",
+          "releaseBlocking": true,
+          "blockingReason": "an accepted photo can be lost to the census through a decoder that did not answer",
+          "affectedFilesAndBuilds": "studies/jpeg/server/fetch_photos.py:442-470,491,549-566,587-591; studies/jpeg/server/source_roster.py:127-150; studies/jpeg/server/cpu_stage.sh:398",
+          "reproduction": "A kept IMAGINE photo has a valid receipt. With a simulated timeout the decoder returns None and the download is unavailable: the program has already moved the file to `.not-kept` and removed `.download.json`, without a check of the receipt first.",
+          "expected": "While the decoder is unavailable, the receipt of accepted bytes stays.",
+          "observed": "A kept IMAGINE photo has a valid receipt. With a simulated timeout the decoder returns None and the download is unavailable: the program has already moved the file to `.not-kept` and removed `.download.json`, without a check of the receipt first.",
+          "impact": "The bytes survive under another name only. A first census can run without the photo, and a resume with an existing `photo-digests.json` stops. A failed process proves no defect of the file.",
+          "recommendedFix": "Tell a data error from a missing answer; repeat the local check and keep file and receipt together until the final decision.",
+          "requiredVerification": "A timeout followed by success, a decoder that stays unavailable and a real file error, with a restart.",
+          "evidence": "Local `probes.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-FUN005",
+          "category": "FUN",
+          "kind": "finding",
+          "title": "A lost temperature sensor is no longer counted",
+          "severity": "medium",
+          "status": "open",
+          "releaseBlocking": true,
+          "blockingReason": "a long job can go on without a selected sensor",
+          "affectedFilesAndBuilds": "studies/jpeg/server/guard.sh:4-10,35-55,193-210; studies/jpeg/CHANGES.md:431",
+          "reproduction": "Of two selected CPU sensors one stops reading and the other shows 50 °C: `sensors` returns 50. A lost ACPI zone becomes 0. Losing every CPU sensor does pause. 85,999 m°C is rounded to 85 and allows a resume at COOL=85.",
+          "expected": "The pause holds when a selected sensor is lost and until the exact threshold is reached.",
+          "observed": "Of two selected CPU sensors one stops reading and the other shows 50 °C: `sensors` returns 50. A lost ACPI zone becomes 0. Losing every CPU sensor does pause. 85,999 m°C is rounded to 85 and allows a resume at COOL=85.",
+          "impact": "A long job can go on without the sensor that was the hottest. Rounding affects the start and the resume; the HOT threshold in whole degrees is unaffected.",
+          "recommendedFix": "Tell a sensor absent at the start from a selected one that fails, count the failure as a reason to pause and compare millidegrees.",
+          "requiredVerification": "On an imitation, lose one of two sensors and bring it back; 85,000, 85,001 and 85,999 m°C. No hardware is heated.",
+          "evidence": "Local `ops-extra.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-FUN006",
+          "category": "FUN",
+          "kind": "finding",
+          "title": "The guard's pause state changes although the request failed",
+          "severity": "medium",
+          "status": "open",
+          "releaseBlocking": true,
+          "blockingReason": "a job can go on while hot or stay paused",
+          "affectedFilesAndBuilds": "studies/jpeg/server/guard.sh:20,121-123,204-210",
+          "reproduction": "In the isolated loop a failed `pause` leaves `paused=1` and `stops=1`; after a failed write for the resume the variable is already 0. Nothing was really frozen.",
+          "expected": "The operator and the loop see the actual state.",
+          "observed": "In the isolated loop a failed `pause` leaves `paused=1` and `stops=1`; after a failed write for the resume the variable is already 0. Nothing was really frozen.",
+          "impact": "While the job lives, the next pass may not repeat the action it needs: work can go on while hot, or stay paused. A job that ends during the poll is another case.",
+          "recommendedFix": "Confirm the action before changing the flag; treat an ended process and a failure of a live job apart.",
+          "requiredVerification": "Refuse `pause` and `resume` in both branches; check the retry, the message and the end of the process.",
+          "evidence": "Local `branches.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-BLD003",
+          "category": "BLD",
+          "kind": "finding",
+          "title": "An archive can join a new JSON record with an old Markdown text",
+          "severity": "medium",
+          "status": "open",
+          "releaseBlocking": true,
+          "blockingReason": "a published archive can pair a record with an earlier attempt's text",
+          "affectedFilesAndBuilds": "studies/jpeg/server/gpu_stage.sh:409-430,469-484; studies/jpeg/server/admit.py:1253-1261; studies/jpeg/server/reference.py:119-122; studies/jpeg/server/seal.py:209; studies/jpeg/server/science_index.py:381-389,441-465,605-615",
+          "reproduction": "A rerun removes `admit-dev.json` and `reference-dev.json` and leaves both `.md` files. Stopped between the JSON and the Markdown, the command fails, but the stage goes on; its final checks look for the JSON and a non-empty Markdown file, and the manifest is made later.",
+          "expected": "The readable and the machine version of a report belong to one attempt.",
+          "observed": "A rerun removes `admit-dev.json` and `reference-dev.json` and leaves both `.md` files. Stopped between the JSON and the Markdown, the command fails, but the stage goes on; its final checks look for the JSON and a non-empty Markdown file, and the manifest is made later.",
+          "impact": "Under these conditions a reader gets an earlier attempt's text with a fresh record. A clean run notices the missing Markdown. No machine decision is shown to change.",
+          "recommendedFix": "Require the pair to be published whole under one generation; keep the earlier pair apart.",
+          "requiredVerification": "Stop the write exactly between the files, with and without an earlier `.md`; completion and packing are refused until it is repaired.",
+          "evidence": "Static trace of the lines named; the failure was not run",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-FUN004",
+          "category": "FUN",
+          "kind": "finding",
+          "title": "A rebuilt photo list changes the role of ten Unsplash photos",
+          "severity": "medium",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/build_photo_list.py:49-54,90-94,129-145; studies/jpeg/server/photos.jsonl:18545-18554; studies/jpeg/server/census.py:314-349; studies/jpeg/PROTOCOL.md:323,904",
+          "reproduction": "`main`, rerun on the ten `progressive-published-100` rows with an imitated disk, turns ten diagnostic rows with `train_ok=false` into none diagnostic and ten with `train_ok=true`. The check that no path changes does not see it.",
+          "expected": "Photos keep their roles when the list is reproduced.",
+          "observed": "`main`, rerun on the ten `progressive-published-100` rows with an imitated disk, turns ten diagnostic rows with `train_ok=false` into none diagnostic and ten with `train_ok=true`. The check that no path changes does not see it.",
+          "impact": "A new roster could admit these files to the primary cohort. Both reviewed versions of the finished list mark them correctly, and the present `source-roster.json` refuses changed bytes.",
+          "recommendedFix": "Give `progressive-published-100` its role explicitly and compare the roles of the old and new lists by path.",
+          "requiredVerification": "Extend `test_study_rules.py` with `group` and `train_ok` for Unsplash, ALASKA and Photography Blog.",
+          "evidence": "Local `probes.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-API001",
+          "category": "API",
+          "kind": "finding",
+          "title": "A Wikimedia error is kept as an empty selection",
+          "severity": "medium",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/wikimedia_list.py:47-68,111-138",
+          "reproduction": "One reply without a transport error whose JSON says `error.code=maxlag`: `main` replaces the earlier list with an empty one, and a second run repeats that from the cache without a request.",
+          "expected": "A failure to obtain the list is not published as a valid empty answer.",
+          "observed": "One reply without a transport error whose JSON says `error.code=maxlag`: `main` replaces the earlier list with an empty one, and a second run repeats that from the cache without a request.",
+          "impact": "With several categories the list can be incomplete. Nothing suggests that the present list lacks photos.",
+          "recommendedFix": "Look for API errors before writing and after reading the cache, repeat a temporary error a limited number of times and keep the earlier list on a final one.",
+          "requiredVerification": "`maxlag`, an error page in an old cache, a successful resume and a category that is really empty.",
+          "evidence": "Local `probes.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-FUN007",
+          "category": "FUN",
+          "kind": "finding",
+          "title": "A finished job gets the timeout's exit code",
+          "severity": "medium",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/watch.sh:22-42,161-181; studies/jpeg/server/cpu_stage.sh:412-414; studies/jpeg/server/gpu_stage.sh:417-419",
+          "reproduction": "The process ends with 0 during `sleep` and the next poll comes after the limit: with controlled time `supervised` returned 124, and `watched` has the same order. The neighbouring loops look at the process again.",
+          "expected": "A process that ended in time keeps its own status.",
+          "observed": "The process ends with 0 during `sleep` and the next poll comes after the limit: with controlled time `supervised` returned 124, and `watched` has the same order. The neighbouring loops look at the process again.",
+          "impact": "A finished step counts as a failed attempt: its work may be repeated and an attempt is spent.",
+          "recommendedFix": "Look at the leader again right after the sleep and take its code before the time limit is computed.",
+          "requiredVerification": "Success and an ordinary failure just before the deadline, a live process after it, and a stall.",
+          "evidence": "Local `ops-extra.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-FUN008",
+          "category": "FUN",
+          "kind": "finding",
+          "title": "A rerun inherits the idle time of the earlier attempt",
+          "severity": "medium",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/watch.sh:17-31; studies/jpeg/server/gpu_stage.sh:417,426,429",
+          "reproduction": "`watched` on a silent command whose log is four hours old, with a stall limit of 180 minutes, returns 125 at the first poll; with a fresh log it returns 0. Opening a file for appending does not change its time.",
+          "expected": "Idle time is counted from the current attempt.",
+          "observed": "`watched` on a silent command whose log is four hours old, with a stall limit of 180 minutes, returns 125 at the first poll; with a fresh log it returns 0. Opening a file for appending does not change its time.",
+          "impact": "A sound long command can be stopped before its first line. `supervised` has a progress file of its own.",
+          "recommendedFix": "Count from the later of this attempt's start and the last write.",
+          "requiredVerification": "An old empty log, an old log with text, a late first line and a real hang.",
+          "evidence": "Local `ops-extra.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-BLD001",
+          "category": "BLD",
+          "kind": "finding",
+          "title": "The setup limit does not cover the Python environment",
+          "severity": "medium",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/watch.sh:93-108,401-445; studies/jpeg/server/cpu_stage.sh:43; studies/jpeg/server/gpu_stage.sh:34; studies/jpeg/server/screen_gpu.sh:23; studies/jpeg/server/confirm_stage.sh:32; studies/jpeg/server/RUNPOD.md:369-371",
+          "reproduction": "`locked_python` runs venv, `pip install`, `pip check` and the Pillow check outside `setup`, so that they use none of the promised `SETUP_MINUTES`; `run_stage.sh` waits for the child.",
+          "expected": "All of the setup fits one declared budget.",
+          "observed": "`locked_python` runs venv, `pip install`, `pip check` and the Pillow check outside `setup`, so that they use none of the promised `SETUP_MINUTES`; `run_stage.sh` waits for the child.",
+          "impact": "A slow file system or installer can exceed the declared time. No real delay was measured.",
+          "recommendedFix": "Hold these commands to the same remaining time, keeping the PATH export and the cleanup in the parent.",
+          "requiredVerification": "A slow stub installer: total time, status and cleanup of the environment.",
+          "evidence": "Static trace of the lines named; the failure was not run",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-BLD002",
+          "category": "BLD",
+          "kind": "finding",
+          "title": "A helper reports completion without its marker",
+          "severity": "medium",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/cpu_stage.sh:24,281-284,299-303,502-504,516-545; studies/jpeg/server/run_stage.sh:291-304",
+          "reproduction": "Where `.done.part` cannot be created, the branch of a successful helper prints that it is done and exits 0 without `.done`. `.owner` and `-admitted` are written as unchecked. With `ARCHIVE=-` no archive check follows.",
+          "expected": "Completion is reported only once the marker is published.",
+          "observed": "Where `.done.part` cannot be created, the branch of a successful helper prints that it is done and exits 0 without `.done`. `.owner` and `-admitted` are written as unchecked. With `ARCHIVE=-` no archive check follows.",
+          "impact": "The first pod may wait to its limit and then compute a finished share again. No loss of the whole result is shown.",
+          "recommendedFix": "Check the write and the rename of each marker and end the branch with an error before any message of success.",
+          "requiredVerification": "A failed write, a failed rename and a retry once the volume is back, each apart.",
+          "evidence": "Local `branches.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-BLD004",
+          "category": "BLD",
+          "kind": "finding",
+          "title": "An interrupted figures run leaves the earlier index",
+          "severity": "medium",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/figures.py:35-47,419-441; studies/jpeg/RUN.md:404-426",
+          "reproduction": "A rerun in the same folder changes tables and PNG files before `index-dev.json` is replaced. With the first drawing function failing, the old index stayed. The index itself is opened for writing at the end.",
+          "expected": "A published index always matches a whole set of files.",
+          "observed": "A rerun in the same folder changes tables and PNG files before `index-dev.json` is replaced. With the first drawing function failing, the old index stayed. The index itself is opened for writing at the end.",
+          "impact": "After a partial rerun the earlier index can name a missing or changed file. A completed rerun makes it anew.",
+          "recommendedFix": "Publish the set under a new name and switch the index to it, or withdraw the old index first and write the new one last.",
+          "requiredVerification": "Stop a rerun after the first CSV, while a figure is saved and while the index is written; check every link.",
+          "evidence": "Local `output-probes.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-API002",
+          "category": "API",
+          "kind": "finding",
+          "title": "The observer can end successfully without a poll",
+          "severity": "medium",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/watch_pods.sh:17,141-147; studies/jpeg/server/rehearsal-kit/test_laptop_tools.py:61",
+          "reproduction": "With `ONCE=1` a missing list gives a message and exit 0. A list without a final line break gives 0 and no poll; the same list with one calls the SSH stub once.",
+          "expected": "Every line is polled, or the program reports a failure.",
+          "observed": "With `ONCE=1` a missing list gives a message and exit 0. A list without a final line break gives 0 and no poll; the same list with one calls the SSH stub once.",
+          "impact": "The last pod can stay unwatched while the caller takes the pass for done.",
+          "recommendedFix": "Check the opening of the file apart, take a filled last line at the end of the file and return a read error.",
+          "requiredVerification": "A missing file, a last line with and without a line break, two lines and an empty list.",
+          "evidence": "Local `ops-extra.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-BLD005",
+          "category": "BLD",
+          "kind": "finding",
+          "title": "A failed census report does not affect the successful status",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/cpu_stage.sh:24,451-471",
+          "reproduction": "In the `STOP_AFTER_CENSUS` branch an unreadable `census.csv` prints FileNotFoundError, then the stage announces the planned stop and returns 0.",
+          "expected": "A successful stop for the check means that the summary is there.",
+          "observed": "In the `STOP_AFTER_CENSUS` branch an unreadable `census.csv` prints FileNotFoundError, then the stage announces the planned stop and returns 0.",
+          "impact": "The operator can miss the summary the check needs. A file missing from the start is usually caught earlier.",
+          "recommendedFix": "Check the result of the report's pipeline before the regular exit.",
+          "requiredVerification": "Refuse the second read; a nonzero code and the path.",
+          "evidence": "Local `branches.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-API003",
+          "category": "API",
+          "kind": "finding",
+          "title": "A missing `--work` ends in an unhandled TypeError",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/source_roster.py:225-238,288-310,323-327",
+          "reproduction": "`source_roster.py --stage-recipe cpu_stage.sh` divides a path by None. The stages always give both arguments.",
+          "expected": "The command explains the combination it requires.",
+          "observed": "`source_roster.py --stage-recipe cpu_stage.sh` divides a path by None. The stages always give both arguments.",
+          "impact": "A low-level command prints a stack trace instead of the missing argument.",
+          "recommendedFix": "Check the dependency of the arguments through argparse.",
+          "requiredVerification": "Exit 2 and a message without a traceback for the incomplete pair, and the complete call.",
+          "evidence": "Local `recipe-no-work.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-API004",
+          "category": "API",
+          "kind": "finding",
+          "title": "Stage names have incompatible length limits",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/run_stage.sh:20-24; studies/jpeg/server/fetch_loop.sh:8-10; studies/jpeg/server/watch_judge.py:13,22-25,40-44",
+          "reproduction": "The first checks let 65 letters or digits through; the observer refuses such a record before it looks for another expected stage.",
+          "expected": "Writer and observer take the same names.",
+          "observed": "The first checks let 65 letters or digits through; the observer refuses such a record before it looks for another expected stage.",
+          "impact": "One long name blocks the whole poll.",
+          "recommendedFix": "One limit in all three programs, documented.",
+          "requiredVerification": "Lengths 64 and 65, with a snapshot of several stages.",
+          "evidence": "Local `ops-extra.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-API005",
+          "category": "API",
+          "kind": "finding",
+          "title": "Conflicts of old capacity records are lost on import",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/import_share.py:68-87,117-118; studies/jpeg/server/merge_shards.py:38-51,65; studies/jpeg/server/make_stego.py:799-801,881-895",
+          "reproduction": "For one path with the values 1 and 2 the import returned (0, 0) and the direct merge refused with CONFLICT: with `with_files=False` nothing is compared.",
+          "expected": "Import and merge treat repeated records alike.",
+          "observed": "For one path with the values 1 and 2 the import returned (0, 0) and the direct merge refused with CONFLICT: with `with_files=False` nothing is compared.",
+          "impact": "It concerns old logs or logs given by hand. The current writer makes no `capacity-shard-I.jsonl`, although its help names one.",
+          "recommendedFix": "One comparison for both, or drop the old format openly and correct the help.",
+          "requiredVerification": "Matching, conflicting and failed records through both routes.",
+          "evidence": "Local `output-probes.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-API006",
+          "category": "API",
+          "kind": "finding",
+          "title": "The import's refusal codes are documented incompletely",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/import_share.py:16-18,98-106; studies/jpeg/server/cpu_stage.sh:287-292,549-559",
+          "reproduction": "An unreadable `owner.json` calls `sys.exit` with a text, which is code 1; a mismatch gives the documented 2; a JSON array ends in an AttributeError.",
+          "expected": "The command's contract describes every kind of refusal.",
+          "observed": "An unreadable `owner.json` calls `sys.exit` with a text, which is code 1; a mismatch gives the documented 2; a JSON array ends in an AttributeError.",
+          "impact": "The command is hard to automate by the codes 0, 2 and 4. The stages stop on either refusal.",
+          "recommendedFix": "Check the record's type and agree the codes of a read error, a format error and a mismatch.",
+          "requiredVerification": "A missing file, cut-off JSON, an array, a foreign record and a correct one.",
+          "evidence": "Local `output-probes.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-FUN009",
+          "category": "FUN",
+          "kind": "finding",
+          "title": "A repeated download can pass MAX_HOURS",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/fetch_loop.sh:3-5,14-15,32,61-66,78,86,95-97",
+          "reproduction": "A poll that starts a second before the deadline still allows a transfer of at least 60 seconds and 30 more until it is killed; after a refusal the full `RETRY_MINUTES` may be slept.",
+          "expected": "Retries end within the declared time.",
+          "observed": "A poll that starts a second before the deadline still allows a transfer of at least 60 seconds and 30 more until it is killed; after a refusal the full `RETRY_MINUTES` may be slept.",
+          "impact": "The limit can be exceeded by a poll, a transfer and a pause. No endless wait was found.",
+          "recommendedFix": "Recompute what is left before each blocking operation and sleep.",
+          "requiredVerification": "Nothing left, a second left, and a long poll.",
+          "evidence": "Static trace of the lines named; the failure was not run",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-BLD006",
+          "category": "BLD",
+          "kind": "finding",
+          "title": "A second packing keeps an old list of changes",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/pack_results.sh:72,118-136; studies/jpeg/PROTOCOL.md:949",
+          "reproduction": "After `CHANGES=0`, other files and a packing in the same WORK with `CHANGES=1`, `pod-logs/changes.sha256` is neither renewed nor left out.",
+          "expected": "Every list in the archive describes that publication.",
+          "observed": "After `CHANGES=0`, other files and a packing in the same WORK with `CHANGES=1`, `pod-logs/changes.sha256` is neither renewed nor left out.",
+          "impact": "The archive can hold an outdated extra list. The main MANIFEST has the current files, and a clean start with `CHANGES=1` has no such list.",
+          "recommendedFix": "Renew the list always, or leave it out when the files themselves are included.",
+          "requiredVerification": "Two packings in turn with different files and both values of CHANGES.",
+          "evidence": "Static trace of the lines named; the failure was not run",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-FUN010",
+          "category": "FUN",
+          "kind": "finding",
+          "title": "The comparison supervisor discards finished work when memory is short",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/tools/stego-next/validation/jmipod_compare.py:646-676",
+          "reproduction": "A process with exit code 0 and a second sample below 5 % free memory, with `attempts=1`, is reported as stopped for memory without one `poll`. Without the pressure it counts as completed.",
+          "expected": "Ended processes are counted before resources are freed.",
+          "observed": "A process with exit code 0 and a second sample below 5 % free memory, with `attempts=1`, is reported as stopped for memory without one `poll`. Without the pressure it counts as completed.",
+          "impact": "The auxiliary check spends an attempt on a finished case.",
+          "recommendedFix": "Collect the codes of ended jobs before live ones go back to the queue.",
+          "requiredVerification": "An end and memory pressure at once, with one and two attempts.",
+          "evidence": "Local `probes.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-FUN011",
+          "category": "FUN",
+          "kind": "finding",
+          "title": "The last `progress.json` leaves a case active",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/tools/stego-next/validation/jmipod_compare.py:621-644,667-676,733-746",
+          "reproduction": "After one successful process `summary.json` says `completed_images=1`, while `progress.json` still holds `active=[0]`.",
+          "expected": "The last progress agrees with the result.",
+          "observed": "After one successful process `summary.json` says `completed_images=1`, while `progress.json` still holds `active=[0]`.",
+          "impact": "A reader of `progress.json` alone sees a wrong state after the end.",
+          "recommendedFix": "Write the final state after the exits are handled and on a stop.",
+          "requiredVerification": "Compare the last progress with the summary after success, failure and cancellation.",
+          "evidence": "Local `probes.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-ARC001",
+          "category": "ARC",
+          "kind": "finding",
+          "title": "The figures' digest cache reads large files again",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/figures.py:286-308,343-345,433-437; studies/jpeg/server/logs.py:127-129; studies/jpeg/server/science_index.py:53-59",
+          "reproduction": "`setdefault` computes the SHA-256 of `read_bytes` before it looks in the dictionary, and one path occurs in many entries of the index.",
+          "expected": "Each unchanged source is read once for its hash, in blocks.",
+          "observed": "`setdefault` computes the SHA-256 of `read_bytes` before it looks in the dictionary, and one path occurs in many entries of the index.",
+          "impact": "Repeated reads and whole files in memory. No failure for memory was shown.",
+          "recommendedFix": "Look in the dictionary first and use the existing hash in blocks.",
+          "requiredVerification": "Two figures with one source: count the openings and compare the hashes.",
+          "evidence": "Static trace of the lines named; the failure was not run",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-ARC002",
+          "category": "ARC",
+          "kind": "finding",
+          "title": "The AUD-022 harness takes a failed command for an absent defect",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "docs/audits/harnesses/0.1.0/AUD-022/run_probes.sh:26-39",
+          "reproduction": "`check` ignores every exit code and prints `not reproduced` when the expected line is missing, a command that did not start included.",
+          "expected": "A failed start is distinct from a negative result.",
+          "observed": "`check` ignores every exit code and prints `not reproduced` when the expected line is missing, a command that did not start included.",
+          "impact": "A rerun of the old check can look successful. The recorded evidence is not refuted.",
+          "recommendedFix": "Name the expected codes of each command; tell no match from a failed start or a failed grep.",
+          "requiredVerification": "A regular negative result, a match and an unavailable command, with stubs.",
+          "evidence": "Static trace of the lines named; the failure was not run",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-ARC003",
+          "category": "ARC",
+          "kind": "finding",
+          "title": "The AUD-022 harness counts tests that never ran",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "docs/audits/harnesses/0.1.0/AUD-022/each_mutation.sh:25-34",
+          "reproduction": "The count of surviving mutations looks only at a nonzero Python exit, so that an import error before any test counts as caught; the `Ran` line is only printed.",
+          "expected": "A mutation counts as caught only when the matching check ran.",
+          "observed": "The count of surviving mutations looks only at a nonzero Python exit, so that an import error before any test counts as caught; the `Ran` line is only printed.",
+          "impact": "A rerun can overstate how sensitive the tests are. The historical result is not called false.",
+          "recommendedFix": "Check the unchanged pass, the number of tests and the expected assertion apart from failures of the infrastructure.",
+          "requiredVerification": "A refused import, no tests run, a failed assertion and a passing test.",
+          "evidence": "Static trace of the lines named; the failure was not run",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-ARC004",
+          "category": "ARC",
+          "kind": "finding",
+          "title": "The server's Python environment has no fixed composition in the repository",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/README.md:63-71; studies/jpeg/server/watch.sh:401-445; studies/jpeg/tools/stego-next/validation/requirements-jmipod.txt:1",
+          "reproduction": "Git holds the requirements of an old harness and of the auxiliary comparison. The server needs an external PYTHON_WHEELHOUSE with a `requirements.lock`; the review used an existing CPU interpreter that differs from the environment of `CHANGES.md`.",
+          "expected": "Versioned inputs determine the environment.",
+          "observed": "Git holds the requirements of an old harness and of the auxiliary comparison. The server needs an external PYTHON_WHEELHOUSE with a `requirements.lock`; the review used an existing CPU interpreter that differs from the environment of `CHANGES.md`.",
+          "impact": "The approved server packages cannot be restored from one checkout; TOOL-03 asks for a file with hashes. The installed environment is not called faulty.",
+          "recommendedFix": "Versioned declarations with hashes per ABI and profile, or an immutable reference with a procedure.",
+          "requiredVerification": "An installation in a clean environment from the recorded inputs, compared with the stage's receipt.",
+          "evidence": "Local `quality.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-DOC001",
+          "category": "DOC",
+          "kind": "finding",
+          "title": "The census line on edited photos counts every exclusion",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/census.py:415-417; studies/jpeg/server/cpu_stage.sh:422",
+          "reproduction": "With no photo touched by an editor and one excluded for another reason, the text can be `0 touched by an editor (1 left out...)`: the counter looks at `split` only.",
+          "expected": "The count of exclusions belongs to the group it names.",
+          "observed": "With no photo touched by an editor and one excluded for another reason, the text can be `0 touched by an editor (1 left out...)`: the counter looks at `split` only.",
+          "impact": "The reasons for exclusion are misread in the log. The CSV rows do not change.",
+          "recommendedFix": "Count the intersection, or give the total in a sentence of its own.",
+          "requiredVerification": "No edited photo with one excluded, and a mixed set.",
+          "evidence": "Static trace of the lines named; the failure was not run",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-DOC002",
+          "category": "DOC",
+          "kind": "finding",
+          "title": "The log shows only the first twenty wide scene groups",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/cpu_stage.sh:451-470; studies/jpeg/RUN.md:155-160; studies/jpeg/server/scenes.py:150-154",
+          "reproduction": "For 21 wide groups the loop prints 20 and the number left; the guide asks to look at each with its size and diameter. The whole list is in `scenes.json`.",
+          "expected": "The guide says where to read every group.",
+          "observed": "For 21 wide groups the loop prints 20 and the number left; the guide asks to look at each with its size and diameter. The whole list is in `scenes.json`.",
+          "impact": "A check by the short log alone is incomplete.",
+          "recommendedFix": "Point at the full `wide` list, or write a full table.",
+          "requiredVerification": "20 and 21 groups, the last one included.",
+          "evidence": "Static trace of the lines named; the failure was not run",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-DOC003",
+          "category": "DOC",
+          "kind": "finding",
+          "title": "The download speed counts local and failed rows",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/fetch_photos.py:627-629,641-658",
+          "reproduction": "The volume grows by `bytes` for every outcome, `kept` and `failed` included, and by 0 for an unknown size. The local uploads add 20,853,919,505 bytes without a transfer; IMAGINE has no sizes.",
+          "expected": "The label matches the bytes that are counted.",
+          "observed": "The volume grows by `bytes` for every outcome, `kept` and `failed` included, and by 0 for an unknown size. The local uploads add 20,853,919,505 bytes without a transfer; IMAGINE has no sizes.",
+          "impact": "The MB/s figure is neither the network's speed nor the volume transferred.",
+          "recommendedFix": "Name it the volume of rows gone through, or count transfers, kept files and failures apart.",
+          "requiredVerification": "A run on kept files alone, a download of known size and a failure.",
+          "evidence": "Local `probes.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-DOC004",
+          "category": "DOC",
+          "kind": "finding",
+          "title": "The requirements of the decode check are listed wrongly",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/flickr_originals.py:26,238-239; studies/jpeg/server/fetch_photos.py:23,105,407-416,442-455; studies/jpeg/server/rehearsal-kit/test_photo_sources.py:672-685",
+          "reproduction": "The text allows djpeg in place of jpeglib and names Python and curl only. The decoder uses jpeglib and `/proc/self/statm`, and the branch for extra certificates needs openssl.",
+          "expected": "The actual requirements are listed.",
+          "observed": "The text allows djpeg in place of jpeglib and names Python and curl only. The decoder uses jpeglib and `/proc/self/statm`, and the branch for extra certificates needs openssl.",
+          "impact": "An environment made from the help may fail the photo check.",
+          "recommendedFix": "Agree the list with the implementation and the Linux profile.",
+          "requiredVerification": "Follow the instructions on a clean supported image with and without jpeglib.",
+          "evidence": "Static trace of the lines named; the failure was not run",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-DOC005",
+          "category": "DOC",
+          "kind": "finding",
+          "title": "The guide's conditions for repeated downloads are outdated",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/RUNPOD.md:364-371,403-405; studies/jpeg/server/cpu_stage.sh:368,392-396",
+          "reproduction": "Downloads use `FETCH_IDLE_MINUTES=45`, not the `IDLE_MINUTES=60` the guide names. `going on without them` also appears with `ALLOW_PARTIAL=1` or an existing census.",
+          "expected": "The guide gives the real conditions.",
+          "observed": "Downloads use `FETCH_IDLE_MINUTES=45`, not the `IDLE_MINUTES=60` the guide names. `going on without them` also appears with `ALLOW_PARTIAL=1` or an existing census.",
+          "impact": "The message does not prove that the missing share is below the limit.",
+          "recommendedFix": "Describe the limit of its own and print the actual ground for going on.",
+          "requiredVerification": "The three branches that go on and the refusal above the limit.",
+          "evidence": "Static trace of the lines named; the failure was not run",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-DOC006",
+          "category": "DOC",
+          "kind": "finding",
+          "title": "The observer reads a deadline from the sixth field only",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/watch_pods.sh:9-12,42-49,117-129,142-144; studies/jpeg/server/VAST.md:278-283; studies/jpeg/server/RUNPOD.md:297-307",
+          "reproduction": "Behind three fields an added epoch becomes the stage, behind four the run ID; the deadline is read from the sixth field and for Vast only. Spaces do not skip a position.",
+          "expected": "The place and form of each field are explicit.",
+          "observed": "Behind three fields an added epoch becomes the stage, behind four the run ID; the deadline is read from the sixth field and for Vast only. Spaces do not skip a position.",
+          "impact": "One can wrongly believe that a deadline is set. The managed runs are on hold and nothing remote was done.",
+          "recommendedFix": "Describe all six fields and refuse an ambiguous line with a clear message.",
+          "requiredVerification": "Lines of three, four, five and six fields, with stubs.",
+          "evidence": "Static trace of the lines named; the failure was not run",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-DOC007",
+          "category": "DOC",
+          "kind": "finding",
+          "title": "Messages point to logs that do not exist",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/cpu_stage.sh:343-348,598,705,739; studies/jpeg/server/confirm_stage.sh:276; studies/jpeg/server/watch.sh:431-445",
+          "reproduction": "Messages name `build-cli.log`, `pip.log` or `pip-confirm.log`; the commands write `build-lab.log`, `rustup-core.log` and the installer's common output.",
+          "expected": "A message leads to an existing log.",
+          "observed": "Messages name `build-cli.log`, `pip.log` or `pip-confirm.log`; the commands write `build-lab.log`, `rustup-core.log` and the installer's common output.",
+          "impact": "The reason for a refusal may not be found at the named path.",
+          "recommendedFix": "Give the actual path of each command; correct the comments on Rust versions too.",
+          "requiredVerification": "Compare each message with the log that is really made.",
+          "evidence": "Static trace of the lines named; the failure was not run",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-DOC008",
+          "category": "DOC",
+          "kind": "finding",
+          "title": "An optional tool stays mandatory in the hashing step",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/RUN.md:16,31-39,68-69",
+          "reproduction": "Following the short variant without building `sca_dctr`, `sha256sum` with a missing second file stops the preparation under `set -e`.",
+          "expected": "The short variant needs no missing file.",
+          "observed": "Following the short variant without building `sca_dctr`, `sha256sum` with a missing second file stops the preparation under `set -e`.",
+          "impact": "The short example does not run as written.",
+          "recommendedFix": "Add the file to the hashed list only in the variant that has it.",
+          "requiredVerification": "Both variants of the instructions with stub files.",
+          "evidence": "Static trace of the lines named; the failure was not run",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-DOC009",
+          "category": "DOC",
+          "kind": "finding",
+          "title": "The short packing instructions leave out a mandatory input",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/README.md:71; studies/jpeg/server/DESIGN.md:52; studies/jpeg/server/pack.sh:50-58; studies/jpeg/RUN.md:264-267",
+          "reproduction": "With `MAIN_VARIANT_DIR` and `SCREEN_SUMMARY` only, as the short text says, `pack.sh` still needs `SCREEN_JMIPOD` when the folder has no `screen-jmipod.json`; Git has none.",
+          "expected": "The recipe names every mandatory input.",
+          "observed": "With `MAIN_VARIANT_DIR` and `SCREEN_SUMMARY` only, as the short text says, `pack.sh` still needs `SCREEN_JMIPOD` when the folder has no `screen-jmipod.json`; Git has none.",
+          "impact": "The command stops before packing. The full example in `RUN.md` has the input.",
+          "recommendedFix": "Name the third input in the short text and link the full example.",
+          "requiredVerification": "Compare the mandatory inputs of every variant of the help.",
+          "evidence": "Static trace of the lines named; the failure was not run",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-DOC010",
+          "category": "DOC",
+          "kind": "finding",
+          "title": "A conditional check of the weights is described as mandatory",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/README.md:83-87; studies/jpeg/server/rehearsal-kit/local_smoke.py:101,117-119,140; studies/jpeg/RUN.md:49-51",
+          "reproduction": "Without the control weights `local_smoke.py` reports `skipped` and can end successfully, while the short text promises a check of SRNet.",
+          "expected": "A skipped step is told apart from a confirmed result.",
+          "observed": "Without the control weights `local_smoke.py` reports `skipped` and can end successfully, while the short text promises a check of SRNet.",
+          "impact": "A green result alone does not confirm the weights.",
+          "recommendedFix": "State the condition and show done and skipped steps apart.",
+          "requiredVerification": "Both variants of the log against the text and an explicit number of skips.",
+          "evidence": "Static trace of the lines named; the failure was not run",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-DOC011",
+          "category": "DOC",
+          "kind": "finding",
+          "title": "The number of tests and the reference to current results are outdated",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/tools/stego-next/docs/J-MIPOD-REPORT.md:70,137-140; studies/jpeg/tools/stego-next/docs/J-CRFW-REPORT.md:149; studies/jpeg/TESTS.md:5-11",
+          "reproduction": "The report names 31 current tests; the three modules declare 10, 13 and 10. `TESTS.md` gives commands and historical results without the promised current result per module.",
+          "expected": "Current numbers are apart from archived runs.",
+          "observed": "The report names 31 current tests; the three modules declare 10, 13 and 10. `TESTS.md` gives commands and historical results without the promised current result per module.",
+          "impact": "The numbers are no fresh result. The 33 declarations counted statically do not mean that the tests pass.",
+          "recommendedFix": "Bind the earlier result to its revision and keep commands apart from results.",
+          "requiredVerification": "Compare the target revision's list of tests with the dated record of the run.",
+          "evidence": "Static trace of the lines named; the failure was not run",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-ARC005",
+          "category": "ARC",
+          "kind": "finding",
+          "title": "The tests hide why a child process failed",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/rehearsal-kit/suite.py:28-34; studies/jpeg/server/rehearsal-kit/test_study_rules.py:158-160; studies/jpeg/server/rehearsal-kit/test_declarations.py:188-195,203-206; studies/jpeg/server/rehearsal-kit/test_regressions.py:796-806",
+          "reproduction": "Three first failures of the review showed only `1 != 0` twice and a FileNotFoundError for `stego.jsonl`, the call's result being dropped. A stubbed `run_server` returned code 1 with a known text on standard error; none of four checked places showed it.",
+          "expected": "When a child program ends unexpectedly, the test says what ran and why it failed.",
+          "observed": "Three first failures of the review showed only `1 != 0` twice and a FileNotFoundError for `stego.jsonl`, the call's result being dropped. A stubbed `run_server` returned code 1 with a known text on standard error; none of four checked places showed it.",
+          "impact": "A failure must be run again to be understood. The regular tests passed; the defect is in the harness's messages.",
+          "recommendedFix": "Keep the call's result, check the expected status before a file is read and name the program, the code and a bounded, cleaned part of standard error, with expected refusals still possible.",
+          "requiredVerification": "A reply with a distinct message and no output file: the reason and the program are visible, and expected nonzero codes are handled.",
+          "evidence": "Local `diag.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        },
+        {
+          "id": "AUD-023-API007",
+          "category": "API",
+          "kind": "finding",
+          "title": "`parts.py` does not check the number of its arguments",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "blockingReason": null,
+          "affectedFilesAndBuilds": "studies/jpeg/server/parts.py:8,75-76,90-106; studies/jpeg/server/cpu_stage.sh:439-445; studies/jpeg/server/pack.sh:14-16",
+          "reproduction": "On an empty synthetic census one path makes `census-eligibility.json` and returns 3, as expected. Without a path it ends in an IndexError and code 1; a second path is ignored, the earlier summary replaced and 3 returned.",
+          "expected": "`parts.py` takes exactly one path and refuses another form before any file changes.",
+          "observed": "On an empty synthetic census one path makes `census-eligibility.json` and returns 3, as expected. Without a path it ends in an IndexError and code 1; a second path is ignored, the earlier summary replaced and 3 returned.",
+          "impact": "By hand, a wrong call can pass for a result and overwrite an earlier summary. `cpu_stage.sh` gives one path; `pack.sh` skips the script's help check because it has no argparse.",
+          "recommendedFix": "Check the number of arguments first, show the usage and return 2, keeping 0 and 3 for valid calls.",
+          "requiredVerification": "No argument and one too many, without a traceback and with the earlier summary kept; one path as before on a small census.",
+          "evidence": "Local `parts-cli.log` and a reading of the calling code",
+          "relatedFindings": [],
+          "reviewedCommit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+        }
+      ],
+      "observations": [
+        {
+          "id": "AUD-023-DOC101",
+          "category": "DOC",
+          "kind": "observation",
+          "title": "AUD-020-FUN014 stays open in both versions of the lists: `camera-identities.tsv` lacks 811 camera identities, covering 2,569 Flickr rows, of which 1,952 are held locally as uploads and 617 remain HTTP.",
+          "severity": "info",
+          "status": null,
+          "releaseBlocking": null,
+          "evidence": "Local evidence of the review",
+          "reproduction": null,
+          "expected": null,
+          "observed": "AUD-020-FUN014 stays open in both versions of the lists: `camera-identities.tsv` lacks 811 camera identities, covering 2,569 Flickr rows, of which 1,952 are held locally as uploads and 617 remain HTTP.",
+          "impact": null,
+          "recommendedFix": null,
+          "requiredVerification": null
+        },
+        {
+          "id": "AUD-023-DOC102",
+          "category": "DOC",
+          "kind": "observation",
+          "title": "2,612 Flickr rows are still HTTP. Of 29,271 rows a first run allows at most 292 unavailable ones; whether the addresses answer was not measured.",
+          "severity": "info",
+          "status": null,
+          "releaseBlocking": null,
+          "evidence": "Local evidence of the review",
+          "reproduction": null,
+          "expected": null,
+          "observed": "2,612 Flickr rows are still HTTP. Of 29,271 rows a first run allows at most 292 unavailable ones; whether the addresses answer was not measured.",
+          "impact": null,
+          "recommendedFix": null,
+          "requiredVerification": null
+        },
+        {
+          "id": "AUD-023-DOC103",
+          "category": "DOC",
+          "kind": "observation",
+          "title": "`pack.sh` packs `test_operations.py`, `test_study_rules.py` and `test_laptop_tools.py`, but neither `guard.sh` nor some of the laptop tools those tests need. No text promises that every test runs from the archive.",
+          "severity": "info",
+          "status": null,
+          "releaseBlocking": null,
+          "evidence": "Local evidence of the review",
+          "reproduction": null,
+          "expected": null,
+          "observed": "`pack.sh` packs `test_operations.py`, `test_study_rules.py` and `test_laptop_tools.py`, but neither `guard.sh` nor some of the laptop tools those tests need. No text promises that every test runs from the archive.",
+          "impact": null,
+          "recommendedFix": null,
+          "requiredVerification": null
+        },
+        {
+          "id": "AUD-023-DOC104",
+          "category": "DOC",
+          "kind": "observation",
+          "title": "Nine server scripts use `set -uo pipefail` without `-e`, which departs from TOOL-02. They use failing statuses on purpose; each critical write needs an explicit check.",
+          "severity": "info",
+          "status": null,
+          "releaseBlocking": null,
+          "evidence": "Local evidence of the review",
+          "reproduction": null,
+          "expected": null,
+          "observed": "Nine server scripts use `set -uo pipefail` without `-e`, which departs from TOOL-02. They use failing statuses on purpose; each critical write needs an explicit check.",
+          "impact": null,
+          "recommendedFix": null,
+          "requiredVerification": null
+        },
+        {
+          "id": "AUD-023-DOC105",
+          "category": "DOC",
+          "kind": "observation",
+          "title": "The register's 439 rows come from many rounds, with repeated defects and old statuses: `open` there alone does not prove a defect in this commit.",
+          "severity": "info",
+          "status": null,
+          "releaseBlocking": null,
+          "evidence": "Local evidence of the review",
+          "reproduction": null,
+          "expected": null,
+          "observed": "The register's 439 rows come from many rounds, with repeated defects and old statuses: `open` there alone does not prove a defect in this commit.",
+          "impact": null,
+          "recommendedFix": null,
+          "requiredVerification": null
+        },
+        {
+          "id": "AUD-023-DOC106",
+          "category": "DOC",
+          "kind": "observation",
+          "title": "`final_report.py` can also leave an incomplete pair of files after a failed update, but it passes the error to its caller; no acceptance of such a pair was found.",
+          "severity": "info",
+          "status": null,
+          "releaseBlocking": null,
+          "evidence": "Local evidence of the review",
+          "reproduction": null,
+          "expected": null,
+          "observed": "`final_report.py` can also leave an incomplete pair of files after a failed update, but it passes the error to its caller; no acceptance of such a pair was found.",
+          "impact": null,
+          "recommendedFix": null,
+          "requiredVerification": null
+        }
+      ],
+      "remediation": [
+        {
+          "id": "AUD-023-FUN001",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-FUN002",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-FUN003",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-FUN005",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-FUN006",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-BLD003",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-FUN004",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-API001",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-FUN007",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-FUN008",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-BLD001",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-BLD002",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-BLD004",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-API002",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-BLD005",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-API003",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-API004",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-API005",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-API006",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-FUN009",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-BLD006",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-FUN010",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-FUN011",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-ARC001",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-ARC002",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-ARC003",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-ARC004",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-DOC001",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-DOC002",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-DOC003",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-DOC004",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-DOC005",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-DOC006",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-DOC007",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-DOC008",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-DOC009",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-DOC010",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-DOC011",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-ARC005",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        },
+        {
+          "id": "AUD-023-API007",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original AUD-023 reproduction"
+        }
+      ],
+      "earlierFindings": [],
+      "limitations": [
+        "A partial check of functional correctness; version 3 of the procedure was not completed. Real photos, model weights, `.local` files and external repositories were not opened.",
+        "No search for vulnerabilities, no cryptanalysis and no assessment of the hiding or detection methods, the scientific criteria or the detectors' results.",
+        "No full set of algorithm tests, training, corpus, experiment, real transfer, paid service, package build, deployment, CUDA or ONNX.",
+        "No fuzzing, Miri, AddressSanitizer, Kani, mutation campaign or coverage. Builds and tests ran on Linux x86-64 GNU only.",
+        "For excluded and historical components, an inventory and a syntax check are no reading of their behaviour line by line.",
+        "The local logs and scripts are not part of the repository, so that no harness accompanies this record; the regression tests of the fixes reproduce the defects."
+      ]
     }
   ],
   "register": [
@@ -48633,6 +50380,526 @@
       "relatedIds": [
         "AUD-021-ARC001"
       ]
+    },
+    {
+      "id": "AUD-023-FUN001",
+      "severity": "medium",
+      "status": "open",
+      "title": "The figures program can delete another program's CSV",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `output-probes.log` and a reading of the calling code"
+    },
+    {
+      "id": "AUD-023-FUN002",
+      "severity": "medium",
+      "status": "open",
+      "title": "A kept photo and a fresh download of the same bytes are judged differently",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `probes.log` and a reading of the calling code"
+    },
+    {
+      "id": "AUD-023-FUN003",
+      "severity": "medium",
+      "status": "open",
+      "title": "A decoder timeout takes an accepted photo's receipt away",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `probes.log` and a reading of the calling code"
+    },
+    {
+      "id": "AUD-023-FUN005",
+      "severity": "medium",
+      "status": "open",
+      "title": "A lost temperature sensor is no longer counted",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `ops-extra.log` and a reading of the calling code"
+    },
+    {
+      "id": "AUD-023-FUN006",
+      "severity": "medium",
+      "status": "open",
+      "title": "The guard's pause state changes although the request failed",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `branches.log` and a reading of the calling code"
+    },
+    {
+      "id": "AUD-023-BLD003",
+      "severity": "medium",
+      "status": "open",
+      "title": "An archive can join a new JSON record with an old Markdown text",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Static trace of the lines named; the failure was not run"
+    },
+    {
+      "id": "AUD-023-FUN004",
+      "severity": "medium",
+      "status": "open",
+      "title": "A rebuilt photo list changes the role of ten Unsplash photos",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `probes.log` and a reading of the calling code"
+    },
+    {
+      "id": "AUD-023-API001",
+      "severity": "medium",
+      "status": "open",
+      "title": "A Wikimedia error is kept as an empty selection",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `probes.log` and a reading of the calling code"
+    },
+    {
+      "id": "AUD-023-FUN007",
+      "severity": "medium",
+      "status": "open",
+      "title": "A finished job gets the timeout's exit code",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `ops-extra.log` and a reading of the calling code"
+    },
+    {
+      "id": "AUD-023-FUN008",
+      "severity": "medium",
+      "status": "open",
+      "title": "A rerun inherits the idle time of the earlier attempt",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `ops-extra.log` and a reading of the calling code"
+    },
+    {
+      "id": "AUD-023-BLD001",
+      "severity": "medium",
+      "status": "open",
+      "title": "The setup limit does not cover the Python environment",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Static trace of the lines named; the failure was not run"
+    },
+    {
+      "id": "AUD-023-BLD002",
+      "severity": "medium",
+      "status": "open",
+      "title": "A helper reports completion without its marker",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `branches.log` and a reading of the calling code"
+    },
+    {
+      "id": "AUD-023-BLD004",
+      "severity": "medium",
+      "status": "open",
+      "title": "An interrupted figures run leaves the earlier index",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `output-probes.log` and a reading of the calling code"
+    },
+    {
+      "id": "AUD-023-API002",
+      "severity": "medium",
+      "status": "open",
+      "title": "The observer can end successfully without a poll",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `ops-extra.log` and a reading of the calling code"
+    },
+    {
+      "id": "AUD-023-BLD005",
+      "severity": "low",
+      "status": "open",
+      "title": "A failed census report does not affect the successful status",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `branches.log` and a reading of the calling code"
+    },
+    {
+      "id": "AUD-023-API003",
+      "severity": "low",
+      "status": "open",
+      "title": "A missing `--work` ends in an unhandled TypeError",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `recipe-no-work.log` and a reading of the calling code"
+    },
+    {
+      "id": "AUD-023-API004",
+      "severity": "low",
+      "status": "open",
+      "title": "Stage names have incompatible length limits",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `ops-extra.log` and a reading of the calling code"
+    },
+    {
+      "id": "AUD-023-API005",
+      "severity": "low",
+      "status": "open",
+      "title": "Conflicts of old capacity records are lost on import",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `output-probes.log` and a reading of the calling code"
+    },
+    {
+      "id": "AUD-023-API006",
+      "severity": "low",
+      "status": "open",
+      "title": "The import's refusal codes are documented incompletely",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `output-probes.log` and a reading of the calling code"
+    },
+    {
+      "id": "AUD-023-FUN009",
+      "severity": "low",
+      "status": "open",
+      "title": "A repeated download can pass MAX_HOURS",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Static trace of the lines named; the failure was not run"
+    },
+    {
+      "id": "AUD-023-BLD006",
+      "severity": "low",
+      "status": "open",
+      "title": "A second packing keeps an old list of changes",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Static trace of the lines named; the failure was not run"
+    },
+    {
+      "id": "AUD-023-FUN010",
+      "severity": "low",
+      "status": "open",
+      "title": "The comparison supervisor discards finished work when memory is short",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `probes.log` and a reading of the calling code"
+    },
+    {
+      "id": "AUD-023-FUN011",
+      "severity": "low",
+      "status": "open",
+      "title": "The last `progress.json` leaves a case active",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `probes.log` and a reading of the calling code"
+    },
+    {
+      "id": "AUD-023-ARC001",
+      "severity": "low",
+      "status": "open",
+      "title": "The figures' digest cache reads large files again",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Static trace of the lines named; the failure was not run"
+    },
+    {
+      "id": "AUD-023-ARC002",
+      "severity": "low",
+      "status": "open",
+      "title": "The AUD-022 harness takes a failed command for an absent defect",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Static trace of the lines named; the failure was not run"
+    },
+    {
+      "id": "AUD-023-ARC003",
+      "severity": "low",
+      "status": "open",
+      "title": "The AUD-022 harness counts tests that never ran",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Static trace of the lines named; the failure was not run"
+    },
+    {
+      "id": "AUD-023-ARC004",
+      "severity": "low",
+      "status": "open",
+      "title": "The server's Python environment has no fixed composition in the repository",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `quality.log` and a reading of the calling code"
+    },
+    {
+      "id": "AUD-023-DOC001",
+      "severity": "low",
+      "status": "open",
+      "title": "The census line on edited photos counts every exclusion",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Static trace of the lines named; the failure was not run"
+    },
+    {
+      "id": "AUD-023-DOC002",
+      "severity": "low",
+      "status": "open",
+      "title": "The log shows only the first twenty wide scene groups",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Static trace of the lines named; the failure was not run"
+    },
+    {
+      "id": "AUD-023-DOC003",
+      "severity": "low",
+      "status": "open",
+      "title": "The download speed counts local and failed rows",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `probes.log` and a reading of the calling code"
+    },
+    {
+      "id": "AUD-023-DOC004",
+      "severity": "low",
+      "status": "open",
+      "title": "The requirements of the decode check are listed wrongly",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Static trace of the lines named; the failure was not run"
+    },
+    {
+      "id": "AUD-023-DOC005",
+      "severity": "low",
+      "status": "open",
+      "title": "The guide's conditions for repeated downloads are outdated",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Static trace of the lines named; the failure was not run"
+    },
+    {
+      "id": "AUD-023-DOC006",
+      "severity": "low",
+      "status": "open",
+      "title": "The observer reads a deadline from the sixth field only",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Static trace of the lines named; the failure was not run"
+    },
+    {
+      "id": "AUD-023-DOC007",
+      "severity": "low",
+      "status": "open",
+      "title": "Messages point to logs that do not exist",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Static trace of the lines named; the failure was not run"
+    },
+    {
+      "id": "AUD-023-DOC008",
+      "severity": "low",
+      "status": "open",
+      "title": "An optional tool stays mandatory in the hashing step",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Static trace of the lines named; the failure was not run"
+    },
+    {
+      "id": "AUD-023-DOC009",
+      "severity": "low",
+      "status": "open",
+      "title": "The short packing instructions leave out a mandatory input",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Static trace of the lines named; the failure was not run"
+    },
+    {
+      "id": "AUD-023-DOC010",
+      "severity": "low",
+      "status": "open",
+      "title": "A conditional check of the weights is described as mandatory",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Static trace of the lines named; the failure was not run"
+    },
+    {
+      "id": "AUD-023-DOC011",
+      "severity": "low",
+      "status": "open",
+      "title": "The number of tests and the reference to current results are outdated",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Static trace of the lines named; the failure was not run"
+    },
+    {
+      "id": "AUD-023-ARC005",
+      "severity": "low",
+      "status": "open",
+      "title": "The tests hide why a child process failed",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `diag.log` and a reading of the calling code"
+    },
+    {
+      "id": "AUD-023-API007",
+      "severity": "low",
+      "status": "open",
+      "title": "`parts.py` does not check the number of its arguments",
+      "foundIn": {
+        "auditId": "AUD-023",
+        "commit": "8a655902493707990fc3e7167efe3f2874f4be9a"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Local `parts-cli.log` and a reading of the calling code"
     }
   ]
 }
