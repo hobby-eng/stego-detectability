@@ -49,7 +49,7 @@ analysis selects one representative per scene and partition before scoring.
 
 ## Writers and representations
 
-The pinned `stego-lab` writes each research JPEG. The pipeline closes and reopens the saved file, checks bit-exact extraction, and independently decodes the recorded coefficient planes. The main stage accepts the `variants.json` and `families.json` generated from the finalized screening decisions: they name the screening summary's SHA-256 and hold exactly its finalists, and every added rung's development record is kept in `requests/` beside them. Set `MAIN_VARIANT_DIR` and `SCREEN_SUMMARY` when packaging those manifests.
+The pinned `stego-lab` writes each research JPEG. The pipeline closes and reopens the saved file, checks bit-exact extraction, and independently decodes the recorded coefficient planes. The main stage accepts the `variants.json` and `families.json` generated from the finalized screening decisions: they name the screening summary's SHA-256 and hold exactly its finalists, and every added rung's development record is kept in `requests/` beside them. Set `MAIN_VARIANT_DIR`, `SCREEN_SUMMARY` and `SCREEN_JMIPOD`, the completed J-MiPOD follow-up, when packaging those manifests ([run guide](../RUN.md)).
 
 Writer records contain outcome, payload size, capacity and input/output SHA-256 digests. The retained NumPy change list stores a luminance coefficient index and its signed delta. Training and scoring use the luminance and chroma of the saved JPEG.
 

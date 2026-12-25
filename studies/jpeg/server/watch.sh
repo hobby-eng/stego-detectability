@@ -397,13 +397,15 @@ configure_cuda() {
 # Install the selected, fully hashed wheel set into an isolated environment on this runner. The environment
 # lasts as long as the stage's shell: it goes when that shell exits (an EXIT trap, so a stage script sets no
 # EXIT trap of its own), one that a killed stage left behind goes at the next start, and a stage started again
-# by itself (the confirmation's publication) uses the one it inherits (AUD-020-BLD003).
+# by itself (the confirmation's publication) uses the one it inherits (AUD-020-BLD003). The commands that make
+# and check it run under setup, within SETUP_MINUTES like every other setup command, with their output in
+# $WORK/python-env.log (AUD-023-BLD001).
 locked_python() {
   if [ -z "${PYTHON_WHEELHOUSE:-}" ] || [ ! -r "$PYTHON_WHEELHOUSE/requirements.lock" ]; then
     echo "Set PYTHON_WHEELHOUSE to the approved wheel directory with requirements.lock" >&2
     return 2
   fi
-  local env lock selected old owner
+  local env lock selected old owner log=${WORK:-${TMPDIR:-/tmp}}/python-env.log bare=() pip
   lock="$PYTHON_WHEELHOUSE/requirements.lock"
   selected=$(sha256sum "$lock" | cut -d' ' -f1) || return 2
   [ "$selected" = "${STAGE_PYTHON_LOCK_SHA256:-$selected}" ] || {
@@ -430,16 +432,27 @@ locked_python() {
   env=$(mktemp -d "${TMPDIR:-/tmp}/stego-python.$$.XXXXXX") || return 2
   export STEGO_PYTHON_ENV=$env
   trap 'rm -rf -- "$STEGO_PYTHON_ENV"' EXIT
+  # An image without the python3-venv package, such as the one VAST.md pins, has no ensurepip: there the
+  # system's own pip installs into an environment made without one.
+  pip=("$env/bin/python" -I -m pip)
+  if ! python3 -I -c 'import ensurepip' 2> /dev/null; then
+    bare=(--without-pip) pip=(python3 -I -m pip --python "$env/bin/python")
+  fi
   cp "$lock" "$env/requirements.lock" &&
     [ "$(sha256sum "$env/requirements.lock" | cut -d' ' -f1)" = "$selected" ] &&
-    python3 -I -m venv "$env" &&
-    "$env/bin/python" -I -m pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: \
+    setup "$log" python3 -I -m venv ${bare[@]+"${bare[@]}"} "$env" &&
+    setup "$log" "${pip[@]}" install --disable-pip-version-check --no-cache-dir --only-binary=:all: \
       --no-index --require-hashes --find-links "$PYTHON_WHEELHOUSE" -r "$env/requirements.lock" &&
-    "$env/bin/python" -I -m pip check &&
+    setup "$log" "${pip[@]}" check &&
     # Pillow before 13.0.0 overflows a heap buffer in its JPEG draft path (PYSEC-2026-4332): a wheel set
     # that installs one is refused before any stage opens a photo with it (AUD-021-SEC001).
-    "$env/bin/python" -I -c 'import re, sys, PIL; sys.exit(tuple(int(x) for x in re.findall(r"\d+", PIL.__version__)[:3]) < (13, 0, 0))' ||
-    { echo "the wheel set's Pillow is older than 13.0.0 or a package check failed" >&2; rm -rf -- "$env"; return 2; }
+    setup "$log" "$env/bin/python" -I -c 'import re, sys, PIL; sys.exit(tuple(int(x) for x in re.findall(r"\d+", PIL.__version__)[:3]) < (13, 0, 0))' ||
+    {
+      [ "$SETUP_LEFT" -gt 0 ] || echo "the setup time of ${SETUP_MINUTES:-120} minutes is spent" >&2
+      echo "the Python environment could not be made: a package failed to install, a check failed or the wheel set's Pillow is older than 13.0.0; see $log" >&2
+      rm -rf -- "$env"
+      return 2
+    }
   export PATH="$env/bin:$PATH"
   export STEGO_PYTHON_LOCK_SHA256
   STEGO_PYTHON_LOCK_SHA256=$selected

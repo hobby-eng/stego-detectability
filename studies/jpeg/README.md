@@ -66,9 +66,34 @@ and all of its wheels for the runner's Python ABI and CPU or CUDA environment.
 The lock must pin and hash every dependency, including transitive dependencies,
 and pin Pillow 13.0.0 or later: the stages, the census and the scene hashes refuse
 an older Pillow, whose JPEG path has a known heap overflow (AUD-021-SEC001).
-Use the same recorded wheel set whenever the same stage is resumed. EfficientNet pretraining uses a verified local checkpoint. Provide its path in `STEGO_IMAGENET_WEIGHTS` and its recorded digest in `STEGO_IMAGENET_SHA256`.
+Use the same recorded wheel set whenever the same stage is resumed.
 
-To package the primary comparison, generate the finalized manifests with `server/main_variants.py --screening` from the final screening summary, point `MAIN_VARIANT_DIR` to their directory and `SCREEN_SUMMARY` to that summary. A package without this directory supports screening and local checks.
+The repository holds two locks, which the package carries too:
+
+| Lock | For | Checked |
+| --- | --- | --- |
+| [`cpu-cp314.lock`](server/requirements/cpu-cp314.lock) | CPython 3.14 on Linux x86-64 without a GPU: local checks, figures, a downloaded archive | Installed into a clean environment by `locked_python` on 25 December 2026; the census and decision-rule tests passed there |
+| [`cu132-cp312.lock`](server/requirements/cu132-cp312.lock) | CPython 3.12 with CUDA 13.2: the image `VAST.md` pins, for the CPU and GPU stages | Resolved from the package indexes only; not yet installed or run |
+
+Make the wheelhouse once, on a machine with the lock's Python and platform (for the stages, the first pod), and
+keep it on the volume. From the unpacked package, or from `studies/jpeg/server`:
+
+```sh
+lock=cu132-cp312 index=cu132          # or cpu-cp314 and cpu
+python3 -I -m pip download --only-binary=:all: --require-hashes --no-deps \
+  --index-url https://pypi.org/simple --extra-index-url "https://download.pytorch.org/whl/$index" \
+  -d /workspace/wheelhouse -r "requirements/$lock.lock"
+cp "requirements/$lock.lock" /workspace/wheelhouse/requirements.lock
+export PYTHON_WHEELHOUSE=/workspace/wheelhouse
+```
+
+To change a version, edit the `.in` file and make the lock again with the command in its header, adding the two
+index options above; then record the new lock's SHA-256 with the run. A stage's archive keeps the lock it used as
+`pod-logs/requirements-NAME.lock`, which must equal the file here.
+
+EfficientNet pretraining uses a verified local checkpoint. Provide its path in `STEGO_IMAGENET_WEIGHTS` and its recorded digest in `STEGO_IMAGENET_SHA256`.
+
+To package the primary comparison, generate the finalized manifests with `server/main_variants.py --screening` from the final screening summary, point `MAIN_VARIANT_DIR` to their directory, `SCREEN_SUMMARY` to that summary and `SCREEN_JMIPOD` to the `screen-jmipod.json` of the completed J-MiPOD follow-up. The packer refuses a main package that lacks one of the three; [section 5 of the run guide](RUN.md) gives the full commands. A package without this directory supports screening and local checks.
 
 For a small local integration check, use the study's Python environment,
 the pinned `stego-lab` binary and an empty output location. The study Python

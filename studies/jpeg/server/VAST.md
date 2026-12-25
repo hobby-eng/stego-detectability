@@ -167,7 +167,9 @@ The current fetcher verifies the archive before acknowledging it. Set `EXPECTED_
 
 2. Run the CPU screening and single-GPU pilot in sequence on the instance.
    The first stage passes its outputs directly to the second stage, without a
-   download or shutdown between them.
+   download or shutdown between them. Before the start, unpack the archive, make
+   the wheelhouse as the study's README describes under "Packaging the JPEG
+   pipeline" and export `PYTHON_WHEELHOUSE`: a stage refuses to start without it.
 
    ```bash
    cd /workspace && (command -v zstd || (apt-get update && apt-get install -y zstd)) && tar --zstd -xf real-stego-pack.tar.zst && cd real-stego-pack && nohup bash -c 'STAGE=screen STOP_WHEN_DONE=0 bash run_stage.sh screen_stage - cpu_stage.sh > /workspace/screen_stage.log 2>&1 && bash run_stage.sh screen_gpu screen screen_gpu.sh > /workspace/screen_gpu.log 2>&1' > /dev/null 2>&1 &

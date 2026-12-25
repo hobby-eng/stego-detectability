@@ -111,7 +111,10 @@ packs them too).
    tar -C STAGE -cf - flickr | ssh -p PORT -i ~/.ssh/runpod -o IdentitiesOnly=yes root@IP 'mkdir -p /workspace/photos && tar -C /workspace/photos -xf -'
    ```
 
-   On the pod:
+   On the pod, unpack the archive, make the wheelhouse as the study's README
+   describes under "Packaging the JPEG pipeline" (its server lock needs
+   Python 3.12) and export `PYTHON_WHEELHOUSE`: every stage refuses to start
+   without it. Then start the stage:
 
    ```bash
    cd /workspace && (command -v zstd || (apt-get update && apt-get install -y zstd)) && tar --zstd -xf real-stego-pack.tar.zst && cd real-stego-pack && STAGE=screen SHARD=0/2 nohup bash run_stage.sh screen_stage screen cpu_stage.sh > /workspace/screen_stage.log 2>&1 &

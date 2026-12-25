@@ -558,6 +558,16 @@ class PythonEnvironmentTests(unittest.TestCase):
                     else:
                         self.assertEqual(done.returncode, -signal.SIGKILL)
                         self.assertLessEqual(len(left), 1, left)
+            # The image VAST.md pins has pip but no ensurepip (Debian's python3-venv is not installed there).
+            python = Path(directory, "bin/python3")
+            python.parent.mkdir()
+            python.write_text('#!/bin/bash\ncase "$*" in *"import ensurepip"*) exit 1 ;; *"-m venv /"*) exit 1 ;; esac\n'
+                              'exec /usr/bin/python3 "$@"\n')
+            python.chmod(0o755)
+            if subprocess.run(["/usr/bin/python3", "-I", "-m", "pip", "--version"], capture_output=True).returncode == 0:
+                done = subprocess.run(["bash", "-c", start, "_", str(SERVER)], capture_output=True, text=True, timeout=600,
+                                      env=dict(env, PATH=f"{python.parent}:{PATH}"))
+                self.assertEqual(done.returncode, 0, done.stderr[-2000:])
 
 
 class CensusStopTests(unittest.TestCase):

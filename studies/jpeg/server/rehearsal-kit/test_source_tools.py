@@ -1,10 +1,12 @@
 """Regressions for the list and photo programs after AUD-023: one acceptance rule for every photo, the frozen
-list's roles and answers of the Commons API that are errors. Synthetic inputs; no network."""
+list's roles and answers of the Commons API that are errors; and the locks of the Python packages.
+Synthetic inputs; no network."""
 import hashlib
 import io
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -221,6 +223,19 @@ class CommandLineTests(unittest.TestCase):
     def test_wrong_arguments_end_with_code_2_before_any_work(self):
         """AUD-023-API003."""
         self.assertIn("--stage-recipe requires --work", run_server("source_roster.py", "--stage-recipe", "x.sh", code=2).stderr)
+
+    def test_the_python_locks_pin_and_hash_every_package(self):
+        """AUD-023-ARC004: each lock holds the versions its .in file names, with a hash for every package."""
+        locks = sorted((SERVER / "requirements").glob("*.lock"))
+        self.assertEqual([lock.stem for lock in locks], ["cpu-cp314", "cu132-cp312"])
+        for lock in locks:
+            wanted = [line for line in lock.with_suffix(".in").read_text().split("\n") if line and line[0] != "#"]
+            entries = re.findall(r"(?m)^([a-z][^ \n]*)((?: \\\n +--hash=sha256:[0-9a-f]{64})+)$", lock.read_text())
+            pinned = [name for name, _ in entries]
+            with self.subTest(lock=lock.name):
+                self.assertEqual(len(pinned), len(re.findall(r"(?m)^[^# \n]", lock.read_text())), "a package without a hash")
+                self.assertEqual(set(wanted) - set(pinned), set())
+                self.assertIn("pillow==13.0.0", pinned)
 
     def test_a_failed_program_is_named_with_what_it_said(self):
         """AUD-023-ARC005: the message has the program, both codes and the end of its error as visible text."""

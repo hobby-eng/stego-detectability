@@ -29,6 +29,7 @@ for script in "$here"/*.py; do
   [ "${script##*/}" = stc_sweep.py ] || cp "$script" "$P/"
 done
 cp "$here"/{cpu_stage.sh,gpu_stage.sh,screen_gpu.sh,confirm_stage.sh,watch.sh,provider.sh,run_stage.sh,pack_results.sh,screen-variants.json,camera-identities.tsv,photos.jsonl,photos-imagine.jsonl,photos-wikimedia.jsonl,photos-flickr.jsonl,source-roster.json,exposed.json,harica-geant-tls-r1.pem,DESIGN.md} "$P/"
+cp -r "$here/requirements" "$P/"  # the locks of the stages' Python environments (README.md)
 cp "$here/../PROTOCOL.md" "$P/"
 cp "$repo/LICENSE-MIT" "$repo/LICENSE-APACHE" "$here/../LICENSING.md" "$P/"
 if [ -n "${MAIN_VARIANT_DIR:-}" ]; then
@@ -67,7 +68,7 @@ fi
 [ -f "$here/VAST.md" ] && cp "$here/VAST.md" "$P/"
 # The local synthetic rehearsal and bracket checker.
 mkdir "$P/rehearsal-kit"
-cp "$here"/rehearsal-kit/{bracket_check.py,local_smoke.py,suite.py,test_regressions.py,test_laptop_tools.py,test_decision_records.py,test_study_rules.py,test_census_rules.py,test_declarations.py,test_photo_sources.py,test_decision_rules.py,test_decision_answers.py,test_operations.py,test_source_tools.py,test_report_groups.py} "$P/rehearsal-kit/"
+cp "$here"/rehearsal-kit/{bracket_check.py,local_smoke.py,suite.py,test_regressions.py,test_laptop_tools.py,test_decision_records.py,test_study_rules.py,test_census_rules.py,test_declarations.py,test_photo_sources.py,test_decision_rules.py,test_decision_answers.py,test_operations.py,test_operation_limits.py,test_source_tools.py,test_report_groups.py} "$P/rehearsal-kit/"
 git -C "$core" archive "$rev" Cargo.toml Cargo.lock rust-toolchain.toml src lab xtask LICENSE-MIT LICENSE-APACHE |
   tar -C "$P/stego-core" -xf -
 printf '%s\n' "$rev" > "$P/stego-core/COMMIT"
