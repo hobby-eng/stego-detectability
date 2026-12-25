@@ -1,9 +1,9 @@
 {
  "attribution_sha256": "6b40fa75a6b8630df3c7bf65e505c89b438952f9bbf466b2c10b1fa4d0727248",
- "combined_sha256": "4aea0dd6ba32ed9f1f20fd877019e22e196c1262108e74c97a79ef6cd5a7cd6c",
+ "combined_sha256": "a801ba980c74dd951cb1edb4ff97fa3f7888152a8edcd5b3cb93d47e71aaa1ad",
  "external_control": "deferred",
  "files": {
-  "photos-flickr.jsonl": "8686e04af15a57e612b0ca16c0a58a78df54f8bf63106355f61c4cc753d77880",
+  "photos-flickr.jsonl": "9125fac640584c8902dd16bfc96cd5ffae92f9b7254eea5cd4c565a0adc53a9c",
   "photos-imagine.jsonl": "7c8017600c9900259399780fe7f412b39cf6658f1bdf8ad394487a89e51de9b2",
   "photos-wikimedia.jsonl": "c58e08ec8a02c653eb97329d961a4c5439a7f09b8e6ff82a2f8de302774a3ab9",
   "photos.jsonl": "243e2cf6b0cbe065382e7e5612ccbb8de839a5773582bcd2d2c03f5b75eccf62"
@@ -12,6 +12,7 @@
   "imagine",
   "flickr"
  ],
+ "flickr_unpinned_sha256": "8686e04af15a57e612b0ca16c0a58a78df54f8bf63106355f61c4cc753d77880",
  "included_sets": {
   "alaska": 215,
   "camera-originals-500": 1039,
@@ -27,7 +28,7 @@
   "vision-nat-rest-2026-11-09": 2763,
   "wikimedia": 1215
  },
- "note": "The full inventory of protocol 3.5 is restored for this study, with the 2,969 paths the 15 November rights review had left out; that review and its reasons stay in research/rights-2026-11-15. attribution_sha256 covers the 18,150 paths with an identified licence. Use of the external control corpus (BOSSbase 1.01, BOWS2) is deferred pending rights review. Version 3.8 adds photos-flickr.jsonl: Flickr photos under any licence but All Rights Reserved, camera originals by their EXIF, for training and test alike; no digest in the list, so the photo receipt of the first download fixes their bytes. Version 3.9 replaces the 207-row draft with the full list of 8,152 rows (one model per owner, at most 2 photos per owner on different days, at most 40 per model).",
+ "note": "The full inventory of protocol 3.5 is restored for this study, with the 2,969 paths the 15 November rights review had left out; that review and its reasons stay in research/rights-2026-11-15. attribution_sha256 covers the 18,150 paths with an identified licence. Use of the external control corpus (BOSSbase 1.01, BOWS2) is deferred pending rights review. Version 3.8 adds photos-flickr.jsonl: Flickr photos under any licence but All Rights Reserved, camera originals by their EXIF, for training and test alike; no digest in the list, so the photo receipt of the first download fixes their bytes. Version 3.9 replaces the 207-row draft with the full list of 8,152 rows (one model per owner, at most 2 photos per owner on different days, at most 40 per model). Version 3.10 pins the Flickr originals held locally (flickr_originals.py): their rows, of kind upload, carry the SHA-256 and size and are copied to the photo volume, not downloaded. flickr_unpinned_sha256 is the digest of the Flickr list with every pin removed.",
  "previous_files": {
   "photos-imagine.jsonl": "7c8017600c9900259399780fe7f412b39cf6658f1bdf8ad394487a89e51de9b2",
   "photos-wikimedia.jsonl": "c58e08ec8a02c653eb97329d961a4c5439a7f09b8e6ff82a2f8de302774a3ab9",
